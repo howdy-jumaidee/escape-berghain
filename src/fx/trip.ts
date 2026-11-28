@@ -24,6 +24,9 @@ import { ProximityGlowEffect } from './glow';
 // 45 s clear-headed, then 100 trip in about 8 more minutes. Mate, fragments and talk-back sober you up on top.
 const TRIP_PER_SECOND = 0.21;
 const TRIP_GRACE_SECONDS = 45;
+/** Straying past this long without finding a memory ramps up both trip speed and psychedelic vision distortion. */
+const STRAY_START_SECONDS = 75;
+const STRAY_PEAK_SECONDS = 210;
 const FRAGMENT_RELIEF = 10;
 const MATE_RELIEF = 30;
 const MATE_SECONDS = 10;
@@ -147,6 +150,8 @@ export class TripFx {
   private t = 0;
   /** Seconds of free play, for the grace period at the start. */
   private playTime = 0;
+  /** Seconds spent wandering since the last memory was found (resets on fragment:found or respawn). */
+  private wanderTime = 0;
   private mateLeft = 0;
   private freezeLeft = 0;
   /** Eased version of the trip, so relief doesn't snap the screen sharp in one frame. */
@@ -202,7 +207,13 @@ export class TripFx {
       this.morning = Math.max(this.morning, 0.01);
     });
 
-    bus.on('fragment:found', () => this.relieve(FRAGMENT_RELIEF));
+    bus.on('fragment:found', () => {
+      this.wanderTime = 0;
+      this.relieve(FRAGMENT_RELIEF);
+    });
+    bus.on('player:respawn', () => {
+      this.wanderTime = Math.min(this.wanderTime, 30);
+    });
     bus.on('item:consumed', ({ item }) => {
       if (item === 'bag') {
         // Hooved: a mild trip bump plus a short window where the steering gets looser.
@@ -214,6 +225,7 @@ export class TripFx {
         return;
       }
       if (item === 'mate') {
+        this.wanderTime = Math.max(0, this.wanderTime - 25);
         this.relieve(MATE_RELIEF);
         this.mateLeft = MATE_SECONDS;
         state.clubMateActive = true;
@@ -234,8 +246,10 @@ export class TripFx {
 
     if (state.started && !state.ending && !state.inputLocked) {
       this.playTime += dt;
+      this.wanderTime += dt;
+      const strayFactor = Math.max(0, Math.min(1, (this.wanderTime - STRAY_START_SECONDS) / (STRAY_PEAK_SECONDS - STRAY_START_SECONDS)));
       const prev = state.trip;
-      const rise = this.playTime < TRIP_GRACE_SECONDS ? 0 : TRIP_PER_SECOND;
+      const rise = this.playTime < TRIP_GRACE_SECONDS ? 0 : TRIP_PER_SECOND * (1 + strayFactor * 1.6);
       state.trip = Math.min(TRIP_MAX, state.trip + rise * dt);
       if (Math.floor(prev) !== Math.floor(state.trip)) bus.emit('trip:changed', { trip: state.trip });
       if (state.trip >= TRIP_MAX && prev < TRIP_MAX) bus.emit('trip:max', {});
@@ -257,16 +271,20 @@ export class TripFx {
     this.spill += (this.spillTarget - this.spill) * (1 - Math.exp(-2.2 * dt));
     this.follow += (this.followTarget - this.follow) * (1 - Math.exp(-3 * dt));
     if (this.morning > 0) this.morning = Math.min(1, this.morning + dt * 0.08);
-    const k = state.brainFreezeActive ? 0 : this.shown / TRIP_MAX;
-    // Blur stays gentle until about 30, then climbs. First person does not cancel it.
-    const blur = Math.max(0, (k - 0.15) / 0.85) ** 1.25; // blur starts earlier and climbs harder
-    const ghost = Math.max(0, (k - 0.35) / 0.65);
+    // Straying too long without a memory makes the vision progressively more unhinged (brain freeze still clears it).
+    const stray = state.brainFreezeActive
+      ? 0
+      : Math.max(0, Math.min(1, (this.wanderTime - STRAY_START_SECONDS) / (STRAY_PEAK_SECONDS - STRAY_START_SECONDS)));
+    const k = state.brainFreezeActive ? 0 : Math.min(1.25, this.shown / TRIP_MAX + stray * 0.35);
+    // Blur stays gentle until about 30, then climbs hard when straying too long. First person does not cancel it.
+    const blur = Math.min(1.3, Math.max(0, (k - 0.15) / 0.85) ** 1.25 + stray * 0.32);
+    const ghost = Math.min(1.4, Math.max(0, (k - 0.35) / 0.65) + stray * 0.55);
     this.blur.set(blur, ghost, this.t, this.spill, this.morning, this.follow, this.horseUv);
 
-    const o = 0.001 + k * 0.03;
-    this.chroma.offset.set(o * Math.cos(this.t * 2), o * Math.sin(this.t * 1.7));
-    this.hue.hue = Math.sin(this.t * 0.38) * k * 1.5 + Math.sin(this.t * 0.13) * k * 0.5; // psychedelic hue wobble
-    this.hue.saturation = state.brainFreezeActive ? -0.32 : -0.3 + k * 0.75 - this.spill * 0.06;
+    const o = 0.001 + k * 0.032 + stray * 0.022;
+    this.chroma.offset.set(o * Math.cos(this.t * (2 + stray * 1.4)), o * Math.sin(this.t * (1.7 + stray * 1.1)));
+    this.hue.hue = Math.sin(this.t * 0.38) * (k * 1.5 + stray * 1.1) + Math.sin(this.t * 0.13) * k * 0.5;
+    this.hue.saturation = state.brainFreezeActive ? -0.32 : -0.3 + Math.min(1, k) * 0.75 + stray * 0.2 - this.spill * 0.06;
     // Dark hazy Berghain grade without crushing sRGB blacks; bloom catches strobes, lasers & unicorn horns.
     this.grade.brightness = -0.035 + this.spill * 0.016 + this.morning * 0.06;
     this.grade.contrast = (state.brainFreezeActive ? 0.13 : 0.11 + k * 0.04) - this.spill * 0.015;
