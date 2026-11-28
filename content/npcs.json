@@ -42,6 +42,39 @@
       "That donkey over there? He's in HR. We don't make eye contact.",
       "The way out is behind the DJ booth, straight through the big speaker. I've done the numbers.",
       "Don't tell anyone about the hooves. Mine or yours."
+    ],
+    "choices": [
+      {
+        "id": "directions",
+        "text": "Follow your spreadsheet to the exit?",
+        "reply": "Trust the Excel sheet. Walk straight with me, eyes closed. Margin of error is 40 percent.",
+        "reply_used": "I already filed your travel expense. Check Q4.",
+        "effect": "shortcut",
+        "chance": 0.45,
+        "otherwise": "wrong_way",
+        "sets": "patrick_audited"
+      },
+      {
+        "id": "audit",
+        "text": "Can you audit my missing memories?",
+        "reply": "Let's reconcile your ledger. One line item still open. Check your checklist.",
+        "reply_used": "Ledger's balanced. Mostly hay.",
+        "effect": "hint"
+      },
+      {
+        "id": "hr",
+        "text": "Is the HR donkey watching us?",
+        "reply": "Keep your voice down. Here, take a Mate and act like we're discussing payroll.",
+        "reply_used": "No more company Mate. Budget freeze.",
+        "effect": "mate"
+      },
+      {
+        "id": "weird",
+        "text": "Patrick, you are literally eating a coat check ticket.",
+        "reply": "It's high fibre and tax deductible. Neigh. I mean, noted.",
+        "reply_used": "That was a receipt. Move along.",
+        "effect": "chaos"
+      }
     ]
   },
   "herd": {
@@ -197,6 +230,37 @@
       "Oh my god, the fetish costume! Is it a real horse? Babe, it's a horse.",
       "We saw a ticket taped to a pillar by the bar. Forty-something.",
       "We'd show you the photo, but they put a sticker over our camera."
+    ],
+    "choices": [
+      {
+        "id": "ticket",
+        "text": "Where exactly did you see that ticket?",
+        "reply": "Right by the bar counter, taped on the concrete! Babe, wasn't it 47?",
+        "reply_used": "By the bar! Go grab it before someone collects it as art.",
+        "effect": "hint"
+      },
+      {
+        "id": "pose",
+        "text": "Fine, one quick pose. No flash.",
+        "reply": "Oops, flash was on! Iconic! Run, babe, security is looking!",
+        "reply_used": "Security took our phone battery. Worth it.",
+        "effect": "snitch",
+        "sets": "selfie_star"
+      },
+      {
+        "id": "mate",
+        "text": "Got an extra Club Mate for a local horse?",
+        "reply": "Oh my god, we bought six because everyone had one. Take one!",
+        "reply_used": "We drank the rest. My heart is at 160 BPM.",
+        "effect": "mate"
+      },
+      {
+        "id": "sticker",
+        "text": "Put one of those stickers on my forehead.",
+        "reply": "Done. Very minimalist. Honestly you look way more sober now.",
+        "reply_used": "Still iconic. Still Berlin.",
+        "effect": "sober"
+      }
     ]
   },
   "security": {
@@ -223,10 +287,37 @@
       "...",
       "The back door was never the problem. The front door is."
     ],
+    "choices": [
+      {
+        "id": "booker",
+        "text": "I'm playing the closing set upstairs.",
+        "reply": "Nice try. Nobody books a horse on Sunday. ...Actually, wait. Crowd likes you.",
+        "reply_used": "Still not letting you out the front. Back exit.",
+        "effect": "cheer"
+      },
+      {
+        "id": "why",
+        "text": "Why can't I just leave through here?",
+        "reply": "Door policy works both ways. Breathe in the cold air and try the back.",
+        "reply_used": "Back exit. Past the toilets. Not here.",
+        "effect": "sober"
+      },
+      {
+        "id": "push",
+        "text": "Try to trot past him anyway.",
+        "reply": "Heute nicht. Back to the dance floor with you.",
+        "reply_used": "I said heute nicht.",
+        "effect": "wrong_way"
+      }
+    ],
     "by_flag": {
       "known_to_security": [
         "Security has your face now, horse. Torch and everything.",
         "Front door is out. Back door is watched too. Ask the cleaner about a side way."
+      ],
+      "selfie_star": [
+        "No photos inside. The tourists already ratted you out with that flash.",
+        "Keep moving, horse. Back exit only."
       ]
     }
   },
@@ -428,6 +519,10 @@
       "listened_to_elders": [
         "You listened to the old one. Smart foal.",
         "The cards agree with him tonight. Rare. Follow the cards."
+      ],
+      "patrick_audited": [
+        "You took directions from Patrick from accounting? Darling, he's a horse in a vest.",
+        "Ignore his spreadsheet. Read your own cards."
       ]
     }
   },
@@ -663,6 +758,36 @@
     "talk": [
       "The darkroom behind the cubicles? Don't go in. ...Or do. Your trip lights the way.",
       "I've seen horses in here before. You're the tallest."
+    ],
+    "choices": [
+      {
+        "id": "darkroom",
+        "text": "How do I survive the darkroom?",
+        "reply": "Walls flip every four kicks. Bring three memories for the staff exit at the far end.",
+        "reply_used": "Three memories. Four kicks. Don't blink.",
+        "effect": "hint"
+      },
+      {
+        "id": "water",
+        "text": "Splash cold sink water on my face.",
+        "reply": "Tap's barely dripping, but here. Clears the fog a bit, doesn't it?",
+        "reply_used": "Pipes are dry again.",
+        "effect": "sober"
+      },
+      {
+        "id": "stall",
+        "text": "Who's been in stall three since Saturday?",
+        "reply": "Three guys and a miniature pony discussing modular synths. Don't knock.",
+        "reply_used": "Still talking about Eurorack.",
+        "effect": "chaos"
+      },
+      {
+        "id": "flush",
+        "text": "Flush twice anyway.",
+        "reply": "Told you the pipes remember. Now security heard it.",
+        "reply_used": "You never listen to the plumbing.",
+        "effect": "snitch"
+      }
     ]
   },
   "toilet_dealer": {
@@ -674,6 +799,37 @@
     "talk": [
       "You look hooved already. One for the road?",
       "The back exit is past the wet floor. The wet floor is past the truth."
+    ],
+    "choices": [
+      {
+        "id": "trade",
+        "text": "Trade a story about Friday for a cold Mate.",
+        "reply": "Good story. Half of it's probably true. Here's your bottle.",
+        "reply_used": "One story, one bottle. House rules.",
+        "effect": "mate",
+        "sets": "sink_regular"
+      },
+      {
+        "id": "square",
+        "text": "What's in the little square packets on the floor?",
+        "reply": "Instant horse legs. Try a pinch and see if the wall moves.",
+        "reply_used": "You already know what's in them.",
+        "effect": "trip_up"
+      },
+      {
+        "id": "backway",
+        "text": "Show me the fast way past the queue.",
+        "reply": "Duck under the pipe, skip the line. You didn't see me.",
+        "reply_used": "One shortcut per customer.",
+        "effect": "shortcut"
+      },
+      {
+        "id": "weird",
+        "text": "Want to trade shoes? Mine are nailed on.",
+        "reply": "Bold pitch. Let's see what the club thinks of that.",
+        "reply_used": "Keep the horseshoes, legend.",
+        "effect": "chaos"
+      }
     ],
     "by_flag": {
       "known_to_security": [
@@ -692,10 +848,44 @@
       "The leather choir in the main hall is my pack. Say hi.",
       "Rubber, leather, sweat. Berlin, baby."
     ],
+    "choices": [
+      {
+        "id": "woof",
+        "text": "Woof. (In horse.)",
+        "reply": "Best bark I've heard all weekend. The pack approves!",
+        "reply_used": "Good horse. Still in the pack.",
+        "effect": "cheer"
+      },
+      {
+        "id": "union",
+        "text": "Start an equine-pup solidarity union.",
+        "reply": "First demand: mirrors in the toilets and free ice cream. Your head snaps clear with purpose.",
+        "reply_used": "Union meeting is Monday noon in the queue.",
+        "effect": "brain_freeze"
+      },
+      {
+        "id": "fetch",
+        "text": "Did you fetch anything shiny from the floor?",
+        "reply": "Found a cold bottle by the stalls. Dropping it right here. Woof.",
+        "reply_used": "Nothing else shiny left to fetch.",
+        "effect": "mate"
+      },
+      {
+        "id": "pack",
+        "text": "Where do I find my next memory?",
+        "reply": "Follow your nose, big dog. Or let me point you straight to it.",
+        "reply_used": "Trust the nose.",
+        "effect": "hint"
+      }
+    ],
     "by_flag": {
       "confessed_horse": [
         "Woof. ...You told the philosopher you're a horse. The whole queue heard that.",
         "I'm a horse too, technically. We should start a union."
+      ],
+      "sink_regular": [
+        "You traded stories with the guy by the sinks? Bold pup. Smells like Mate.",
+        "Pack sticks together. Watch the torches."
       ]
     }
   }
