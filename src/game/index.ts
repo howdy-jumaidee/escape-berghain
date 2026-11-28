@@ -15,7 +15,7 @@ import {
 import { level, debug } from '../data';
 
 const DJ_STOMPS = 8;
-const DJ_RANGE = 2.8;
+const DJ_RANGE = 4.2;
 const PASS_OUT_TRIP = 45;
 const CAUGHT_RAGDOLL_MS = 1350;
 const PASSOUT_RAGDOLL_MS = 1300;
@@ -173,12 +173,12 @@ function found(id: FragmentId): void {
 /** The DJ booth: stomp on the beat eight times in a row and the decks are yours. */
 function startDjBooth(cell: [number, number]): void {
   const booth = cellCenter(cell[0], cell[1]);
-  const counter = new BeatCounter();
+  const counter = new BeatCounter(210);
   let hintAt = -Infinity;
   let done = false;
   bus.on('beat', ({ n, time }) => counter.beat(n, time));
   bus.on('player:moved', ({ x, z }) => {
-    if (done || state.floor !== 0 || Math.hypot(x - booth.x, z - booth.z) > DJ_RANGE + 0.5) return;
+    if (done || state.floor !== 0 || Math.hypot(x - booth.x, z - booth.z) > DJ_RANGE + 0.8) return;
     const now = performance.now();
     if (now - hintAt < 25000) return;
     hintAt = now;
@@ -186,7 +186,9 @@ function startDjBooth(cell: [number, number]): void {
   });
   bus.on('player:stomp', ({ x, z, time }) => {
     if (done || state.floor !== 0 || state.ending || endingPending || Math.hypot(x - booth.x, z - booth.z) > DJ_RANGE) return;
-    if (counter.stomp(time) < DJ_STOMPS) return;
+    const streak = counter.stomp(time);
+    if (streak === 4) bus.emit('crowd:cheer', {});
+    if (streak < DJ_STOMPS) return;
     done = true;
     bus.emit('secret:dj', {});
     bus.emit('crowd:cheer', {});
