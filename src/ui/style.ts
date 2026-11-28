@@ -60,14 +60,17 @@ export const css = /* css */ `
   -webkit-font-smoothing: antialiased; }
 .eb-ui * { box-sizing: border-box; }
 
-/* Captions: what you find, what the spirit guide says. A soft scrim so they read over bright lights. */
-.eb-say { position: absolute; left: 50%; bottom: 20%; z-index: 4; transform: translateX(-50%);
+/* Captions: what you find, what the spirit guide says. Low and compact so the middle of the room stays clear. */
+.eb-say { position: absolute; left: 50%; bottom: 11%; z-index: 4; transform: translateX(-50%);
   max-width: min(var(--measure), calc(100vw - 2 * var(--s-4))); padding: var(--s-2) var(--s-4);
   background: var(--scrim); border-radius: 2px; text-align: center; text-wrap: balance;
-  font: 400 var(--t-md)/var(--lh-body) var(--mono); color: var(--text-1); text-shadow: var(--legible);
+  font: 400 var(--t-sm)/var(--lh-body) var(--mono); color: var(--text-1); text-shadow: var(--legible);
   opacity: 0; transition: opacity 0.4s; }
 .eb-say.on { opacity: 1; }
 .eb-say:empty { display: none; }
+.eb-ui.touch .eb-say { top: max(var(--s-2), env(safe-area-inset-top)); bottom: auto;
+  max-width: min(44ch, calc(100vw - 260px)); padding: var(--s-1) var(--s-3);
+  font-size: var(--t-xs); line-height: 1.35; }
 
 /* View toggle reminder: quiet, bottom right, still readable. */
 .eb-view-hint { position: absolute; right: var(--s-5); bottom: var(--s-5); font: 400 var(--t-xs)/var(--lh-tight) var(--mono);
@@ -87,20 +90,24 @@ export const css = /* css */ `
 /* Help box: one small, quiet frosted-glass panel, top left. Wide enough for "MEMORIES  1 / 5 recovered"
    on one line and for the glasses hint to break after "under the". All text stays at the 12 px minimum.
    Dim when idle, full when it has news. Off on the title (until intro:land), hidden in face to face talks and endings. */
-.eb-help { position: absolute; left: var(--s-4); top: var(--s-4); width: 260px;
+.eb-help { position: absolute; left: var(--s-4); top: var(--s-4); width: 280px;
   max-width: calc(100vw - 2 * var(--s-4)); z-index: 3; }
 .eb-help.off { display: none; }
-.eb-ui.talking .eb-help { display: none; }
+.eb-ui.talking .eb-help, .eb-ui.zen .eb-help { display: none; }
 .eb-help-panel { background: rgba(20, 20, 24, 0.38); border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 4px; padding: var(--s-2) var(--s-3); opacity: 0.45; transition: opacity 0.6s;
   -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
 .eb-help.live .eb-help-panel { opacity: 1; }
 .eb-help.closed .eb-help-panel { display: none; }
-.eb-help-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); margin-bottom: var(--s-2); }
+.eb-help-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); margin-bottom: var(--s-2); }
 .eb-help-label { font: 400 var(--t-xs)/var(--lh-tight) var(--mono);
   letter-spacing: var(--track-label); text-transform: uppercase; color: var(--text-3); text-shadow: var(--legible); }
-.eb-help-count { font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-3);
+.eb-help-count { margin-left: auto; font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-3);
   text-shadow: var(--legible); white-space: nowrap; }
+.eb-help-hide { all: unset; box-sizing: border-box; pointer-events: auto; cursor: pointer; flex: none;
+  padding: 2px var(--s-2); border: 1px solid var(--line); border-radius: 3px;
+  font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-2); text-shadow: var(--legible); }
+.eb-help-hide:hover, .eb-help-hide:active { border-color: var(--text-1); color: #fff; background: rgba(255, 255, 255, 0.12); }
 .eb-help-kicker { margin: 0 0 var(--s-1); font: 400 var(--t-xs)/var(--lh-tight) var(--mono);
   letter-spacing: var(--track-label); text-transform: uppercase; color: var(--text-3); text-shadow: var(--legible); }
 .eb-help-tip, .eb-help-mission { margin: 0; font: 400 var(--t-xs)/1.4 var(--mono);
@@ -113,11 +120,12 @@ export const css = /* css */ `
 .eb-help-item.done { color: var(--text-1); }
 .eb-help.tips .eb-help-kicker, .eb-help.tips .eb-help-mission, .eb-help.tips .eb-help-list, .eb-help.tips .eb-help-count { display: none; }
 .eb-help:not(.tips) .eb-help-tip { display: none; }
-/* Closed: only a tiny tab in the same corner. */
-.eb-help-tab { display: none; padding: var(--s-1) var(--s-2); background: rgba(20, 20, 24, 0.38);
-  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 6px;
-  font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-3); text-shadow: var(--legible);
-  opacity: 0.55; transition: opacity 0.6s;
+/* Closed: only a tiny clickable tab in the same corner. */
+.eb-help-tab { all: unset; box-sizing: border-box; display: none; pointer-events: auto; cursor: pointer;
+  padding: var(--s-1) var(--s-2); background: rgba(20, 20, 24, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px;
+  font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-2); text-shadow: var(--legible);
+  opacity: 0.7; transition: opacity 0.6s;
   -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
 .eb-help.closed .eb-help-tab { display: inline-block; }
 .eb-help.live .eb-help-tab { opacity: 1; }
@@ -164,7 +172,8 @@ export const css = /* css */ `
 
 /* Title and intro: pitch black. Vertical rhythm: title, 48, goal, 48, actions, 24, sub. */
 .eb-cover { position: absolute; inset: 0; z-index: 10; background: #000; display: grid; place-items: center; text-align: center;
-  padding: var(--s-5) var(--s-4); pointer-events: auto; transition: opacity 0.9s; }
+  /* Extra top padding sits the centered block a touch lower than dead centre (shifts down by --s-6). */
+  padding: calc(var(--s-5) + var(--s-8)) var(--s-4) var(--s-5); pointer-events: auto; transition: opacity 0.9s; }
 .eb-cover.off { opacity: 0; pointer-events: none; }
 .eb-title { font: 400 var(--t-display)/var(--lh-tight) var(--mono); letter-spacing: 0.05em; }
 .eb-panel { min-height: 7.5em; margin-top: var(--s-7); display: grid; place-items: center; }
@@ -221,5 +230,91 @@ export const css = /* css */ `
 .eb-end p { max-width: min(var(--measure), 100%); margin: var(--s-5) auto 0; font: 400 var(--t-md)/var(--lh-body) var(--mono); color: var(--text-2);
   text-wrap: balance; }
 .eb-credits { margin-top: var(--s-7); font: 400 var(--t-xs)/2 var(--mono); color: var(--text-3); }
-.eb-retry { margin-top: var(--s-6); font: 400 var(--t-sm) var(--mono); color: var(--text-1); }
+.eb-retry { margin-top: var(--s-6); font: 400 var(--t-sm) var(--mono); color: var(--text-1); cursor: pointer; pointer-events: auto; }
+
+/* Interactive targets for touch tapping. */
+.eb-help-head, .eb-help-tab { pointer-events: auto; cursor: pointer; }
+.eb-talk.focus { pointer-events: auto; }
+
+/* Touch controls for phones in landscape: frosted glass matching the help box. */
+.eb-ui.touch .eb-prompt, .eb-ui.touch .eb-view-hint { display: none; }
+.eb-touch { position: fixed; inset: 0; z-index: 5; pointer-events: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.eb-touch.off { display: none; }
+.eb-ui.talking .eb-stick, .eb-ui.talking .eb-pad, .eb-ui.talking .eb-top-tools { display: none; }
+.eb-leave { display: none; position: absolute; top: max(var(--s-3), env(safe-area-inset-top));
+  right: max(var(--s-4), env(safe-area-inset-right)); pointer-events: auto; }
+.eb-ui.talking .eb-leave { display: inline-flex; }
+
+.eb-stick { position: absolute; left: max(var(--s-5), env(safe-area-inset-left));
+  bottom: max(var(--s-4), env(safe-area-inset-bottom));
+  width: 112px; height: 112px; border-radius: 50%; pointer-events: auto; touch-action: none;
+  display: grid; place-items: center;
+  background: rgba(20, 20, 24, 0.36); border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
+.eb-stick.active { border-color: rgba(255, 255, 255, 0.38); }
+.eb-stick-knob { width: 44px; height: 44px; border-radius: 50%; pointer-events: none;
+  background: rgba(236, 236, 236, 0.22); border: 1px solid rgba(236, 236, 236, 0.55); }
+
+.eb-pad { position: absolute; right: max(var(--s-5), env(safe-area-inset-right));
+  bottom: max(var(--s-4), env(safe-area-inset-bottom));
+  display: flex; align-items: flex-end; gap: var(--s-2); pointer-events: none; }
+.eb-tbtn { all: unset; box-sizing: border-box; pointer-events: auto; touch-action: none; cursor: pointer;
+  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; text-align: center;
+  background: rgba(20, 20, 24, 0.42); border: 1px solid rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+  font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-2); text-shadow: var(--legible);
+  transition: transform 0.08s, border-color 0.15s, background 0.15s, color 0.15s; }
+.eb-tbtn.primary { width: 68px; height: 68px; color: var(--text-1); border-color: rgba(255, 255, 255, 0.32); }
+.eb-tbtn.hot { border-color: var(--text-1); background: rgba(236, 236, 236, 0.18); color: #fff; }
+.eb-tbtn.down { transform: scale(0.92); background: rgba(236, 236, 236, 0.24); color: #fff; }
+
+.eb-top-tools { position: absolute; top: max(var(--s-3), env(safe-area-inset-top));
+  right: max(var(--s-4), env(safe-area-inset-right)); display: flex; gap: var(--s-2); pointer-events: none; }
+.eb-tpill { all: unset; box-sizing: border-box; pointer-events: auto; touch-action: none; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: var(--s-2) var(--s-3); border-radius: 6px;
+  background: rgba(20, 20, 24, 0.42); border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+  font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-2); text-shadow: var(--legible); }
+.eb-tpill.active, .eb-tpill.down { border-color: var(--text-1); color: #fff; background: rgba(236, 236, 236, 0.18); }
+
+/* Short landscape viewports (phones turned sideways): keep the middle of the screen completely clear for the 3D club. */
+@media (max-height: 500px) {
+  .eb-cover { padding: var(--s-3) max(var(--s-4), env(safe-area-inset-right)) var(--s-3) max(var(--s-4), env(safe-area-inset-left)); }
+  .eb-title { font-size: clamp(28px, 6vw, 48px); }
+  .eb-panel { min-height: 0; margin-top: var(--s-4); }
+  .eb-goal { gap: var(--s-1); }
+  .eb-goal p { font-size: var(--t-sm); }
+  .eb-controls { row-gap: var(--s-1); }
+  .eb-controls span { font-size: var(--t-sm); }
+  .eb-actions { margin-top: var(--s-4); gap: var(--s-3); }
+  .eb-actions button { padding: var(--s-3) var(--s-5); }
+  .eb-play { padding: var(--s-3) var(--s-6); }
+  .eb-sub { margin-top: var(--s-3); }
+  .eb-intro { font-size: var(--t-sm); max-width: 48ch; }
+  .eb-help { left: max(var(--s-3), env(safe-area-inset-left)); top: max(var(--s-3), env(safe-area-inset-top)); width: 248px; }
+  .eb-help-panel { padding: var(--s-2); }
+  /* Captions sit tucked at the top centre instead of the middle of the screen. */
+  .eb-say { top: max(var(--s-2), env(safe-area-inset-top)); bottom: auto;
+    max-width: min(44ch, calc(100vw - 260px)); padding: var(--s-1) var(--s-3);
+    font-size: var(--t-xs); line-height: 1.35; }
+  /* Passing NPC one-liners sit neatly at bottom-centre between stick and buttons, never blocking the horse. */
+  .eb-talk:not(.focus) { left: 50%; right: auto; bottom: max(var(--s-3), env(safe-area-inset-bottom));
+    transform: translateX(-50%); max-width: min(42ch, calc(100vw - 290px));
+    padding: var(--s-1) var(--s-3); background: var(--scrim); border-radius: 4px; text-align: center; }
+  .eb-talk:not(.focus) b { margin-bottom: var(--s-1); }
+  .eb-talk:not(.focus) p { font-size: var(--t-xs); line-height: 1.35; }
+  .eb-bar-top, .eb-bar-bottom { height: 6vh; }
+  .eb-talk.focus { padding: var(--s-5) max(var(--s-4), env(safe-area-inset-right)) var(--s-3) max(var(--s-4), env(safe-area-inset-left)); }
+  .eb-talk.focus p { font-size: var(--t-md); }
+  .eb-talk.focus .eb-answers { margin-top: var(--s-3); padding-top: var(--s-2); }
+  .eb-answers button { padding: var(--s-1) var(--s-2); font-size: var(--t-sm); }
+  .eb-talk-hint, .eb-talk.focus.choosing .eb-choose-hint { margin-top: var(--s-2); }
+  .eb-end { padding: var(--s-3) var(--s-4); overflow-y: auto; }
+  .eb-end h1 { font-size: clamp(28px, 6vw, 44px); }
+  .eb-end p { margin-top: var(--s-3); font-size: var(--t-sm); }
+  .eb-credits { margin-top: var(--s-4); line-height: 1.5; }
+  .eb-retry { margin-top: var(--s-3); }
+}
 `;

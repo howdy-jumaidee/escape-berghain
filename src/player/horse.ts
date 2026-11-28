@@ -126,8 +126,8 @@ export class Horse {
   private resolve: Resolver;
   private prevPos = new THREE.Vector3();
   private probe = new THREE.Vector3();
-  /** Facing, and how fast it's swinging. */
-  private heading = 0;
+  /** Facing, and how fast it's swinging. Start facing north (-Z) toward the DJ booth, speakers, and Memory 1. */
+  private heading = Math.PI;
   private turnVel = 0;
   private lurchIn = 2;
   /** Seconds played. Steering gets harder with it. */
@@ -152,6 +152,7 @@ export class Horse {
   private rEuler = new THREE.Euler(0, 0, 0, 'XYZ');
 
   constructor(resolve: Resolver) {
+    this.root.userData.painterlyRole = 'character';
     this.resolve = resolve;
     this.root.add(this.rig);
 
