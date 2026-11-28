@@ -21,7 +21,7 @@
           "correct": false
         }
       ],
-      "right": "Stairs. Up. Then out the back. Go.",
+      "right": "The gate's open. Straight past me, out the back exit. Go.",
       "wrong": "Hm. Try the long way. Bring me a Mate if you find one."
     },
     "not_yet": "You've got nothing that opens anything. Come back with keys.",
@@ -689,7 +689,7 @@
       "...I'm a horse too, technically."
     ],
     "talk": [
-      "The leather choir upstairs is my pack. Say hi.",
+      "The leather choir in the main hall is my pack. Say hi.",
       "Rubber, leather, sweat. Berlin, baby."
     ],
     "by_flag": {

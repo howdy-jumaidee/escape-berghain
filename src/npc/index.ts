@@ -6,6 +6,7 @@ import { placeModel } from '../look/models';
 import { level, npcText } from '../data';
 import { Crowd, type Spot } from './crowd';
 import { Djs } from './djs';
+import { RareCreatures } from './specials';
 import { animateCharacter, bindRig, type DanceArchetype } from './motion';
 
 const TALK_RANGE = 3.75;
@@ -191,6 +192,7 @@ export class Npcs {
   readonly root = new THREE.Group();
   readonly crowd: Crowd;
   private djs = new Djs();
+  private specials = new RareCreatures();
   private npcs: Npc[] = [];
   private player = new THREE.Vector3();
   private nearCheck = 0;
@@ -206,11 +208,12 @@ export class Npcs {
   private beatN = 0;
   private beatPulse = 0;
   private cheerLeft = 0;
-  private herd = new BeatCounter();
+  private herd = new BeatCounter(210);
   private herdSynced = false;
   private herdHintAt = -1e9;
   private herdMissAt = -1e9;
   private unicornAt = -1e9;
+  private iceCreamNpcAt = -1e9;
   private selfieTaken = false;
   private crowdLooksAt: THREE.Vector3 | null = null;
   private guide: THREE.Group;
@@ -273,6 +276,7 @@ export class Npcs {
     this.crowd = new Crowd(level, avoid);
     this.root.add(this.crowd.root);
     this.root.add(this.djs.root);
+    this.root.add(this.specials.root);
 
     bus.on('player:moved', ({ x, z }) => {
       this.player.set(x, 0, z);
@@ -424,6 +428,7 @@ export class Npcs {
     this.mop(dt);
     this.beatPulse = Math.max(0, this.beatPulse - dt * 4);
     this.cheerLeft = Math.max(0, this.cheerLeft - dt);
+    this.specials.update(dt, this.beatPulse);
     // While you talk to someone, the crowd gives you room: nobody walks through the conversation camera.
     // Conversations only happen on the ground floor. Clear around the figure the camera actually frames.
     const talk = this.convo ?? this.focused;
@@ -745,9 +750,11 @@ export class Npcs {
       }
     }
     if (!best) {
-      // Rare Unicorn Easter Egg: press Space right next to a unicorn (ground floor or 9 m galleries) for crisp clarity.
+      // Rare creatures (Lemur on floor 1, Chimp, Panda, Ghoul on floor 0) and rare unicorns.
+      const py = state.floor * FLOOR_HEIGHT;
+      if (this.specials.interact(at.x, at.z, py, TALK_RANGE)) return;
       const now = performance.now();
-      if (now - this.unicornAt > 25000 && this.crowd.nearUnicorn(at.x, at.z, state.floor * FLOOR_HEIGHT, TALK_RANGE)) {
+      if (now - this.unicornAt > 25000 && this.crowd.nearUnicorn(at.x, at.z, py, TALK_RANGE)) {
         this.unicornAt = now;
         bus.emit('item:consumed', { item: 'ice_cream' });
         bus.emit('crowd:cheer', {});
@@ -968,6 +975,17 @@ export class Npcs {
         if (state.fragments.includes(4)) return { keys: ['empty'] };
         // Ticket in, jacket out, keys in the pocket.
         return { keys: ['jacket'], after: () => bus.emit('fragment:claim', { id: 4 }) };
+      case 'ice_cream_horse':
+        return {
+          keys: once(full.length ? full : ['lines.0']),
+          after: () => {
+            const now = performance.now();
+            if (now - this.iceCreamNpcAt < 15000) return;
+            this.iceCreamNpcAt = now;
+            bus.emit('item:consumed', { item: 'ice_cream' });
+            bus.emit('ui:say', { key: 'story:items.ice_cream', seconds: 3 });
+          },
+        };
       default: {
         // Optional `by_flag` in content: lines keyed by story flags the player holds. First matching flag wins.
         // Optional `by_fragments` in content: lines keyed by the fewest fragments needed. Repeat visits get only these.
@@ -1124,7 +1142,7 @@ export class Npcs {
           }
         }
       }
-      if (!talk && this.crowd.nearUnicorn(p.x, p.z, py, TALK_RANGE)) {
+      if (!talk && (this.specials.near(p.x, p.z, py, TALK_RANGE) || this.crowd.nearUnicorn(p.x, p.z, py, TALK_RANGE))) {
         near = true;
         talk = true;
       }
@@ -1217,7 +1235,7 @@ export class Npcs {
   private inHerdLine(x: number, z: number): boolean {
     if (state.floor !== 0) return false;
     const herd = this.npcs.find((n) => n.id === 'herd');
-    return !!herd && Math.abs(z - herd.pos.z) < 1.8 && Math.abs(x - herd.pos.x) < 6;
+    return !!herd && Math.abs(z - herd.pos.z) < 2.6 && Math.abs(x - herd.pos.x) < 6.5;
   }
 
   /** An animal guest nearby says something crazy, at most every 4.5 s. */
