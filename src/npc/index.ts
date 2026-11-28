@@ -9,7 +9,7 @@ import { Djs } from './djs';
 import { RareCreatures } from './specials';
 import { animateCharacter, bindRig, type DanceArchetype } from './motion';
 
-const TALK_RANGE = 3.75;
+const TALK_RANGE = 4.1;
 /** Room the crowd gives a conversation. The camera sits 2.25 m from the face, so this covers the whole line. */
 const CONVO_CLEAR_RADIUS = 2.7;
 /** Regulars are bigger than dancers, so they keep a little more room. */
@@ -148,6 +148,7 @@ const REARM_RANGE = 4.5;
 const TALK_BACK_NPCS = new Set<NpcId>([
   'friday_guy', 'bartender_bear', 'philosopher', 'leather_daddy', 'drag_oracle',
   'old_raver', 'glitter_boy', 'darkroom_keeper', 'lighting_tech', 'rubber_knight', 'cleaner',
+  'patrick', 'tourists', 'bouncer', 'toilet_junkie', 'toilet_dealer', 'pup',
 ]);
 
 /** What picking a talk-back answer does. Set per choice in content/npcs.json as `effect`. */
@@ -890,12 +891,12 @@ export class Npcs {
   private ambientGreet(): void {
     if (state.floor !== 0 || !state.started || state.ending || this.convo || this.replyActive || state.inputLocked) return;
     const now = performance.now();
-    if (now - this.greetAt < 7200) return;
+    if (now - this.greetAt < 5400) return;
     for (const npc of this.npcs) {
       if (AUTO_TALK.has(npc.id) || npc.id === 'bouncer' || npc.id === 'tourists') continue;
       const lines = npcText[npc.id]?.lines ?? [];
       if (!lines.length) continue;
-      if (now - (this.greetedAt.get(npc.id) ?? -1e9) < 19800) continue;
+      if (now - (this.greetedAt.get(npc.id) ?? -1e9) < 15000) continue;
       const h = npc.holders[this.closestHolder(npc, this.player)];
       const d = h ? Math.hypot(h.position.x - this.player.x, h.position.z - this.player.z) : npc.pos.distanceTo(this.player);
       if (d < GREET_RANGE) {
