@@ -64,7 +64,7 @@ export function placeModel(name: string, size: THREE.Vector3Like, material: THRE
 }
 
 export function isCharacterModel(name: string): boolean {
-  return /^(npc_|crowd_|horse_)/.test(name);
+  return /^(npc_|crowd_|horse_|centaur)/.test(name);
 }
 
 export function loadModel(name: string): Promise<THREE.Object3D | null> {

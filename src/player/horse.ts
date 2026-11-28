@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { bus, state, TRIP_MAX, FLOOR_HEIGHT, BEAT_SECONDS, lock, unlock } from '../contracts';
 import { placeModel } from '../look/models';
+import { CentaurRig } from './centaur';
 
 const keys = new Set<string>();
 const pressed = new Set<string>();
@@ -99,6 +100,8 @@ interface RagdollState {
 export class Horse {
   root = new THREE.Group();
   private rig = new THREE.Group();
+  private fallback = new THREE.Group();
+  private centaur: CentaurRig;
   private body = new THREE.Group();
   private neck = new THREE.Group();
   private head = new THREE.Group();
@@ -155,11 +158,12 @@ export class Horse {
     this.root.userData.painterlyRole = 'character';
     this.resolve = resolve;
     this.root.add(this.rig);
+    this.rig.add(this.fallback);
 
-    // Body sits on the hips at leg height.
+    // Fallback articulated horse boxes (hidden automatically once public/models/centaur.glb loads).
     this.body.position.y = LEG_LENGTH;
     this.body.add(placeModel('horse_body', { x: 0.6, y: 0.6, z: 1.4 }, this.mat));
-    this.rig.add(this.body);
+    this.fallback.add(this.body);
 
     // Neck pivots at the front top of the body, head on top of the neck.
     this.neck.position.set(0, 0.45, 0.55);
@@ -181,8 +185,14 @@ export class Horse {
       leg.position.y = -LEG_LENGTH;
       hip.add(leg);
       this.legs.push(hip);
-      this.rig.add(hip);
+      this.fallback.add(hip);
     }
+
+    // Rigged centaur player model (31 bones, public/models/centaur.glb).
+    this.centaur = new CentaurRig(() => {
+      this.fallback.visible = false;
+    });
+    this.rig.add(this.centaur.group);
 
     // Subtle ground shockwave ring when stomping on the beat.
     this.stompRingMat = new THREE.MeshBasicMaterial({
@@ -358,6 +368,7 @@ export class Horse {
     this.pitchVel = 0;
     this.stomp = 0;
     this.look = 0;
+    this.centaur.reset();
   }
 
   private stepRagdoll(dt: number): void {
@@ -647,6 +658,17 @@ export class Horse {
     }
     this.neck.rotation.set(r.neck.rx, 0, r.neck.rz);
     this.head.rotation.set(r.head.rx, r.head.ry, r.head.rz);
+    this.centaur.animate({
+      t: this.t + r.age * 3,
+      gait: 0,
+      trip: state.trip / TRIP_MAX,
+      sway: r.side * 0.5,
+      pitch: 0,
+      stomp: 0,
+      look: 0,
+      jitter: 0,
+      ragdoll: true,
+    });
 
     this.velocity.set(r.vx, 0, r.vz);
     bus.emit('player:moved', { x: this.root.position.x, z: this.root.position.z });
@@ -848,6 +870,18 @@ export class Horse {
     this.legs[0].userData.lift = Math.sin(this.look * Math.PI);
 
     const gait = Math.min(v / 2, 1);
+    const centaurJitter = free && state.clubMateActive ? (Math.random() - 0.5) * 0.25 : 0;
+    this.centaur.animate({
+      t: this.t,
+      gait,
+      trip: k,
+      sway: this.sway,
+      pitch: this.pitch,
+      stomp: this.stomp,
+      look: this.look,
+      jitter: centaurJitter,
+      ragdoll: false,
+    });
     this.legs.forEach((leg, i) => {
       const phase = this.t * 3 + (i === 0 || i === 3 ? 0 : Math.PI);
       const shake = free && state.clubMateActive ? (Math.random() - 0.5) * 0.3 : 0;
