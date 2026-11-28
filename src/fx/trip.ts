@@ -206,9 +206,11 @@ export class TripFx {
     bus.on('item:consumed', ({ item }) => {
       if (item === 'bag') {
         // Hooved: a mild trip bump plus a short window where the steering gets looser.
+        const prev = state.trip;
         state.trip = Math.min(TRIP_MAX, state.trip + 12);
         state.hoovedUntil = performance.now() + 6000;
         bus.emit('trip:changed', { trip: state.trip });
+        if (state.trip >= TRIP_MAX && prev < TRIP_MAX) bus.emit('trip:max', {});
         return;
       }
       if (item === 'mate') {
