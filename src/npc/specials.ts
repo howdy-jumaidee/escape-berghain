@@ -1,10 +1,22 @@
-// Rare club creatures: Ring-tailed Lemur (west 9 m gallery), Chimpanzee (main hall),
-// Giant Panda (Panorama Bar), and Glowing Ghoul (toilet corridor). Press Space next to any of them.
+// Rare club creatures & extra side-quest weirdos across both ground floor and 9 m galleries.
+// Press Space next to any of them for a Berlin club encounter and side-quest perk.
 import * as THREE from 'three';
 import { bus, state, FLOOR_HEIGHT, type TextKey } from '../contracts';
 
+type SpecialId =
+  | 'lemur'
+  | 'chimp'
+  | 'panda'
+  | 'ghoul'
+  | 'vinyl_nerd'
+  | 'techno_monk'
+  | 'lost_dj'
+  | 'panorama_diva'
+  | 'coatless_tourist'
+  | 'strobe_mystic';
+
 interface SpecialSpec {
-  id: 'lemur' | 'chimp' | 'panda' | 'ghoul';
+  id: SpecialId;
   key: TextKey;
   x: number;
   y: number;
@@ -20,10 +32,18 @@ interface SpecialEntry extends SpecialSpec {
 const COOLDOWN_MS = 18000;
 
 const SPECS: SpecialSpec[] = [
+  // 4 rare creatures
   { id: 'lemur', key: 'story:specials.lemur', x: 9.5, y: FLOOR_HEIGHT, z: 26.0, yaw: Math.PI / 2 },
   { id: 'chimp', key: 'story:specials.chimp', x: 40.0, y: 0, z: 18.0, yaw: 0.4 },
   { id: 'panda', key: 'story:specials.panda', x: 16.0, y: 0, z: 62.0, yaw: 0.8 },
   { id: 'ghoul', key: 'story:specials.ghoul', x: 86.0, y: 0, z: 44.0, yaw: -1.2 },
+  // +6 extra side-quest weirdos (+25% cast across main hall, bar, Panorama, and the 9 m galleries)
+  { id: 'vinyl_nerd', key: 'story:weirdos.vinyl_nerd', x: 24.0, y: 0, z: 15.0, yaw: -0.3 },
+  { id: 'techno_monk', key: 'story:weirdos.techno_monk', x: 9.5, y: FLOOR_HEIGHT, z: 43.0, yaw: Math.PI / 2 },
+  { id: 'lost_dj', key: 'story:weirdos.lost_dj', x: 39.0, y: FLOOR_HEIGHT, z: 28.5, yaw: Math.PI },
+  { id: 'panorama_diva', key: 'story:weirdos.panorama_diva', x: 52.0, y: FLOOR_HEIGHT, z: 50.5, yaw: -Math.PI / 2 },
+  { id: 'coatless_tourist', key: 'story:weirdos.coatless_tourist', x: 74.0, y: 0, z: 19.0, yaw: 0.9 },
+  { id: 'strobe_mystic', key: 'story:weirdos.strobe_mystic', x: 50.0, y: 0, z: 62.0, yaw: -0.6 },
 ];
 
 function buildLemur(): THREE.Group {
@@ -49,7 +69,6 @@ function buildLemur(): THREE.Group {
     eye.position.set(sx, 0.84, 0.19);
     g.add(mask, eye);
   }
-  // Iconic tall black-and-white ringed tail curling behind.
   for (let i = 0; i < 8; i++) {
     const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.14, 8), i % 2 === 0 ? white : dark);
     seg.position.set(0, 0.38 + i * 0.12, -0.22 - Math.sin(i * 0.35) * 0.14);
@@ -151,6 +170,86 @@ function buildGhoul(): THREE.Group {
   return g;
 }
 
+/** Distinct low-poly Berliner club weirdo with signature prop/accent colour so every side-quest NPC reads clearly. */
+function buildWeirdo(outfit: number, accent: number, prop: 'vinyl' | 'headphones' | 'aura' | 'hat' | 'shades'): THREE.Group {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: outfit, roughness: 0.75, metalness: 0.18 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xd4b29c, roughness: 0.75 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.45, roughness: 0.4 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.85 });
+
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.76, 10), bodyMat);
+  torso.position.y = 1.06;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), skinMat);
+  head.position.y = 1.62;
+  for (const sx of [-0.28, 0.28]) {
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.5, 6, 8), bodyMat);
+    arm.position.set(sx, 1.05, 0.06);
+    arm.rotation.z = sx < 0 ? 0.18 : -0.18;
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.56, 6, 8), darkMat);
+    leg.position.set(sx * 0.48, 0.36, 0);
+    g.add(arm, leg);
+  }
+  if (prop === 'vinyl') {
+    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.04), accentMat);
+    sleeve.position.set(0.22, 1.02, 0.24);
+    sleeve.rotation.y = -0.3;
+    g.add(sleeve);
+  } else if (prop === 'headphones') {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 16, Math.PI), accentMat);
+    band.position.y = 1.65;
+    for (const sx of [-0.19, 0.19]) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 10), accentMat);
+      cup.rotation.z = Math.PI / 2;
+      cup.position.set(sx, 1.62, 0);
+      g.add(cup);
+    }
+    g.add(band);
+  } else if (prop === 'hat') {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 14), accentMat);
+    brim.position.y = 1.77;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.2, 12), accentMat);
+    crown.position.y = 1.88;
+    g.add(brim, crown);
+  } else if (prop === 'shades') {
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 0.08), accentMat);
+    visor.position.set(0, 1.64, 0.15);
+    g.add(visor);
+  } else {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.02, 8, 18), accentMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 1.88;
+    g.add(ring);
+  }
+  g.add(torso, head);
+  return g;
+}
+
+function buildFigure(id: SpecialId): THREE.Group {
+  switch (id) {
+    case 'lemur':
+      return buildLemur();
+    case 'chimp':
+      return buildChimp();
+    case 'panda':
+      return buildPanda();
+    case 'ghoul':
+      return buildGhoul();
+    case 'vinyl_nerd':
+      return buildWeirdo(0x282b34, 0x3fa7ff, 'vinyl');
+    case 'techno_monk':
+      return buildWeirdo(0x3a2a1e, 0xffaa44, 'aura');
+    case 'lost_dj':
+      return buildWeirdo(0x181a20, 0x44ff88, 'headphones');
+    case 'panorama_diva':
+      return buildWeirdo(0x4a1638, 0xff62c8, 'hat');
+    case 'coatless_tourist':
+      return buildWeirdo(0x6b3a24, 0xffe066, 'shades');
+    case 'strobe_mystic':
+      return buildWeirdo(0x22163a, 0xc255ff, 'aura');
+  }
+}
+
 export class RareCreatures {
   readonly root = new THREE.Group();
   private entries: SpecialEntry[] = [];
@@ -160,8 +259,7 @@ export class RareCreatures {
     this.root.name = 'rare_creatures';
     this.root.userData.painterlyRole = 'character';
     for (const s of SPECS) {
-      const group =
-        s.id === 'lemur' ? buildLemur() : s.id === 'chimp' ? buildChimp() : s.id === 'panda' ? buildPanda() : buildGhoul();
+      const group = buildFigure(s.id);
       group.name = `special_${s.id}`;
       group.position.set(s.x, s.y, s.z);
       group.rotation.y = s.yaw;
@@ -199,15 +297,24 @@ export class RareCreatures {
       const dx = e.x - x;
       const dz = e.z - z;
       if (dx * dx + dz * dz >= r2) continue;
-      bus.emit('ui:say', { key: e.key, seconds: 4.5 });
+      bus.emit('ui:say', { key: e.key, seconds: 5 });
       if (now - e.lastAt >= COOLDOWN_MS) {
         e.lastAt = now;
-        if (e.id === 'panda') {
+        if (e.id === 'panda' || e.id === 'panorama_diva') {
           bus.emit('item:consumed', { item: 'ice_cream' });
-        } else if (e.id === 'lemur') {
-          state.trip = Math.max(0, state.trip - 8);
+        } else if (e.id === 'lemur' || e.id === 'techno_monk') {
+          state.trip = Math.max(0, state.trip - 10);
           bus.emit('trip:changed', { trip: state.trip });
-        } else if (e.id === 'chimp') {
+        } else if (e.id === 'lost_dj') {
+          bus.emit('item:spawn', { item: 'mate', x: e.x + 1.0, z: e.z });
+        } else if (e.id === 'strobe_mystic') {
+          if (Math.random() < 0.5) {
+            state.trip = Math.max(0, state.trip - 12);
+            bus.emit('trip:changed', { trip: state.trip });
+          } else {
+            bus.emit('item:spawn', { item: 'mate', x: e.x - 1.2, z: e.z });
+          }
+        } else if (e.id === 'chimp' || e.id === 'vinyl_nerd' || e.id === 'coatless_tourist') {
           bus.emit('crowd:cheer', {});
         }
       }

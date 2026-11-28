@@ -32,6 +32,14 @@
     "panda": "A giant panda vibing in the haze. Pure bamboo zen. Your head clears.",
     "ghoul": "A glowing ghoul who's been in here since 1998. Still waiting for the drop."
   },
+  "weirdos": {
+    "vinyl_nerd": "Vinyl nerd: That's a 1994 white-label Detroit press. Stomp 8 times by the booth if you dare.",
+    "techno_monk": "Techno monk: Breathe in for four kicks. Out for four kicks. Your head feels clearer up here.",
+    "lost_dj": "Lost DJ: I dropped my USB stick down on the floor. Have a cold Mate while I pretend to look.",
+    "panorama_diva": "Panorama diva: Darling, the lighting down there is tragic. Look at the shutters and sharpen up.",
+    "coatless_tourist": "Coatless tourist: They lost ticket 46! If you see 47 taped by the bar, don't tell them I asked.",
+    "strobe_mystic": "Strobe mystic: The red laser says you've been wandering too long. Drink up and find your next memory."
+  },
   "losses": {
     "passed_out": "You wake up in the toilet queue. Someone is still talking about their ex.",
     "caught": "Animal control drops you back where you were. He asks if you can get him in next time.",
