@@ -85,6 +85,9 @@ export class World {
   /** The darkroom maze east of the toilets (levels/darkroom.json). */
   readonly darkroom: Darkroom;
   private pickups: Pickup[] = [];
+  /** Respawn queue: taken Mate and hoof bags randomize and regenerate elsewhere in the club. */
+  private pendingRespawns: { item: ItemId; left: number }[] = [];
+  private openFloor0Spots: { x: number; z: number }[] = [];
   private exitPos: { x: number; z: number } | null = null;
   private exitDone = false;
   private gateOpen = false;
@@ -131,6 +134,12 @@ export class World {
     // Hoof bags: small square packets scattered all over the club, more common than mate.
     for (const [col, row] of this.level.cells.get('hoof_bag') ?? []) {
       this.addPickup({ kind: 'item', item: 'bag', slips: 0 }, 'prop_bag', { x: 0.12, y: 0.05, z: 0.12 }, 0xffb300, col, row);
+    }
+    // Collect all open walkable ground-floor cells for randomized Mate / hoof-bag regeneration.
+    for (const key of ['hall_floor', 'mate', 'hoof_bag']) {
+      for (const [col, row] of this.level.cells.get(key) ?? []) {
+        this.openFloor0Spots.push(cellCenter(col, row));
+      }
     }
     // Second-floor collectibles on the 9 m galleries, catwalk, and upstairs Panorama Bar.
     for (const spot of FLOOR1_PICKUPS) {
@@ -210,6 +219,7 @@ export class World {
         0xffb300,
         x,
         z,
+        state.floor,
       );
     });
     bus.on('riddle:answered', ({ correct }) => {
@@ -290,6 +300,17 @@ export class World {
       if (state.floor === pu.floor && pu.kind === 'item' && !pu.hinted && dist(pu.object.position, p) < 2.5) {
         pu.hinted = true;
         bus.emit('ui:say', { key: pu.item === 'bag' ? 'story:items.bag_found' : 'story:items.mate_found', seconds: 3 });
+      }
+    }
+
+    // Regenerate consumed Mate and hoof bags at fresh random locations across both floors.
+    if (state.started && !state.ending && this.pendingRespawns.length) {
+      for (let i = this.pendingRespawns.length - 1; i >= 0; i--) {
+        this.pendingRespawns[i].left -= dt;
+        if (this.pendingRespawns[i].left <= 0) {
+          const { item } = this.pendingRespawns.splice(i, 1)[0];
+          this.spawnRandomItem(item);
+        }
       }
     }
 
@@ -512,10 +533,46 @@ export class World {
       bus.emit('item:consumed', { item: best.item });
       if (best.item === 'mate') bus.emit('ui:say', { key: 'story:spirit_guide.mate', seconds: 3 });
       if (best.item === 'bag') bus.emit('ui:say', { key: 'story:items.hooved', seconds: 3 });
+      // Schedule randomized regeneration somewhere else in the club (10 to 18 s).
+      if (best.item === 'mate' || best.item === 'bag') {
+        const nextItem: ItemId = Math.random() < 0.25 ? (best.item === 'mate' ? 'bag' : 'mate') : best.item;
+        this.pendingRespawns.push({ item: nextItem, left: 10 + Math.random() * 8 });
+      }
       return;
     }
     if (best.fragment) this.foundFragment(best.fragment);
     if (best.fragment === 3) this.hideTicketBeam();
+  }
+
+  /** Pick a fresh random open spot on floor 0 or floor 1 away from the player and other pickups. */
+  private spawnRandomItem(item: ItemId): void {
+    const useFloor1 = Math.random() < 0.28;
+    const pool = useFloor1 ? FLOOR1_PICKUPS : this.openFloor0Spots;
+    if (!pool.length) return;
+    let chosen: { x: number; z: number } | null = null;
+    const floor = useFloor1 ? 1 : 0;
+    for (let tries = 0; tries < 24; tries++) {
+      const base = pool[Math.floor(Math.random() * pool.length)];
+      const jx = useFloor1 ? (Math.random() - 0.5) * 1.4 : (Math.random() - 0.5) * 2.4;
+      const jz = useFloor1 ? (Math.random() - 0.5) * 1.4 : (Math.random() - 0.5) * 2.4;
+      const x = base.x + jx;
+      const z = base.z + jz;
+      if (floor === state.floor && Math.hypot(x - this.player.x, z - this.player.z) < 11) continue;
+      if (this.pickups.some((p) => p.floor === floor && Math.hypot(p.object.position.x - x, p.object.position.z - z) < 3.2)) continue;
+      chosen = { x, z };
+      break;
+    }
+    const spot = chosen ?? pool[Math.floor(Math.random() * pool.length)];
+    const isMate = item === 'mate';
+    this.addPickupAt(
+      { kind: 'item', item, slips: 0 },
+      isMate ? 'prop_mate' : 'prop_bag',
+      isMate ? { x: 0.14, y: 0.45, z: 0.14 } : { x: 0.12, y: 0.05, z: 0.12 },
+      0xffb300,
+      spot.x,
+      spot.z,
+      floor,
+    );
   }
 
   private foundFragment(id: FragmentId): void {
