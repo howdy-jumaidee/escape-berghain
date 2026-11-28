@@ -211,8 +211,8 @@
   "help": {
     "label": "Help",
     "label_mission": "Memories",
-    "tab": "H help",
-    "tab_touch": "Memories",
+    "tab": "Hints",
+    "tab_touch": "Hints",
     "hide": "Hide",
     "tips": [
       "WASD to walk. Go slow, you are a horse on drugs.",
