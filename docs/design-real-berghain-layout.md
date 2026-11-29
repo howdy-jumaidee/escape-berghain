@@ -20,6 +20,13 @@ Measured by:
 - **Toilets:** five or more bathrooms in the building, with queues of up to 30 minutes for a stall ([Culture Trip](https://theculturetrip.com/europe/germany/articles/10-types-of-people-youre-bound-to-bump-into-in-berghain)). Small, busy and loud, never a big room.
 - **The Minecraft recreation** (Reddit user u/throwawayforlewdstuf, June 2019) walks the gravel path, entrance and lobby, the bars, chill-out areas, toilets, and the Berghain, Panorama Bar and Säule floors ([Mixmag](https://mixmag.net/read/berghain-minecraft-virtual-tour-news), [The Architect's Newspaper](https://www.archpaper.com/2019/06/berghain-minecraft/)). Opus couldn't watch the video itself (Facebook, no frames), so screenshots of the rooms from it are welcome as reference for Neon and Emma.
 
+## The Minecraft recreation, what we know so far
+
+- The walkthrough is on YouTube: https://youtu.be/Oi8FZ93ghu4 (original post: https://www.reddit.com/r/Techno/comments/bwe8fn/i_built_berghain_in_minecraft/).
+- Order of the tour, per Dazed: queue → stamp room → Eisbar → Säule chill-out room → main dance floor. It also shows the entrance door, Garderobe, toilets, darkrooms, Panorama Bar and the Säule floor ([Dazed](https://www.dazeddigital.com/life-culture/article/44705/1/someones-made-a-minecraft-version-of-berghain-berlin-club-reddit), [VICE](https://www.vice.com/de/article/video-genie-baut-berghain-in-minecraft-nach/), [CDM](https://cdm.link/accurate-minecraft-berghain/)).
+- Very high ceiling on the main floor; built from hard-edged blocks, no curves. The builder had help with floor plans and said a few spots were unfinished.
+- No article gives room sizes, the toilet layout or where the bars and speakers stand. **Neon watches the video and writes the room-by-room reference first (#306)**, and #298 to #300 build from that.
+
 ## What changes, in three phases
 
 Today everything is one ground floor: the front door opens straight into the main hall, the coat check shares a room with the bar, the toilets are a 30 × 24 m room with 3 cubicles, and Panorama Bar sits on the ground floor's south side.
