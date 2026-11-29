@@ -7,6 +7,7 @@ import {
   cellCenter,
   BeatCounter,
   PASS_OUTS_TO_HERD,
+  HEADS,
   lock,
   unlock,
   type EndingId,
@@ -89,24 +90,48 @@ export function startGame(): void {
     }, PASSOUT_RAGDOLL_MS);
   });
 
-  // Loss: caught. Let the horse tumble & flop across the concrete before respawning at checkpoint.
+  // Loss: caught. Animal control takes one horse head when the van card appears. At zero heads
+  // there is no respawn: after the ragdoll the van keeps you and the impounded ending shows.
   bus.on('player:caught', () => {
     if (state.ending || endingPending || collapsing) return;
     collapsing = true;
     lock('ragdoll');
+    state.heads = Math.max(0, state.heads - 1);
+    bus.emit('heads:changed', { heads: state.heads, delta: -1 });
+    const impounded = state.heads <= 0;
+    if (impounded) {
+      endingPending = true;
+      lock('ending');
+    }
     clearTimeout(collapseTimer);
     collapseTimer = window.setTimeout(() => {
       collapseTimer = 0;
       collapsing = false;
+      if (impounded) {
+        showEnding('impounded');
+        return;
+      }
       if (!state.ending && !endingPending) {
         // Back where you were, not the far start. The back exit is the one exception: the van
         // doesn't park you next to the way out, it takes you to your last memory instead.
         const zone = state.zone === 'back_exit' ? state.checkpoint : state.zone;
         bus.emit('player:respawn', { zone });
-        bus.emit('ui:say', { key: `story:losses.caught_lines.${catches++ % CAUGHT_LINES}`, seconds: 5 });
+        bus.emit('ui:say', { key: `story:losses.heads_left_${state.heads}`, seconds: 5 });
+        window.setTimeout(() => {
+          if (!state.ending && !endingPending) bus.emit('ui:say', { key: `story:losses.caught_lines.${catches++ % CAUGHT_LINES}`, seconds: 4 });
+        }, 5200);
       }
       unlock('ragdoll');
     }, CAUGHT_RAGDOLL_MS);
+  });
+
+  // Rewards ask for a head back (quests, the unicorn blessing). Only the game sets state.heads:
+  // +1 up to HEADS, then heads:changed. Full heads: nothing.
+  bus.on('heads:claim', () => {
+    if (state.ending || endingPending) return;
+    if (state.heads >= HEADS) return;
+    state.heads++;
+    bus.emit('heads:changed', { heads: state.heads, delta: 1 });
   });
 
   // Spirit guide speaks after each fragment. With all five: closing time.
