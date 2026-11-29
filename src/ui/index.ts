@@ -558,8 +558,6 @@ function showEnd(end: HTMLElement, ending: EndingId): void {
   const box = el('div', '', end);
   el('h1', '', box).textContent = t(`story:ending_titles.${ending}`);
   el('p', '', box).textContent = t(`story:endings.${ending}`);
-  const credits = el('div', 'eb-credits', box);
-  for (const line of list('story:credits.lines')) el('div', '', credits).textContent = line;
   const retry = el('div', 'eb-retry', box);
   retry.textContent = t('story:retry');
   retry.addEventListener('click', () => location.reload());
