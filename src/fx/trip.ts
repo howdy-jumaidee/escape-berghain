@@ -19,6 +19,7 @@ import {
 } from 'postprocessing';
 import { bus, state, TRIP_MAX } from '../contracts';
 import { ProximityGlowEffect } from './glow';
+import { KholeEffect } from './khole';
 
 // Playtests: 0.8 (blackout in ~2 min) was far too hard. Now a grace period, then a slow climb:
 // 45 s clear-headed, then 100 trip in about 8 more minutes. Mate, fragments and talk-back sober you up on top.
@@ -143,10 +144,16 @@ export class TripFx {
   /** Keeps the hue wobble from pushing dark pixels below zero (which renders as white). See the class above. */
   private noNegative: NoNegativeColourEffect;
   private glow: ProximityGlowEffect;
+  private khole: KholeEffect;
   private camera: THREE.Camera;
   private baseCamPos = new THREE.Vector3();
+  private baseCamQuat = new THREE.Quaternion();
   private camWobbleScale = 1;
   private hasCameraBase = false;
+  private kholeActive = false;
+  private kholeIntensity = 0;
+  private kholeFlash = 0;
+  private kholeTime = 0;
   private t = 0;
   /** Seconds of free play, for the grace period at the start. */
   private playTime = 0;
@@ -202,7 +209,21 @@ export class TripFx {
     // Interaction cue rides after the vignette so its warm edge lift reads in the dark.
     this.glow = new ProximityGlowEffect();
     this.noNegative = new NoNegativeColourEffect();
+    this.khole = new KholeEffect();
     this.composer.addPass(new EffectPass(camera, this.grade, this.hue, this.noNegative, noise, this.vignette, this.glow));
+    // K-hole wormhole rides as the final pass so polar rings + white-out stay crisp over vignette/grain.
+    this.composer.addPass(new EffectPass(camera, this.khole));
+    bus.on('khole:in', () => {
+      this.kholeActive = true;
+      this.kholeTime = 0;
+      this.kholeFlash = 0;
+    });
+    bus.on('khole:out', () => {
+      this.kholeActive = false;
+      this.kholeIntensity = 0;
+      this.kholeFlash = 1;
+      this.shown = state.trip;
+    });
     bus.on('shutters:open', () => {
       this.morning = Math.max(this.morning, 0.01);
     });
@@ -249,7 +270,7 @@ export class TripFx {
       this.wanderTime += dt;
       const strayFactor = Math.max(0, Math.min(1, (this.wanderTime - STRAY_START_SECONDS) / (STRAY_PEAK_SECONDS - STRAY_START_SECONDS)));
       const prev = state.trip;
-      const rise = this.playTime < TRIP_GRACE_SECONDS ? 0 : TRIP_PER_SECOND * (1 + strayFactor * 1.6);
+      const rise = this.playTime < TRIP_GRACE_SECONDS && state.trip < 90 ? 0 : TRIP_PER_SECOND * (1 + strayFactor * 1.6);
       state.trip = Math.min(TRIP_MAX, state.trip + rise * dt);
       if (Math.floor(prev) !== Math.floor(state.trip)) bus.emit('trip:changed', { trip: state.trip });
       if (state.trip >= TRIP_MAX && prev < TRIP_MAX) bus.emit('trip:max', {});
@@ -300,14 +321,32 @@ export class TripFx {
       (state.brainFreezeActive ? 0.35 : 0.45 + k * 0.12) + this.spill * 0.32 + this.morning * 0.25,
     );
 
+    // K-hole tunnel ramps in over 0.6 s on khole:in, holds, and flashes white-to-normal on khole:out.
+    if (this.kholeActive) {
+      this.kholeTime += dt;
+      this.kholeIntensity = Math.min(1, this.kholeIntensity + dt / 0.6);
+    } else if (this.kholeIntensity > 0) {
+      this.kholeIntensity = Math.max(0, this.kholeIntensity - dt * 4);
+    }
+    if (this.kholeFlash > 0) {
+      this.kholeFlash = Math.max(0, this.kholeFlash - dt / 0.55);
+    }
+    const aspect = window.innerHeight > 0 ? window.innerWidth / window.innerHeight : 1.6;
+    this.khole.set(this.kholeIntensity, this.kholeFlash, this.kholeTime, this.hue.hue, aspect);
+
     // Camera wobble grows with the trip; applied from baseCamPos and clamped so it never dips underground.
     if (this.hasCameraBase) {
+      this.baseCamQuat.copy(this.camera.quaternion);
       this.camera.position.copy(this.baseCamPos);
       this.camera.position.x = this.baseCamPos.x + Math.sin(this.t * 1.1) * k * this.camWobbleScale * 0.6;
       this.camera.position.y = Math.max(
         this.baseCamPos.y - 0.45,
         Math.max(0.45, this.baseCamPos.y + Math.sin(this.t * 0.7) * k * this.camWobbleScale * 0.4),
       );
+      if (this.kholeIntensity > 0.001) {
+        // Slow hypnotic camera roll while falling through the wormhole.
+        this.camera.rotateZ(Math.sin(this.kholeTime * 1.15) * 0.42 * this.kholeIntensity);
+      }
     }
   }
 
@@ -334,9 +373,10 @@ export class TripFx {
 
   render(dt: number): void {
     this.composer.render(dt);
-    // Restore unwobbled base after rendering so next frame's camera lerp never compounds wobble.
+    // Restore unwobbled base after rendering so next frame's camera lerp never compounds wobble or roll.
     if (this.hasCameraBase) {
       this.camera.position.copy(this.baseCamPos);
+      this.camera.quaternion.copy(this.baseCamQuat);
     }
   }
 }
