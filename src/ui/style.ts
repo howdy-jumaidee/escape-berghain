@@ -284,22 +284,40 @@ export const css = /* css */ `
   right: max(var(--s-4), env(safe-area-inset-right)); z-index: 6;
   display: flex; flex-direction: column; align-items: flex-end; gap: var(--s-2); pointer-events: none; }
 .eb-map.off, .eb-ui.talking .eb-map { display: none; }
-.eb-map-btn { all: unset; box-sizing: border-box; pointer-events: auto; cursor: pointer; touch-action: none;
+.eb-map-btns { display: flex; gap: var(--s-2); }
+/* M (map) and N (mute) share the same frosted-glass keycap style. */
+.eb-map-btn, .eb-mute-btn { all: unset; box-sizing: border-box; pointer-events: auto; cursor: pointer; touch-action: none;
   width: 34px; height: 34px; border-radius: 6px; display: grid; place-items: center;
   background: rgba(20, 20, 24, 0.42); border: 1px solid rgba(255, 255, 255, 0.16);
   -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
   font: 400 var(--t-xs)/1 var(--mono); color: var(--text-2); text-shadow: var(--legible);
   opacity: 0.65; transition: opacity 0.2s, border-color 0.2s, color 0.2s, background 0.2s; }
-.eb-map-btn:hover, .eb-map-btn.active { opacity: 1; border-color: var(--text-1); color: #fff; background: rgba(236, 236, 236, 0.16); }
-.eb-map-panel { display: none; position: relative; width: 156px; height: 156px; border-radius: 8px; overflow: hidden;
+.eb-map-btn:hover, .eb-map-btn.active, .eb-mute-btn:hover { opacity: 1; border-color: var(--text-1); color: #fff; background: rgba(236, 236, 236, 0.16); }
+/* Muted: the N dims and gets a strike. The audio KeyN handler sets html.eb-muted, so the pill and the sound never disagree. */
+html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: var(--line);
+  background: rgba(20, 20, 24, 0.42); text-decoration: line-through; }
+/* Touch devices already carry the mobile mute pill in .eb-top-tools: no desktop N button there. */
+.eb-ui.touch .eb-mute-btn { display: none; }
+@media (hover: none) and (pointer: coarse) { .eb-mute-btn { display: none; } }
+.eb-map-panel { display: none; width: 156px; border-radius: 8px; overflow: hidden;
   background: rgba(12, 14, 18, 0.58); border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
   -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
-.eb-map.open .eb-map-panel { display: block; }
-.eb-map-canvas { display: block; width: 100%; height: 100%; }
+.eb-map.open .eb-map-panel { display: flex; flex-direction: column; }
+.eb-map-view { position: relative; }
+.eb-map-canvas { display: block; width: 156px; height: 156px; }
 .eb-map-badge { position: absolute; left: var(--s-2); bottom: var(--s-1);
   font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-3); text-shadow: var(--legible);
   letter-spacing: 0.08em; pointer-events: none; }
+/* Legend strip at the bottom of the open panel: the dot colours in words, matching the canvas. */
+.eb-map-legend { display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: var(--s-1) var(--s-2); padding: var(--s-1) var(--s-2); border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-3); letter-spacing: 0.06em; }
+.eb-map-key { display: inline-flex; align-items: center; gap: var(--s-1); }
+.eb-map-dot { width: 6px; height: 6px; border-radius: 50%; }
+.eb-map-dot.mem { background: rgba(126, 232, 255, 0.9); }
+.eb-map-dot.npc { background: rgba(255, 206, 128, 0.9); }
+.eb-map-dot.exit { background: #3ef580; border-radius: 1px; }
 
 /* Short landscape viewports (phones turned sideways): keep the middle of the screen completely clear for the 3D club. */
 @media (max-height: 500px) {
@@ -317,7 +335,8 @@ export const css = /* css */ `
   .eb-intro { font-size: var(--t-sm); max-width: 48ch; }
   .eb-help { left: max(var(--s-3), env(safe-area-inset-left)); top: max(var(--s-3), env(safe-area-inset-top)); width: 248px; }
   .eb-help-panel { padding: var(--s-2); }
-  .eb-map-panel { width: 120px; height: 120px; }
+  .eb-map-panel { width: 120px; }
+  .eb-map-canvas { width: 120px; height: 120px; }
   /* Captions sit tucked at the top centre instead of the middle of the screen. */
   .eb-say { top: max(var(--s-2), env(safe-area-inset-top)); bottom: auto;
     max-width: min(44ch, calc(100vw - 260px)); padding: var(--s-1) var(--s-3);

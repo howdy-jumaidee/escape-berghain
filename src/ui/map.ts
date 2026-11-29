@@ -29,20 +29,53 @@ export function startMap(root: HTMLElement): void {
   wrap.className = 'eb-map off';
   root.appendChild(wrap);
 
+  // Corner buttons in a row: N (mute) directly left of M (map). Clicking N dispatches a KeyN
+  // keydown, so the existing audio handler stays the single owner of the muted state
+  // (it mirrors the state onto html.eb-muted, which styles this button).
+  const btns = document.createElement('div');
+  btns.className = 'eb-map-btns';
+  const muteBtn = document.createElement('button');
+  muteBtn.type = 'button';
+  muteBtn.className = 'eb-mute-btn';
+  muteBtn.textContent = t('story:map.mute');
+  muteBtn.setAttribute('aria-label', t('story:map.mute_label'));
+  muteBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyN', bubbles: true, cancelable: true }));
+  });
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'eb-map-btn';
   btn.textContent = t('story:map.button');
   btn.setAttribute('aria-label', t('story:map.button'));
-  wrap.appendChild(btn);
+  btns.append(muteBtn, btn);
+  wrap.appendChild(btns);
 
   const panel = document.createElement('div');
   panel.className = 'eb-map-panel';
+  const view = document.createElement('div');
+  view.className = 'eb-map-view';
   const canvas = document.createElement('canvas');
   canvas.className = 'eb-map-canvas';
   const badge = document.createElement('div');
   badge.className = 'eb-map-badge';
-  panel.append(canvas, badge);
+  view.append(canvas, badge);
+  // Compact legend strip under the canvas: what the dot colours on the map mean.
+  const legend = document.createElement('div');
+  legend.className = 'eb-map-legend';
+  for (const d of [
+    { key: 'story:map.legend.memory', cls: 'mem' },
+    { key: 'story:map.legend.npc', cls: 'npc' },
+    { key: 'story:map.legend.exit', cls: 'exit' },
+  ] as const) {
+    const item = document.createElement('span');
+    item.className = 'eb-map-key';
+    const dot = document.createElement('i');
+    dot.className = `eb-map-dot ${d.cls}`;
+    item.append(dot, t(d.key));
+    legend.appendChild(item);
+  }
+  panel.append(view, legend);
   wrap.appendChild(panel);
 
   const ctx = canvas.getContext('2d');
@@ -73,7 +106,7 @@ export function startMap(root: HTMLElement): void {
       raf = 0;
       return;
     }
-    const cssSize = panel.clientWidth || 156;
+    const cssSize = canvas.clientWidth || 156;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const targetPx = Math.round(cssSize * dpr);
     if (canvas.width !== targetPx || canvas.height !== targetPx) {

@@ -299,8 +299,15 @@
   },
   "map": {
     "button": "M",
+    "mute": "N",
+    "mute_label": "mute",
     "floor_0": "1F",
     "floor_1": "2F",
+    "legend": {
+      "memory": "MEMORY",
+      "npc": "NPC",
+      "exit": "EXIT"
+    },
     "zones": {
       "main_hall": "HALL",
       "bar_cloakroom": "BAR",
