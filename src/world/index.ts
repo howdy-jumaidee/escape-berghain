@@ -60,10 +60,16 @@ interface PopAnim {
   duration: number;
 }
 
+/** Prop GLB names actually shipped in public/models/; add names here when Emma exports them to avoid 404s. */
+const SHIPPED_PROP_MODELS = new Set<string>();
+
 function disposePerPickup(obj: THREE.Object3D): void {
   obj.traverse((child) => {
-    if (child instanceof THREE.Sprite && child.userData.disposeMat) {
-      child.material.dispose();
+    if ((child instanceof THREE.Sprite || child instanceof THREE.Mesh) && child.userData.disposeMat) {
+      (child.material as THREE.Material).dispose();
+    }
+    if (child instanceof THREE.Mesh && child.userData.disposeGeo) {
+      child.geometry.dispose();
     }
   });
 }
@@ -294,7 +300,7 @@ export class World {
 
     // Pickups bob and spin so they read in the dark. Works on both ground floor and 9 m galleries.
     for (const pu of this.pickups) {
-      pu.object.rotation.y += dt * 1.5;
+      pu.object.rotation.y += dt * 0.9;
       pu.object.position.y = pu.baseY + Math.sin(this.t * 3 + pu.object.position.x * 0.3) * 0.08;
       if (state.floor === pu.floor && pu.kind === 'item' && !pu.hinted && dist(pu.object.position, p) < 2.5) {
         pu.hinted = true;
@@ -440,15 +446,35 @@ export class World {
     object.name = model;
     if (procedural) {
       object.add(procedural);
-      loadModel(model).then((glb) => {
-        if (!glb) return;
-        object.remove(procedural);
-        object.add(glb);
-      });
+      if (SHIPPED_PROP_MODELS.has(model)) {
+        loadModel(model).then((glb) => {
+          if (!glb) return;
+          object.remove(procedural);
+          object.add(glb);
+        });
+      }
     }
-    const baseY = floor * FLOOR_HEIGHT + 0.48;
+    const baseY = floor * FLOOR_HEIGHT + 0.56;
     object.position.set(x, baseY, z);
-    // A soft halo so it's findable in the haze without washing out the 3D prop silhouette.
+    // Soft floor glow pool underneath the prop so it beacons from across the club without washing out the prop.
+    const poolRadius = model === 'prop_mate' ? 0.65 : model === 'prop_bag' ? 0.55 : 0.85;
+    const pool = new THREE.Mesh(
+      new THREE.PlaneGeometry(poolRadius * 2, poolRadius * 2),
+      new THREE.MeshBasicMaterial({
+        map: haloTexture(),
+        color,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0.34,
+      }),
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = -0.44;
+    pool.userData.disposeMat = true;
+    pool.userData.disposeGeo = true;
+    object.add(pool);
+    // Faint behind-prop aura kept low & dim so the glowing lenses/"47"/label read cleanly in front.
     const halo = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: haloTexture(),
@@ -456,12 +482,13 @@ export class World {
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.16,
       }),
     );
     halo.userData.disposeMat = true;
-    halo.scale.setScalar(model === 'prop_mate' ? 1.25 : model === 'prop_bag' ? 1.0 : 1.6);
-    halo.position.y = 0.16;
+    halo.scale.setScalar(model === 'prop_mate' ? 0.95 : model === 'prop_bag' ? 0.85 : 1.15);
+    halo.position.y = -0.06;
+    halo.renderOrder = -1;
     object.add(halo);
     this.root.add(object);
     this.pickups.push({ ...base, object, baseY, floor, hinted: false });
@@ -475,19 +502,29 @@ export class World {
     holder.name = 'prop_keys';
     const keys = buildKeysProp();
     holder.add(keys);
-    loadModel('prop_keys').then((glb) => {
-      if (!glb) return;
-      holder.remove(keys);
-      holder.add(glb);
-    });
+    if (SHIPPED_PROP_MODELS.has('prop_keys')) {
+      loadModel('prop_keys').then((glb) => {
+        if (!glb) return;
+        holder.remove(keys);
+        holder.add(glb);
+      });
+    }
     const halo = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: haloTexture(), color: 0xffd880, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
+      new THREE.SpriteMaterial({
+        map: haloTexture(),
+        color: 0xffd880,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0.22,
+      }),
     );
     halo.userData.disposeMat = true;
-    halo.scale.setScalar(1.3);
-    halo.position.y = 0.18;
+    halo.scale.setScalar(1.1);
+    halo.position.y = 0.04;
+    halo.renderOrder = -1;
     holder.add(halo);
-    const startY = 1.4;
+    const startY = 1.35;
     holder.position.set(c.x, startY, c.z + 1.5);
     this.root.add(holder);
     this.popping.push({ object: holder, startY, age: 0, hold: 2.0, duration: 0.3 });
