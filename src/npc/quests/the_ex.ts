@@ -1,13 +1,17 @@
 // Quest: stop the guy texting his ex (#241). The toilet-queue philosopher keeps ranting about her.
-// Space near him: he offers (the_ex.offer). Space again within 3 s of one of his rant lines: you grab
-// the phone (the_ex.grabbed). Hand it to coat check: the_ex.done, trip -15, quest:done.
-// Too slow after a rant and he sends it: the_ex.sent, quest failed for this run.
+// The offer only starts once he has said a line to you (npc:talk), so walking past him never fails
+// the quest. After the offer: Space again within 3 s of one of his rant lines grabs the phone
+// (the_ex.grabbed); hand it to coat check for the_ex.done and trip -15. If ~20 s pass after the
+// offer with no grab, he sends it (the_ex.sent) and the quest is failed for this run.
+// Grabs are ignored while a conversation holds the 'talk' lock, so the quest lines never land on
+// top of his face-to-face dialogue.
 // Text keys live in content/story.json under story:quests.the_ex.*.
 import { bus, state, cellCenter, type QuestId } from '../../contracts';
 import { level } from '../../data';
 
 const ID: QuestId = 'the_ex';
 const RANT_WINDOW_MS = 3000;
+const OFFER_FAIL_MS = 20000;
 const RANGE = 3.5;
 const TRIP_REWARD = 15;
 
@@ -23,12 +27,14 @@ export function startTheEx(): void {
   const ph = cellCenter(phCell[0], phCell[1]);
   const cc = cellCenter(ccCell[0], ccCell[1]);
 
+  let offered = false;
   let lastRant = -Infinity;
   let phoneTaken = false;
   let failed = false;
   let failTimer = 0;
 
   bus.on('game:start', () => {
+    offered = false;
     lastRant = -Infinity;
     phoneTaken = false;
     failed = false;
@@ -36,16 +42,22 @@ export function startTheEx(): void {
     failTimer = 0;
   });
 
-  // His rant lines come through as npc:talk.
+  // His lines come through as npc:talk. The first one to you starts the quest (the offer);
+  // rants after that open the 3 s grab window.
   bus.on('npc:talk', ({ npc }) => {
-    if (npc !== 'philosopher' || failed || phoneTaken || state.quests.includes(ID)) return;
+    if (npc !== 'philosopher' || failed || phoneTaken || state.quests.includes(ID) || state.ending) return;
+    if (!offered) {
+      offered = true;
+      bus.emit('ui:say', { key: 'story:quests.the_ex.offer', seconds: 4 });
+      clearTimeout(failTimer);
+      failTimer = window.setTimeout(() => {
+        if (failed || phoneTaken || state.quests.includes(ID) || state.ending) return;
+        failed = true;
+        bus.emit('ui:say', { key: 'story:quests.the_ex.sent', seconds: 5 });
+      }, OFFER_FAIL_MS);
+      return;
+    }
     lastRant = performance.now();
-    clearTimeout(failTimer);
-    failTimer = window.setTimeout(() => {
-      if (failed || phoneTaken || state.quests.includes(ID) || state.ending) return;
-      failed = true;
-      bus.emit('ui:say', { key: 'story:quests.the_ex.sent', seconds: 5 });
-    }, RANT_WINDOW_MS);
   });
 
   let px = 0;
@@ -56,16 +68,15 @@ export function startTheEx(): void {
   });
 
   bus.on('player:grab', () => {
+    // A conversation holds the talk lock: let it run, don't stack quest lines on it.
+    if (state.locks.includes('talk')) return;
     if (state.ending || state.quests.includes(ID) || failed) return;
     if (!phoneTaken) {
-      // Near the philosopher: offer, or grab the phone if he is mid-rant.
-      if (state.floor === 0 && Math.hypot(ph.x - px, ph.z - pz) < RANGE) {
+      if (offered && state.floor === 0 && Math.hypot(ph.x - px, ph.z - pz) < RANGE) {
         if (performance.now() - lastRant < RANT_WINDOW_MS) {
           phoneTaken = true;
           clearTimeout(failTimer);
           bus.emit('ui:say', { key: 'story:quests.the_ex.grabbed', seconds: 4 });
-        } else {
-          bus.emit('ui:say', { key: 'story:quests.the_ex.offer', seconds: 4 });
         }
       }
       return;
