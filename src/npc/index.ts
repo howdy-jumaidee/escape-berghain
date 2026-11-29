@@ -2,7 +2,7 @@
 // Issues #14, #15, #16. Model names: npc_<id>.glb in public/models/, e.g. npc_patrick.glb. Missing models are grey boxes.
 import * as THREE from 'three';
 import { bus, state, cellCenter, FLOOR_HEIGHT, BeatCounter, lock, unlock, type NpcId, type TextKey, type ZoneId } from '../contracts';
-import { placeModel } from '../look/models';
+import { placeModel, loadModel } from '../look/models';
 import { level, npcText } from '../data';
 import { Crowd, type Spot } from './crowd';
 import { Djs } from './djs';
@@ -52,6 +52,57 @@ const COLOURS: Partial<Record<NpcId, number>> = {
 };
 /** How many figures stand at one NPC spot. */
 const GROUP: Partial<Record<NpcId, number>> = { herd: 3, tourists: 2, leather_choir: 5 };
+/** Temporary stand-in figures until dedicated npc_<id>.glb files land (issue #236).
+ *  Always tries npc_<id>.glb first so real models win automatically once dropped into public/models/. */
+const STAND_INS: Partial<Record<NpcId, string>> = {
+  toilet_junkie: 'crowd_3',
+  toilet_dealer: 'crowd_6',
+  pup: 'crowd_1',
+};
+
+function placeNpcModel(
+  primary: string,
+  standIn: string | undefined,
+  size: THREE.Vector3Like,
+  mat: THREE.Material,
+  tintHex?: number,
+): THREE.Group {
+  if (!standIn) return placeModel(primary, size, mat);
+  const group = new THREE.Group();
+  group.name = primary;
+  group.userData.painterlyRole = 'character';
+  const box = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), mat);
+  box.position.y = size.y / 2;
+  group.add(box);
+
+  const swap = (model: THREE.Object3D, applyTint: boolean) => {
+    if (applyTint && tintHex !== undefined) {
+      const tint = new THREE.Color(tintHex);
+      model.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.material) return;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) {
+          if (m instanceof THREE.MeshStandardMaterial) m.color.lerp(tint, 0.28);
+        }
+      });
+    }
+    group.remove(box);
+    box.geometry.dispose();
+    group.add(model);
+  };
+
+  loadModel(primary).then((model) => {
+    if (model) {
+      swap(model, false);
+      return;
+    }
+    loadModel(standIn).then((fallback) => {
+      if (fallback) swap(fallback, true);
+    });
+  });
+  return group;
+}
 
 interface Npc {
   id: NpcId;
@@ -708,9 +759,9 @@ export class Npcs {
     const holders: THREE.Object3D[] = [];
     for (let i = 0; i < count; i++) {
       const o = new THREE.Group();
-      // Herd and the tourist pair use a second and third figure. Missing files stay grey boxes.
+      // Herd and the tourist pair use a second and third figure. Stand-ins cover NPCs awaiting dedicated GLBs (#236).
       const variant = id === 'tourists' ? ['npc_tourists', 'npc_tourists_1'] : id === 'herd' ? ['npc_herd', 'npc_herd_1', 'npc_herd_2'] : null;
-      o.add(placeModel(variant?.[i] ?? `npc_${id}`, size, mat));
+      o.add(placeNpcModel(variant?.[i] ?? `npc_${id}`, STAND_INS[id], size, mat, COLOURS[id]));
       const holder = new THREE.Group();
       if (id === 'leather_choir') {
         // A tight circle.
