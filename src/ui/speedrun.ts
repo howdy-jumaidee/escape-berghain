@@ -3,7 +3,6 @@
 // new-best line when beaten. Also the title screen "Daily run" button (?seed=daily, the seed
 // itself is Neon's half in src/world). Text keys: story:speedrun.*.
 import { bus, state, type EndingId } from '../contracts';
-import { debug } from '../data';
 import { t } from './text';
 
 /** Set by the title screen when the run is a Continue, not a fresh start. */
@@ -82,8 +81,6 @@ export function startSpeedrun(root: HTMLElement): void {
 
 /** Title screen "Daily run" button: reloads with ?seed=daily so the world's daily seed applies. */
 export function addDailyButton(actions: HTMLElement): void {
-  // Neon's seed half of #246 isn't merged yet, so the button only shows with ?debug.
-  if (!debug.on) return;
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'eb-toggle eb-daily';

@@ -189,7 +189,11 @@ export function startGame(): void {
     // No HUD. One line, then it goes. The title already said the goal; this is step one.
     // The spawn sits in the herd's line, so the herd hint lands first. Wait it out so step one isn't covered.
     window.setTimeout(() => {
-      if (state.fragments.length === 0 && !state.ending) bus.emit('ui:say', { key: 'story:spirit_guide.first', seconds: 7 });
+      if (state.fragments.length === 0 && !state.ending) {
+        // Daily run (#308): the opening line must not name a fixed spot either.
+        const daily = new URLSearchParams(location.search).get('seed') === 'daily';
+        bus.emit('ui:say', { key: daily ? 'story:spirit_guide.first_daily' : 'story:spirit_guide.first', seconds: 7 });
+      }
     }, FIRST_LINE_MS);
     // Curiosity: one strange rumour early on. Waits out a talk or a fresh find, but always lands.
     const surprise = () => {
