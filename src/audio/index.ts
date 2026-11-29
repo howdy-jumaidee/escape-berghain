@@ -79,10 +79,26 @@ export function startAudio(): void {
   });
 
   addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyM' || e.repeat || !music) return;
+    if (e.code !== 'KeyN' || e.repeat || !music) return;
     muted = !muted;
     music.muted = muted;
+    // The desktop N pill (and its strike style) reads this class, so the button and the sound never disagree.
+    document.documentElement.classList.toggle('eb-muted', muted);
   });
+  // Subtle blip when the minimap opens or closes, via the M key or a click on the corner button.
+  // Capture phase, so the map's own handlers haven't run yet: the .active class still holds the old state.
+  const mapBlip = (willOpen: boolean) => music?.sfxMap(willOpen);
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyM' || e.repeat || !state.started || state.ending) return;
+    const b = document.querySelector('.eb-map-btn');
+    mapBlip(b ? !b.classList.contains('active') : true);
+  }, true);
+  document.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    const b = target.closest('.eb-map-btn');
+    if (b) mapBlip(!b.classList.contains('active'));
+  }, true);
   // Pause the scheduler's sound when the tab is hidden, so it doesn't pile up.
   document.addEventListener('visibilitychange', () => {
     if (!music) return;

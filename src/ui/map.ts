@@ -1,0 +1,287 @@
+// Discreet GTA-style radar minimap toggled by a single "M" button in the top-right corner (or keyboard M).
+// Shows walls/galleries, live player directional arrow, uncollected memory blips, exit door, stairs, and named NPCs.
+import { bus, state, CELL, cellCenter, type FragmentId, type ZoneId } from '../contracts';
+import { level } from '../data';
+import { t } from './text';
+
+const VIEW_RADIUS_M = 34;
+const SOLID_WALLS = new Set(['#', 'W', 'F']);
+const SOLID_PROPS = new Set(['P', 'S', 'D', 'B', 'C', 'T', 'I']);
+
+// Floor-1 gallery walkable rectangles (matches src/world/galleries.ts).
+const F1_RECTS = [
+  { x0: 6.5, x1: 12.5, z0: 12.0, z1: 53.5 },
+  { x0: 59.5, x1: 65.5, z0: 12.0, z1: 53.5 },
+  { x0: 6.5, x1: 65.5, z0: 47.5, z1: 53.5 },
+  { x0: 12.5, x1: 59.5, z0: 26.0, z1: 30.5 },
+];
+
+// Floor-1 weirdo positions (matches src/npc/specials.ts).
+const F1_WEIRDOS = [
+  { x: 9.5, z: 26.0 },
+  { x: 9.5, z: 43.0 },
+  { x: 39.0, z: 28.5 },
+  { x: 52.0, z: 50.5 },
+];
+
+export function startMap(root: HTMLElement): void {
+  const wrap = document.createElement('div');
+  wrap.className = 'eb-map off';
+  root.appendChild(wrap);
+
+  // Corner buttons in a row: N (mute) directly left of M (map). Clicking N dispatches a KeyN
+  // keydown, so the existing audio handler stays the single owner of the muted state
+  // (it mirrors the state onto html.eb-muted, which styles this button).
+  const btns = document.createElement('div');
+  btns.className = 'eb-map-btns';
+  const muteBtn = document.createElement('button');
+  muteBtn.type = 'button';
+  muteBtn.className = 'eb-mute-btn';
+  muteBtn.textContent = t('story:map.mute');
+  muteBtn.setAttribute('aria-label', t('story:map.mute_label'));
+  muteBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyN', bubbles: true, cancelable: true }));
+  });
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'eb-map-btn';
+  btn.textContent = t('story:map.button');
+  btn.setAttribute('aria-label', t('story:map.button'));
+  btns.append(muteBtn, btn);
+  wrap.appendChild(btns);
+
+  const panel = document.createElement('div');
+  panel.className = 'eb-map-panel';
+  const view = document.createElement('div');
+  view.className = 'eb-map-view';
+  const canvas = document.createElement('canvas');
+  canvas.className = 'eb-map-canvas';
+  const badge = document.createElement('div');
+  badge.className = 'eb-map-badge';
+  view.append(canvas, badge);
+  // Compact legend strip under the canvas: what the dot colours on the map mean.
+  const legend = document.createElement('div');
+  legend.className = 'eb-map-legend';
+  for (const d of [
+    { key: 'story:map.legend.memory', cls: 'mem' },
+    { key: 'story:map.legend.npc', cls: 'npc' },
+    { key: 'story:map.legend.exit', cls: 'exit' },
+  ] as const) {
+    const item = document.createElement('span');
+    item.className = 'eb-map-key';
+    const dot = document.createElement('i');
+    dot.className = `eb-map-dot ${d.cls}`;
+    item.append(dot, t(d.key));
+    legend.appendChild(item);
+  }
+  panel.append(view, legend);
+  wrap.appendChild(panel);
+
+  const ctx = canvas.getContext('2d');
+  const startCell = level.spawns.main_hall ?? [5, 6];
+  const startPos = cellCenter(startCell[0], startCell[1]);
+  let px = startPos.x;
+  let pz = startPos.z;
+  let heading = Math.PI; // Start facing north (-Z) toward DJ booth.
+  let open = false;
+  let raf = 0;
+
+  const fragmentSpots = new Map<FragmentId, { x: number; z: number; floor: number }>();
+  const npcDots = level.npcs.map((n) => cellCenter(n.cell[0], n.cell[1]));
+
+  let exitPos: { x: number; z: number } | null = null;
+  let darkDoor: { x: number; z: number } | null = null;
+  const stairs: { x: number; z: number }[] = [];
+  level.grid.forEach((line, row) => {
+    [...line].forEach((ch, col) => {
+      if (ch === 'E') exitPos = cellCenter(col, row);
+      else if (ch === 'R') darkDoor = cellCenter(col, row);
+      else if (ch === 'U') stairs.push(cellCenter(col, row));
+    });
+  });
+
+  const draw = (now: number) => {
+    if (!open || !ctx) {
+      raf = 0;
+      return;
+    }
+    const cssSize = canvas.clientWidth || 156;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetPx = Math.round(cssSize * dpr);
+    if (canvas.width !== targetPx || canvas.height !== targetPx) {
+      canvas.width = targetPx;
+      canvas.height = targetPx;
+    }
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const scale = (w / 2) / VIEW_RADIUS_M;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle radar rings.
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+    ctx.lineWidth = Math.max(1, dpr);
+    for (const frac of [0.45, 0.88]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, (w / 2) * frac, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const toX = (wx: number) => cx + (wx - px) * scale;
+    const toY = (wz: number) => cy + (wz - pz) * scale;
+
+    if (state.floor === 0) {
+      // Floor 0 grid rooms & walls.
+      const cellPx = CELL * scale;
+      for (let row = 0; row < level.grid.length; row++) {
+        const line = level.grid[row];
+        for (let col = 0; col < line.length; col++) {
+          const ch = line[col];
+          const x = toX(col * CELL);
+          const y = toY(row * CELL);
+          if (x + cellPx < 0 || x > w || y + cellPx < 0 || y > h) continue;
+          if (SOLID_WALLS.has(ch)) {
+            ctx.fillStyle = 'rgba(236, 236, 236, 0.16)';
+            ctx.fillRect(x, y, cellPx + 0.5, cellPx + 0.5);
+          } else {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+            ctx.fillRect(x, y, cellPx + 0.5, cellPx + 0.5);
+            if (SOLID_PROPS.has(ch)) {
+              const pad = cellPx * 0.24;
+              ctx.fillStyle = 'rgba(200, 210, 224, 0.22)';
+              ctx.fillRect(x + pad, y + pad, cellPx - pad * 2, cellPx - pad * 2);
+            } else if (ch === 'G') {
+              ctx.fillStyle = 'rgba(255, 190, 90, 0.55)';
+              ctx.fillRect(x, y + cellPx * 0.35, cellPx, cellPx * 0.3);
+            }
+          }
+        }
+      }
+
+      // Stairs (subtle amber squares) & darkroom door (subtle violet blip).
+      ctx.fillStyle = 'rgba(255, 178, 86, 0.55)';
+      for (const s of stairs) {
+        ctx.fillRect(toX(s.x) - 2.5 * dpr, toY(s.z) - 2.5 * dpr, 5 * dpr, 5 * dpr);
+      }
+      if (darkDoor) {
+        ctx.fillStyle = 'rgba(210, 80, 255, 0.7)';
+        ctx.beginPath();
+        ctx.arc(toX(darkDoor.x), toY(darkDoor.z), 3 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Named NPCs: subtle warm amber dots so players can spot where interactions live.
+      ctx.fillStyle = 'rgba(255, 206, 128, 0.65)';
+      for (const n of npcDots) {
+        const nx = toX(n.x);
+        const ny = toY(n.z);
+        if (nx < 0 || nx > w || ny < 0 || ny > h) continue;
+        ctx.beginPath();
+        ctx.arc(nx, ny, 2.2 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Back exit: unmistakable emerald green square blip.
+      if (exitPos) {
+        const ex = toX(exitPos.x);
+        const ey = toY(exitPos.z);
+        ctx.fillStyle = '#3ef580';
+        ctx.fillRect(ex - 3.5 * dpr, ey - 3.5 * dpr, 7 * dpr, 7 * dpr);
+      }
+    } else {
+      // Floor 1 (9 m galleries, catwalk, upstairs Panorama Bar).
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = Math.max(1, dpr);
+      for (const r of F1_RECTS) {
+        const x = toX(r.x0);
+        const y = toY(r.z0);
+        const rw = (r.x1 - r.x0) * scale;
+        const rh = (r.z1 - r.z0) * scale;
+        ctx.fillRect(x, y, rw, rh);
+        ctx.strokeRect(x, y, rw, rh);
+      }
+      // Floor-1 weirdos.
+      ctx.fillStyle = 'rgba(255, 206, 128, 0.72)';
+      for (const n of F1_WEIRDOS) {
+        ctx.beginPath();
+        ctx.arc(toX(n.x), toY(n.z), 2.5 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Uncollected memory fragments: pulsing soft cyan blips.
+    const pulse = 0.65 + 0.35 * Math.sin(now * 0.006);
+    for (const [id, spot] of fragmentSpots) {
+      if (state.fragments.includes(id) || spot.floor !== state.floor) continue;
+      const fx = toX(spot.x);
+      const fy = toY(spot.z);
+      ctx.fillStyle = `rgba(126, 232, 255, ${0.4 + pulse * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(fx, fy, (3.2 + pulse * 1.4) * dpr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Player directional wedge arrow in the exact centre.
+    ctx.save();
+    ctx.translate(cx, cy);
+    // In canvas, +Y is south (+Z in world), so heading=0 (+Z) points down; rotate by (-heading).
+    ctx.rotate(-heading);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, 5.2 * dpr);
+    ctx.lineTo(-3.6 * dpr, -3.8 * dpr);
+    ctx.lineTo(0, -1.8 * dpr);
+    ctx.lineTo(3.6 * dpr, -3.8 * dpr);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    const floorTag = t(state.floor >= 1 ? 'story:map.floor_1' : 'story:map.floor_0');
+    const zoneTag = t(`story:map.zones.${state.zone as ZoneId}`);
+    badge.textContent = `${floorTag} ${zoneTag}`;
+
+    raf = requestAnimationFrame(draw);
+  };
+
+  const setOpen = (v: boolean) => {
+    open = v;
+    wrap.classList.toggle('open', open);
+    btn.classList.toggle('active', open);
+    if (open && !raf) raf = requestAnimationFrame(draw);
+    if (!open && raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  };
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setOpen(!open);
+  });
+  addEventListener('keydown', (e) => {
+    if (e.repeat || e.code !== 'KeyM' || !state.started || state.ending) return;
+    setOpen(!open);
+  });
+
+  bus.on('intro:land', () => {
+    if (!state.ending) wrap.classList.remove('off');
+  });
+  bus.on('ending:show', () => {
+    setOpen(false);
+    wrap.classList.add('off');
+  });
+  bus.on('fragment:spot', (s) => fragmentSpots.set(s.id, { x: s.x, z: s.z, floor: s.floor }));
+  bus.on('fragment:found', ({ id }) => fragmentSpots.delete(id));
+  bus.on('player:moved', ({ x, z }) => {
+    const dx = x - px;
+    const dz = z - pz;
+    if (dx * dx + dz * dz > 0.0004) heading = Math.atan2(dx, dz);
+    px = x;
+    pz = z;
+  });
+}

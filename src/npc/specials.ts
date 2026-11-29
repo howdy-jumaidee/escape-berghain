@@ -26,10 +26,14 @@ interface SpecialSpec {
 
 interface SpecialEntry extends SpecialSpec {
   group: THREE.Group;
+  beacon: THREE.Mesh;
   lastAt: number;
+  greetedAt: number;
 }
 
 const COOLDOWN_MS = 18000;
+const GREET_RANGE = 5.5;
+const GREET_COOLDOWN_MS = 14000;
 
 const SPECS: SpecialSpec[] = [
   // 4 rare creatures
@@ -254,17 +258,23 @@ export class RareCreatures {
   readonly root = new THREE.Group();
   private entries: SpecialEntry[] = [];
   private t = 0;
+  private lastGreetAt = -1e9;
 
   constructor() {
     this.root.name = 'rare_creatures';
     this.root.userData.painterlyRole = 'character';
+    const beaconGeo = new THREE.OctahedronGeometry(0.11, 0);
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.78, toneMapped: false });
     for (const s of SPECS) {
       const group = buildFigure(s.id);
       group.name = `special_${s.id}`;
       group.position.set(s.x, s.y, s.z);
       group.rotation.y = s.yaw;
+      const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+      beacon.position.set(0, s.id === 'lemur' ? 1.45 : 2.25, 0);
+      group.add(beacon);
       this.root.add(group);
-      this.entries.push({ ...s, group, lastAt: -1e9 });
+      this.entries.push({ ...s, group, beacon, lastAt: -1e9, greetedAt: -1e9 });
     }
   }
 
@@ -275,6 +285,27 @@ export class RareCreatures {
       const bob = Math.abs(Math.sin(this.t * 3.8 + i * 1.4)) * 0.09 + beatPulse * 0.06;
       e.group.position.y = e.y + bob;
       e.group.rotation.y = e.yaw + Math.sin(this.t * 1.3 + i) * 0.28;
+      e.beacon.rotation.y = this.t * 2.1;
+    }
+  }
+
+  /** Rare creatures and side-quest weirdos call out when you walk nearby on either floor. */
+  ambientGreet(x: number, z: number, playerY: number): void {
+    if (!state.started || state.ending || state.inputLocked) return;
+    const now = performance.now();
+    if (now - this.lastGreetAt < 3500) return;
+    const r2 = GREET_RANGE * GREET_RANGE;
+    for (const e of this.entries) {
+      if (Math.abs(e.y - playerY) > 2.2) continue;
+      if (now - e.greetedAt < GREET_COOLDOWN_MS) continue;
+      const dx = e.x - x;
+      const dz = e.z - z;
+      if (dx * dx + dz * dz < r2) {
+        this.lastGreetAt = now;
+        e.greetedAt = now;
+        bus.emit('ui:say', { key: e.key, seconds: 4.5 });
+        return;
+      }
     }
   }
 
