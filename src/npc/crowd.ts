@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { state, cellCenter, CELL, TRIP_MAX, type ZoneId } from '../contracts';
+import { state, cellCenter, CELL, TRIP_MAX, FLOOR_HEIGHT, type ZoneId } from '../contracts';
 import type { LevelData } from '../data';
 
 const DEFAULT_DENSITY: Partial<Record<ZoneId, number>> = {
@@ -77,6 +77,8 @@ export class Crowd {
   private hop: number[] = [];
   private horseRank: number[] = [];
   private queue: boolean[] = [];
+  /** Dancers flagged by a quest (mate_run) as droopy: they sway slower and hang their head. */
+  private readonly droop = new Set<number>();
   /** Where each dancer started; their spot drifts around it. */
   private origin: number[] = [];
   private drift: number[] = [];
@@ -584,6 +586,42 @@ export class Crowd {
     this.cheer = Math.max(this.cheer, seconds);
   }
 
+  /** Flag the nearest dancer on the given floor within maxD of (x, z) as droopy (quest marker). Returns its index or -1. */
+  setDroop(x: number, z: number, maxD: number, on: boolean, floor = 0): number {
+    const y = floor * FLOOR_HEIGHT;
+    let best = -1;
+    let bestD = maxD;
+    for (let i = 0; i < this.n; i++) {
+      if (this.baseY[i] !== y) continue;
+      const d = Math.hypot(this.pos[i * 2] - x, this.pos[i * 2 + 1] - z);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    if (best >= 0) {
+      if (on) this.droop.add(best);
+      else this.droop.delete(best);
+    }
+    return best;
+  }
+
+  /** World position of dancer i. */
+  dancerPos(i: number): { x: number; z: number } | null {
+    if (i < 0 || i >= this.n) return null;
+    return { x: this.pos[i * 2], z: this.pos[i * 2 + 1] };
+  }
+
+  /** Indices currently flagged droopy (quest markers). */
+  droopyIndices(): number[] {
+    return [...this.droop];
+  }
+
+  /** Floor of dancer i (0 or 1). */
+  dancerFloor(i: number): number {
+    return i >= 0 && i < this.n && this.baseY[i] > 0 ? 1 : 0;
+  }
+
   /** Nearest animal guest within maxD of (x, z) on the dance floor: 1 horse, 2 unicorn, 3 donkey, else 0. */
   animalNear(x: number, z: number, maxD: number): number {
     let best = 0;
@@ -663,8 +701,9 @@ export class Crowd {
       if (queue) yaw = -Math.PI / 2 + Math.sin(ph * 3.7) * 0.45 + Math.sin(this.t * 0.45 + ph) * 0.14;
       const style = this.style[i];
       const big = style === 3 ? 2.4 : 1;
-      const jump = queue ? 0 : pulse * this.hop[i] * frenzy * big + (this.cheer > 0 ? Math.abs(Math.sin(this.t * 9 + ph)) * 0.28 : 0);
-      const sway = Math.sin(this.t * 2.2 + ph) * (queue ? 0.03 : 0.09) * frenzy;
+      const droopy = this.droop.has(i);
+      const jump = (queue ? 0 : pulse * this.hop[i] * frenzy * big + (this.cheer > 0 ? Math.abs(Math.sin(this.t * 9 + ph)) * 0.28 : 0)) * (droopy ? 0.12 : 1);
+      const sway = Math.sin(this.t * 2.2 + ph) * (queue ? 0.03 : 0.09) * frenzy * (droopy ? 0.15 : 1) + (droopy ? 0.06 : 0);
       // Side steppers move left and right with the beat; twisters swing their hips.
       const stepOut = style === 1 ? side * (onGallery ? 0.1 : 0.16) * (1 - pulse * 0.5) : 0;
       if (style === 2) yaw += Math.sin(beatN * Math.PI * 0.5 + ph) * 0.5;

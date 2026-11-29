@@ -5,6 +5,7 @@ import { bus, state, cellCenter, FLOOR_HEIGHT, BeatCounter, lock, unlock, type N
 import { placeModel, loadModel } from '../look/models';
 import { level, npcText } from '../data';
 import { Crowd, type Spot } from './crowd';
+import { startMateRun } from './quests/mate_run';
 import { Djs } from './djs';
 import { RareCreatures } from './specials';
 import { animateCharacter, bindRig, type DanceArchetype } from './motion';
@@ -335,6 +336,7 @@ export class Npcs {
     this.root.add(this.crowd.root);
     this.root.add(this.djs.root);
     this.root.add(this.specials.root);
+    startMateRun(this.crowd);
 
     bus.on('player:moved', ({ x, z }) => {
       this.player.set(x, 0, z);
