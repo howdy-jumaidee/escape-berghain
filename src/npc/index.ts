@@ -9,6 +9,7 @@ import { Djs } from './djs';
 import { RareCreatures } from './specials';
 import { animateCharacter, bindRig, type DanceArchetype } from './motion';
 import { startGuestList, grantGuestStamp } from './quests/guest_list';
+import { startHerdRescue } from './quests/herd_rescue';
 
 const TALK_RANGE = 4.6;
 /** Room the crowd gives a conversation. The camera sits 2.25 m from the face, so this covers the whole line. */
@@ -316,6 +317,7 @@ export class Npcs {
     }
     for (const { id, cell } of level.npcs) this.spawn(id, cell[0], cell[1]);
     startGuestList();
+    startHerdRescue(this.root, this.npcs.find((n) => n.id === 'herd'));
 
     // The crowd fills everything else. Keep clear of NPCs, pickups, doors and the start.
     const avoid: Spot[] = this.npcs.map((n) => ({ x: n.pos.x, z: n.pos.z, r: n.id === 'herd' ? 3.4 : n.id === 'leather_choir' ? 3 : 1.6 }));
