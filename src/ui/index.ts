@@ -9,6 +9,7 @@ import { playIntro } from './intro';
 import { startHelp } from './help';
 import { startMap } from './map';
 import { startTouch } from './touch';
+import { startSpeedrun, addDailyButton } from './speedrun';
 import { readTitleSave, hasSaveProgress, clearTitleSave, type TitleSave } from './save';
 
 export function startUi(): void {
@@ -237,6 +238,7 @@ export function startUi(): void {
   startHelp(root);
   startMap(root);
   startTouch(root);
+  startSpeedrun(root);
 
   // Tap to advance face-to-face dialogue on phones (answers have their own click handlers).
   talk.addEventListener('click', (e) => {
@@ -421,6 +423,7 @@ export function startUi(): void {
   const playBtn = el('button', 'eb-play', actions);
   playBtn.type = 'button';
   playBtn.textContent = t('story:start.button');
+  addDailyButton(actions);
   el('div', 'eb-sub', box).textContent = t('story:start.sub');
   const resetSaveBtn = el('button', 'eb-reset-save', box);
   resetSaveBtn.type = 'button';
