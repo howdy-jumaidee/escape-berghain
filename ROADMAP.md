@@ -73,6 +73,33 @@ Each task belongs to one owner and one folder. Mistral's full brief lives in `do
 - [x] **Horse ragdoll collapse & brutalist concrete.** Loss sequences collapse onto brutalist procedural concrete floors
 - [x] **Overcrowded toilets, 4 live DJs & talk-back dialogue.** 17 NPCs with 66 talk-back choices and story flags (#207)
 
+## Next batch: life bar, K-hole, guides (Sunday 29 Nov, evening)
+
+Plan in `docs/handoff-batch-heads-khole-2026-11-29.md`. Grok is off until Wednesday.
+
+- [ ] **Contracts and copy (Opus, #232, #233).** `heads`, `impounded` ending, K-hole and guide events, plus funnier memory lines
+- [ ] **Horse heads life bar (Mistral, #229, #230).** 3 heads, each animal control van ride costs one, zero is IMPOUNDED
+- [ ] **Trippy bar (Mistral, #230).** Visible trip meter. Mate drops it, hoof bags push it up
+- [ ] **K-hole (Neon, #226).** Trip at the top: you fall through a wormhole and wake on the dance floor
+- [ ] **Guide nudges (Neon, #227).** Stuck for 90 s? A regular walks over and points the way. Rationed for the map size
+- [ ] **Darkroom events (Neon, #228).** Flash, shadow dancer, whisper, stash, sleeper
+- [ ] **Audio stings (Mistral, #231)**
+
+## Ideas backlog (not filed yet, pick and file)
+
+- **Top floor: the roof terrace.** A third level above Panorama Bar with sunrise, a smoking crowd and wind. Unlocks after memory 3
+- **Basement darkroom quest.** The pup lost its leash in the maze. Bring it back for a horse head
+- **Dirty toilet quest.** Someone dropped their phone in the cubicle. Plunger hunt, then fish it out with a hoof (hold Space on the beat). Reward: a shortcut through the toilet wall
+- **DJ battle (#221).** Stomp-off at the booth, three rounds
+- **Fight mode, the comic kind.** Hold E to buck: knocks a torch out of a guard's hand for 3 s, costs trip. A rival horse challenges you to a shove-off in the toilet queue
+- **Mate run.** Three dancers are dehydrated. Bring each a Mate before closing. Reward: a head back
+- **The ex quest.** The guy talking about his ex wants to text her. Steal his phone, stash it with coat check
+- **Rescue one of the herd.** Stomp on the beat next to one herd horse until it remembers its name. Reverse herd ending flavour
+- **Guest list forger.** Collect three stamps from regulars and the bouncer lets you leave through the front door (new ending)
+- **Sunday sunlight.** After the shutters open, standing in sunlight drops trip but security sees you from further away
+- **Lost and found.** One sock per floor. Find all three for a skin (#220)
+- **Speedrun timer and daily seed.** Memory spots shuffle per day, with a time on the end card
+
 ## Next: nice-to-haves
 
 Each one is an issue for one model, in its own folder.
