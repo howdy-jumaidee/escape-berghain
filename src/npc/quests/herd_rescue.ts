@@ -20,19 +20,29 @@ export function startHerdRescue(root: THREE.Group, herd: HerdTarget | undefined)
   const counter = new BeatCounter(150);
   let streak = 0;
   let done = state.quests.includes('herd_rescue');
+  // Only arm Kevin after the main-chain herd sync (or Continue with ticket 47 already found)
+  // so Kevin's lines never collide with the story's 4-stomp herd sync.
+  let armed = state.fragments.includes(3);
 
-  // Subtle cyan glance-marker above Kevin while unrescued so players spot which horse is watching them.
+  // Subtle cyan glance-marker above Kevin while armed and unrescued so players spot which horse is watching them.
   const markerGeo = new THREE.OctahedronGeometry(0.11, 0);
   const markerMat = new THREE.MeshBasicMaterial({ color: 0x7ee8ff, transparent: true, opacity: 0.78, depthWrite: false });
   const marker = new THREE.Mesh(markerGeo, markerMat);
   marker.position.set(0, 2.55, 0);
-  marker.visible = !done;
+  marker.visible = false;
   holder.add(marker);
+
+  bus.on('herd:synced', () => {
+    armed = true;
+  });
+  bus.on('fragment:found', ({ id }) => {
+    if (id === 3) armed = true;
+  });
 
   const player = new THREE.Vector3();
   bus.on('player:moved', ({ x, z }) => {
     player.set(x, 0, z);
-    if (!done && state.floor === 0) {
+    if (armed && !done && state.floor === 0) {
       const d = Math.hypot(x - holder.position.x, z - holder.position.z);
       marker.visible = state.started && d < 14;
       if (d < 9) {
@@ -46,7 +56,7 @@ export function startHerdRescue(root: THREE.Group, herd: HerdTarget | undefined)
 
   bus.on('beat', ({ n, time }) => {
     counter.beat(n, time);
-    if (!done && marker.visible) {
+    if (armed && !done && marker.visible) {
       marker.rotation.y += 0.45;
       marker.position.y = 2.55 + (n % 2 === 0 ? 0.08 : 0);
     }
@@ -84,7 +94,7 @@ export function startHerdRescue(root: THREE.Group, herd: HerdTarget | undefined)
   };
 
   bus.on('player:stomp', ({ x, z, time }) => {
-    if (done || state.floor !== 0 || state.ending || !state.started) return;
+    if (!armed || done || state.floor !== 0 || state.ending || !state.started) return;
     const d = Math.hypot(x - holder.position.x, z - holder.position.z);
     if (d > RESCUE_RANGE) return;
 
