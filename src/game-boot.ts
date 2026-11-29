@@ -88,6 +88,11 @@ addEventListener('keydown', (e) => {
   setView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]);
 });
 
+/** Follow cam: metres behind, metres up, and where it aims. Closer and lower than before (was 4.2 back, 2.9 up). */
+const FOLLOW_BACK = 2.8;
+const FOLLOW_UP = 2.15;
+const FOLLOW_AHEAD = 6;
+const FOLLOW_LOOK_Y = 1.6;
 const lookAt = new THREE.Vector3();
 const horseNdc = new THREE.Vector3();
 const camBase = new THREE.Vector3();
@@ -168,7 +173,7 @@ renderer.setAnimationLoop(() => {
     followYaw = horse.facing;
   } else {
     const yawDiff = Math.atan2(Math.sin(horse.facing - followYaw), Math.cos(horse.facing - followYaw));
-    followYaw += yawDiff * (1 - Math.exp(-(view === 'eyes' ? 14 : 6) * dt));
+    followYaw += yawDiff * (1 - Math.exp(-(view === 'eyes' ? 14 : 8) * dt));
   }
   const h = view === 'eyes' ? horse.facing : followYaw;
   const fwdX = Math.sin(h);
@@ -179,9 +184,10 @@ renderer.setAnimationLoop(() => {
   eyeAnchor.set(px, py + (view === 'eyes' ? 1.75 : 2.1), pz);
 
   if (view === 'follow') {
-    follow.set(px - fwdX * 4.2, py + 2.9, pz - fwdZ * 4.2); // zoomed in: closer, lower follow cam
+    // Close chase cam, like an old open-world crime game: tight behind the shoulders, the horse low in frame.
+    follow.set(px - fwdX * FOLLOW_BACK, py + FOLLOW_UP, pz - fwdZ * FOLLOW_BACK);
     world.clipCamera(eyeAnchor, follow, 0.45, py);
-    lookAt.set(px + fwdX * 4, py + 1.35, pz + fwdZ * 4);
+    lookAt.set(px + fwdX * FOLLOW_AHEAD, py + FOLLOW_LOOK_Y, pz + fwdZ * FOLLOW_AHEAD);
   } else {
     follow.set(px + fwdX * 0.65, py + 1.75, pz + fwdZ * 0.65);
     world.clipCamera(eyeAnchor, follow, 0.3, py);
