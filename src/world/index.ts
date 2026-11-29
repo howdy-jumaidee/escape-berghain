@@ -8,6 +8,7 @@ import { buildLevel, resolveCircle, type BuiltLevel } from './level';
 import { buildGalleries, type Galleries } from './galleries';
 import { buildPanorama, type Panorama } from './panorama';
 import { Darkroom } from './darkroom';
+import { startLostSocks } from './quests/lost_socks';
 import { Patrols } from './patrols';
 
 /** Panorama Bar shutters open after this much play time. */
@@ -121,6 +122,7 @@ export class World {
     // The darkroom maze behind the toilets, through the door cell [16, 6].
     this.darkroom = new Darkroom();
     this.root.add(this.darkroom.root);
+    startLostSocks(this.root);
 
     for (const [col, row] of this.level.cells.get('fragment_1') ?? []) {
       this.addPickup({ kind: 'fragment', fragment: 1, slips: 2 }, 'prop_glasses', { x: 0.45, y: 0.12, z: 0.18 }, 0x9fe8ff, col, row);

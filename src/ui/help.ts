@@ -68,6 +68,25 @@ export function startHelp(root: HTMLElement): void {
     nameEl.textContent = name;
     return { row, mark, nameEl, name };
   });
+  // Lost-socks quest (#244): a small count line under the memories, only after the first sock.
+  // The quest system syncs the count through localStorage, so no new contract event is needed.
+  const socksLine = el('div', 'eb-help-socks', panel);
+  socksLine.style.display = 'none';
+  const paintSocks = () => {
+    let n = 0;
+    try {
+      n = Math.max(0, Math.min(3, Number(window.localStorage.getItem('eb_socks')) || 0));
+    } catch {
+      n = 0;
+    }
+    if (n <= 0) {
+      socksLine.style.display = 'none';
+      return;
+    }
+    socksLine.style.display = '';
+    socksLine.textContent = `${t('story:quests.lost_socks.label')} ${n}/3`;
+  };
+  paintSocks();
   const total = rows.length;
 
   let open = readStoredOpen();
@@ -154,6 +173,7 @@ export function startHelp(root: HTMLElement): void {
 
   // Reminder: nothing found for a while. Pulse the box so the one FIND NEXT line gets another look.
   window.setInterval(() => {
+    paintSocks();
     if (ended || !open || tipsActive || state.ending || root.classList.contains('talking')) return;
     if (performance.now() - lastFoundAt < REMIND_AFTER_MS) return;
     if (allFound()) return;

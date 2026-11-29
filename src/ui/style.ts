@@ -114,11 +114,12 @@ export const css = /* css */ `
   color: var(--text-2); text-shadow: var(--legible); }
 .eb-help-mission { margin-bottom: var(--s-2); color: var(--text-2); }
 .eb-help-list { display: grid; gap: 0; }
+.eb-help-socks { margin-top: var(--s-2); font: 400 var(--t-xs)/1.45 var(--mono); color: var(--text-3); }
 .eb-help-item { display: flex; gap: var(--s-1); align-items: baseline; font: 400 var(--t-xs)/1.45 var(--mono);
   color: var(--text-2); text-shadow: var(--legible); }
 .eb-help-item .tick { flex: none; width: 1ch; text-align: center; }
 .eb-help-item.done { color: var(--text-1); }
-.eb-help.tips .eb-help-kicker, .eb-help.tips .eb-help-mission, .eb-help.tips .eb-help-list, .eb-help.tips .eb-help-count { display: none; }
+.eb-help.tips .eb-help-kicker, .eb-help.tips .eb-help-mission, .eb-help.tips .eb-help-list, .eb-help.tips .eb-help-count, .eb-help.tips .eb-help-socks { display: none; }
 .eb-help:not(.tips) .eb-help-tip { display: none; }
 /* Closed: only a tiny clickable tab in the same corner. */
 .eb-help-tab { all: unset; box-sizing: border-box; display: none; pointer-events: auto; cursor: pointer;
