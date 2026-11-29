@@ -364,7 +364,8 @@
         "Bless you, horse. You are the hydration this club deserves.",
         "I was about to become a raisin. You saved a raisin."
       ],
-      "done": "Three dancers rehydrated. The club owes you one. Someone hands you back a horse head. Don't ask whose."
+      "done": "Three dancers rehydrated. The club owes you one. Someone hands you back a horse head. Don't ask whose.",
+      "pocketed": "You pocket the Mate instead of drinking it. One of the thirsty three out there needs it more."
     },
     "the_ex": {
       "offer": "I'm texting her. I'm doing it. It's been four days. She needs to know about my growth.",
