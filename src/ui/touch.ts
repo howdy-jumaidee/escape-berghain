@@ -128,7 +128,7 @@ export function startTouch(root: HTMLElement): void {
   mkBtn(tools, 'eb-tpill', t('story:touch.view'), () => tapKey('KeyV'));
   const muteBtn = mkBtn(tools, 'eb-tpill', t('story:touch.mute'), () => {
     muteBtn.classList.toggle('active');
-    tapKey('KeyM');
+    tapKey('KeyN');
   });
   mkBtn(wrap, 'eb-tpill eb-leave', t('story:touch.leave'), () => tapKey('Escape'));
 

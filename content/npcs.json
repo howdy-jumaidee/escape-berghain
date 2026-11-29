@@ -149,20 +149,6 @@
     "lines": [
       "Who are you, really?"
     ],
-    "answers_by_fragments": {
-      "0": [
-        "A horse?",
-        "I don't know."
-      ],
-      "3": [
-        "Someone with glasses and a jacket.",
-        "A horse with a coat check ticket."
-      ],
-      "5": [
-        "Someone who lives by the river.",
-        "Someone going home."
-      ]
-    },
     "talk": [
       "Who are you, really? A horse dreaming you're a graphic designer from Neukölln?",
       "Nobody in here knows their own face. No mirrors, just concrete and bad decisions.",

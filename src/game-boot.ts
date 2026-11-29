@@ -77,12 +77,10 @@ let view: View = 'follow';
 let baseFov = 62;
 camera.fov = baseFov;
 camera.updateProjectionMatrix();
-horse.setCameraMode('follow');
 
 const setView = (next: View) => {
   view = next;
   horse.root.visible = !focus && view !== 'eyes';
-  horse.setCameraMode(view);
   baseFov = 62;
 };
 addEventListener('keydown', (e) => {

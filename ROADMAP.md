@@ -1,17 +1,17 @@
 # Roadmap
 
-**Status Saturday 28 Nov, 13:55 CET (pitch 14:00-16:00, submit 15:30).** `main` is at `b7a6358` and live on https://escapeberghain.dev (talk-back side quests #207 promoted in #208). `dev` is at `93405aa` (#209 hints tab label, not yet promoted). Only open PR is this ROADMAP update (#192). Earlier detail in `docs/recaps/phase-4.md`.
+**Status Sunday 29 Nov, 16:45 CET.** `main` is at `f62dcf6` and live on https://escapeberghain.dev (Emma's rigged 929 KB `centaur.glb` player model landed in #211/#212). Unoptimized character PRs (#210 74 MB GLB, #213 150 MB+ raw FBX) were closed without merging. Today's cleanup pass strips unused code, redundant `horse_*.glb` startup 404s, and scratch files (`Claude outputs/`), adds a discreet GTA-style minimap behind a single `M` button, and overhauls NPC proximity/callout interactions. Next `src/ui/` and `src/audio/` tasks are handed off to Mistral (see `docs/handoff-mistral-2026-11-29.md`). Earlier detail in `docs/recaps/phase-4.md`.
 
-- Title screen: three-line goal (horse, five memories, back exit before you black out), a Controls toggle (WASD, Space, Q, E, V, M), and a separate Play button. In play, one fading line says the next step. Still no HUD, plus a glass help box (H) with tips and a memory checklist (#160, #170).
-- NPC figures replace the cubes: low-poly club people, plus horses, unicorns and donkeys. The crowd stays instanced. The same guests stand on the 9 m galleries. Limbs swing on the beat (fake ragdoll, not physics).
+- Title screen: three-line goal (horse, five memories, back exit before you black out), a Controls toggle (WASD, Space, Q, E, V, M, N), and a separate Play button. In play, one fading line says the next step, a glass help box (H) shows tips and a memory checklist (#160, #170), and a single `M` button in the top-right corner toggles a discreet GTA-style minimap (`N` mutes audio).
+- Player model: Emma's rigged 31-bone centaur (`public/models/centaur.glb`, 929 KB) with procedural walk/stomp/head-bob/ragdoll animation (#211, #212) and a lightweight box fallback.
+- NPC figures replace the cubes: low-poly club people, plus horses, unicorns and donkeys. The crowd stays instanced. The same guests stand on the 9 m galleries. Limbs swing on the beat (fake ragdoll, not physics). Talkable NPCs and weirdos now call out reliably in passing (fixed the 4.5 m walk-away wipeout), crowd bumps trigger clubber barks, and subtle floating diamonds mark talkable characters within 12 m.
 - Two camera views only. V cycles follow and the horse's eyes. Top down is gone.
 - Soft hazy light in both views. Strongest in first person. In follow, shafts and a rim wrap the horse, with haze in front of the lens. Contrast drops so it stays dreamy.
 - Saturday morning fairness pass (handoff in `docs/handoff-gemini-2026-11-28.md`, report in `docs/recaps/handoff-gemini-report.md`): only 6 story/strange NPCs auto-grab you, the rest are Space-to-talk with a glass prompt (#158, #167); 40 s patrol grace and guards start far from spawn (#164); softer start with 45 s trip grace (#161); hoof bags are Space-only, milder (+12 trip, 6 s) and half as many (#165); auto-talk NPCs spaced at least 18 m apart (#166).
 - White spots in dark scenes fixed at the root: clamp after the hue wobble (#172). Game feel pass: next-goal mission line, memory sting, found reactions, early rumour, fairer catches (#173). Darkroom labyrinth behind the toilets (#169).
 - Saturday noon pass (12:00-12:40): Space prompt bug fixes (#176 spawn pileup, #177 world Grab prompt, #178 prompt lifecycle/blackout fade), captions in Fragment Mono (#150), per-zone audio mix and per-floor grooves (#155), horsey/berliner naming everywhere incl. GLB metadata (#157), OG/Twitter share meta hardened (#180, #188), vertical poster fallback on phones and any screen 768 px or narrower (#182, #184), memories panel with live count, one next hint and found marks (#186 on `main`, #190 on `dev`). Pitch deck, speaker notes and share images are in the repo under `docs/pitch/` (#191). All merged, all CI green.
 - Saturday afternoon pass (12:45-13:55): mobile landscape play with rotate-to-play poster and frosted-glass touch controls (#193); more Mate and hoof bags, 2nd-floor collectibles, livelier NPC interactions (#195); landscape HUD with fullscreen button and Hide on the help box (#197); title block sits slightly below centre (#199); painterly shader, smoke-machine GLSL shader, familiar props and club signs, +10% NPC interaction (#201); story audit fixing all 4 endings and restoring the 4 rare creatures (#203); +25% NPCs and side-quest weirdos, randomized Mate/bag regeneration, stray vision escalation (#205); talk-back side quests expanded from 11 to 17 NPCs with 66 choices and restored crowd density (#207); hints tab button renamed to "Hints" (#209).
-
-Deadline: Saturday 28 Nov, 16:00. Each phase ends with a gate.
+- Sunday post-pitch pass (29 Nov): rigged `centaur.glb` player model wired with 31-bone procedural animation (#211, #212); unoptimized character PRs #210/#213 closed; dead code and scratch `Claude outputs/` cleaned up; discreet GTA-style minimap behind a single `M` button (`N` for mute); NPC proximity/callout overhaul with crowd barks and floating talkable beacons.
 
 **Play it:** https://escapeberghain.dev (production, from `main`; also mirrored at https://escape-berghain.vercel.app and GitHub Pages). Every PR also gets a Vercel preview (behind Vercel login for now, #36).
 
@@ -19,7 +19,7 @@ Every gate ends with a recap: `docs/recaps/phase-<n>.md` (see `docs/recaps/TEMPL
 
 ## Where we are
 
-The whole game is playable start to finish in the browser, live at `main` = `b7a6358`. You wake up as a horse on the dance floor, find five memories, slip past security through a packed crowd, and stagger out the back exit. Four endings (all fixed in the #203 story audit), a darkroom labyrinth, 17 NPCs with talk-back side quests (66 choices, #207), 4 rare creatures restored, story flags that change NPC lines, generated Berghain techno, mobile landscape touch controls (#193). What's left: Robin's cold playtests, Emma's models and lighting, and the pitch now (14:00-16:00, submit 15:30). Nice-to-haves are listed below if there's time.
+The whole game is playable start to finish in the browser on https://escapeberghain.dev. You wake up as a rigged centaur on the dance floor, find five memories across two floors, slip past security through a packed crowd, and stagger out the back exit. Four endings (all fixed in the #203 story audit), a darkroom labyrinth, 17 NPCs with talk-back side quests (66 choices, #207), 10 rare creatures and side-quest weirdos with passing callouts, story flags that change NPC lines, a discreet `M` minimap, generated Berghain techno, and mobile landscape touch controls (#193). Post-pitch work focuses on polish, performance, and replayability.
 
 ## Direction (decided Friday night)
 
@@ -53,43 +53,44 @@ The whole game is playable start to finish in the browser, live at `main` = `b7a
 - [x] Cut list items 1 to 3 cut: extra regulars, Konami rat, mirror
 - [x] Two views (V): follow cam and the horse's own eyes. Top down removed (#87)
 
-## Phase 4 status (Saturday 13:55): polish and fix is landed, everything merged
+## Post-pitch queue (Sunday 29 Nov)
+
+Each task belongs to one owner and one folder. Mistral's full brief lives in `docs/handoff-mistral-2026-11-29.md`.
 
 | Who | What | Status |
 |---|---|---|
-| Gemini Neon | Bug bash on `dev`, steering and blur tuning | Out of tokens; Mistral took the handoff tasks A-D (#164-#167). Steering ramp and 45 s trip grace landed in #161 |
-| SuperGrok | Patrol balance vs crowd cover | #161 kinder guards (6.5 m sight, 2 s torch); #164 start grace + far spawn |
-| Mistral | Captions (#69), audio per zone (#70) | Merged: #150, #155 |
-| Claude (Opus) | White spots root cause, game feel | Merged: #172, #173 (issue #162) |
-| Emma | Models in the build (#7, #8), lighting in `src/look/` (#5) | Still open |
-| Robin | Story drafts in `content/` (#22), 3 cold playtests, pitch (#23) | Still open |
+| Gemini | Code cleanup, discreet `M` minimap, NPC interaction & beacon overhaul, `ROADMAP.md` update | Ready for PR into `dev` |
+| Mistral | Convert Fragment Mono font to `.woff2` (#73), Save & Continue (`localStorage`), Minimap & Audio polish (`src/ui/`, `src/audio/`) | Queued in `docs/handoff-mistral-2026-11-29.md` |
+| Emma | Rigged `centaur.glb` (#211/#212 merged); optional custom donkey & unicorn 3D swaps | Centaur live |
+| Robin | Cold playtest notes & copy tweaks in `content/` | Ongoing |
 
-- [x] **Steering ramps up.** It started too aggressive. Now you start almost sober (stiff, steady, no lurching) and it gets looser over 90 seconds in the club, plus more with the trip: overshooting turns, slower to line up, sideways lurches. Tune `SOBER_UP_SECONDS` in `src/player/horse.ts`. Getting caught or passing out resets it to soft, so a respawn isn't a punishment
-- [x] **Rare special creatures & 11-bone techno dance.** Ring-tailed lemur (west 9 m gallery), chimpanzee, giant panda, and Fallout ghoul with Space interactions, plus 11-bone NPC techno dance rigs and GPU vertex-shader crowd animations
-- [x] **Horse ragdoll collapse & brutalist concrete.** Loss sequences (caught / blackout) collapse the horse onto brutalist procedural concrete floors
-- [x] **Overcrowded toilets, 4 live DJs & talk-back dialogue.** Packed toilet corridor + 4 live animated DJs at the booth, and interactive 1/2/3 talk-back dialogue choices on 5 key NPCs (`friday_guy`, `bartender_bear`, `philosopher`, `leather_daddy`, `drag_oracle`)
-- [x] Only `fix/` branches after 12:00 (in force from 12:00 today)
-- [ ] 3 cold playtests by outsiders, run by Robin
-
-**Gate 4 (14:00):** production deploy from `main` — done repeatedly, latest `main` `b7a6358` live on escapeberghain.dev (promoted in #208). Still open: live URL played on a laptop that isn't ours, and the 60 second backup video recorded.
+- [x] **Rigged centaur protagonist.** Emma's optimized 929 KB 31-bone `centaur.glb` live in production (#211, #212); unoptimized 74 MB/150 MB PRs closed (#210, #213)
+- [x] **Code and asset cleanup.** Removed unused `horse.ts` dead code, redundant `horse_*.glb` startup 404s, unused JSON keys, and scratch `Claude outputs/` duplicates
+- [x] **Discreet GTA-style minimap (`M`).** Single `M` toggle button in the top-right corner with live player arrow, floor-aware walls/stairs, pulsing memory blips, NPC markers, and exit icon (`N` now mutes audio)
+- [x] **NPC interaction overhaul.** Fixed the 4.5 m `WALK_AWAY` speech wipeout (now 10.5 m), widened talk/greet ranges, added passing callouts to all 10 rare creatures/weirdos, added 16 crowd bump barks, and placed subtle floating diamond beacons over talkable characters
+- [x] **Steering ramps up.** Soft sober start ramping over 5 minutes plus trip wobble; getting caught or passing out resets it to soft
+- [x] **Rare special creatures & 11-bone techno dance.** Lemur, chimp, panda, ghoul, plus 6 side-quest weirdos across both floors with Space interactions and passing callouts
+- [x] **Horse ragdoll collapse & brutalist concrete.** Loss sequences collapse onto brutalist procedural concrete floors
+- [x] **Overcrowded toilets, 4 live DJs & talk-back dialogue.** 17 NPCs with 66 talk-back choices and story flags (#207)
 
 ## Next: nice-to-haves
 
-Only after Gate 4 is safe. Each one is an issue for one model, in its own folder.
+Each one is an issue for one model, in its own folder.
 
 - [x] **Different views.** V cycles follow and eyes. Top down is gone (#87)
 - [x] **Multiple floors.** The 9 m galleries are walkable with dancers (#85) and Panorama Bar sits on the 9 m south gallery (#101)
 - [x] **Berliner dark club cast, rare unicorns & Berghain haze.** Real shirtless/leather Berliner NPCs and crowd, horses/donkeys/rare unicorns with Space clarity blessing, fog-machine smoke clouds, hoof stomp shockwave, and comedy dialogue pass (#102, #105)
-- [x] **Interactive talk-back NPCs, rare creatures, GPU crowd & live DJs.** Talk-back choices with real gameplay help (`friday_guy`, `bartender_bear`, `philosopher`, `leather_daddy`, `drag_oracle`), Lemur/Chimp/Panda/Ghoul sightings, 11-bone NPC techno dance + GPU vertex-shader crowd, horse ragdoll collapse on loss, brutalist concrete textures, overcrowded toilets, and 4 live DJs
+- [x] **Interactive talk-back NPCs, rare creatures, GPU crowd & live DJs.** Talk-back choices with real gameplay help, Lemur/Chimp/Panda/Ghoul sightings, 11-bone NPC techno dance + GPU vertex-shader crowd, horse ragdoll collapse on loss, brutalist concrete textures, overcrowded toilets, and 4 live DJs
 - [ ] **Custom donkey & unicorn 3D assets.** Swap procedural equine heads for downloaded donkey and unicorn models once dropped in `~/Downloads`
 - [x] **Spatial sound cues ("follow your ears").** Faint shimmering ping when within ~12 m of an uncollected memory fragment and a crystalline shimmer when passing a rare unicorn (#128, #133)
 - [x] **Interaction proximity pulse & beat-sync stomp feedback.** Subtle visual glow when within Space grab/talk range and a brighter shockwave ring when E lands cleanly on the beat (#124, #132)
 - [x] **Dynamic Toilet Queue Philosopher.** Scale his lines live with how many memories you hold (`0` to `5`) so backtracking rewards repeat talks (#125)
 - [x] **Softer start for cold playtests.** 45 s trip grace, trip about 4x slower, steering ramps over 5 minutes, gentler guards, plus a glass help box with tips and a memory checklist (#160, #161)
 - [x] **Labyrinth mystery.** The darkroom maze behind the toilets: shifting walls, trip glow, clues, staff door out (#169)
-- [ ] Convert fonts to woff2 (smaller download)
+- [ ] **Convert fonts to woff2 (Mistral, #73).** Replace 125 KB `.ttf` with `.woff2` for a smaller first load
 - [x] **Mobile touch controls.** Landscape play with rotate-to-play poster and frosted-glass touch pills (#193, #197)
-- [ ] **Save and continue.** Persist the run to localStorage (memories found, trip, story flags, zone, position), autosaved on each memory and each zone change, with a Continue button on the title screen next to Play and a small reset-save line. So people can stop and come back to explore more.
+- [ ] **Save and continue (Mistral).** Persist the run to localStorage (memories found, trip, story flags, zone, position), autosaved on each memory and each zone change, with a Continue button on the title screen next to Play and a small reset-save line
+- [ ] **Minimap & audio polish (Mistral).** Subtle click sound on `M` map toggle, discreet desktop `N` mute indicator pill next to `M`, and optional minimap zone legend tooltip
 - [ ] **Unlockable skins for the horse.** Beat an ending or find a secret to unlock a look (unicorn horn after the blessing, donkey ears, etc.), picked on the title screen and stored in the same save.
 - [ ] **DJ battle.** A beat-matching stomp-off against a live DJ at the booth: land E on the beat to take rounds, miss and the crowd boos. Survive three rounds for a secret reward or a new ending.
 
