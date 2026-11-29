@@ -57,7 +57,8 @@ export function startHelp(root: HTMLElement): void {
   wrap.appendChild(tab);
 
   const tips = list('story:help.tips');
-  const hints = list('story:help.hints');
+  // Daily run (?seed=daily, #308): vague hints that name no fixed spot.
+  const hints = list(new URLSearchParams(location.search).get('seed') === 'daily' ? 'story:help.hints_daily' : 'story:help.hints');
   const foundTag = t('story:help.found');
   const recoveredWord = t('story:help.recovered');
   // Checklist rows in order; row i is fragment i + 1.
@@ -110,7 +111,7 @@ export function startHelp(root: HTMLElement): void {
       if (!isFound && next < 0) next = i;
     });
     count.textContent = `${Math.min(state.fragments.length, total)} / ${total} ${recoveredWord}`;
-    mission.textContent = next < 0 || allFound() ? t('story:help.mission_done') : (hints[next] ?? t('story:help.mission'));
+    mission.textContent = next < 0 || allFound() ? t('story:help.mission_done') : (hints[next] || t('story:help.mission'));
   };
 
   const setOpen = (v: boolean) => {

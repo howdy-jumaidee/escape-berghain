@@ -21,7 +21,8 @@
     "stamp": "A stamp. 47. We had a number.",
     "all": "We remember. The street, the bike, the river. Go.",
     "herd_warning_1": "That's once. The herd were people too, you know. They passed out three times.",
-    "herd_warning_2": "Twice. One more blackout and we legally belong to the Panorama Bar herd."
+    "herd_warning_2": "Twice. One more blackout and we legally belong to the Panorama Bar herd.",
+    "first_daily": "First memory: your glasses. Somewhere by the DJ booth. Follow the shimmer. Try not to step on anyone's leather."
   },
   "unicorn": {
     "blessing": "The rare unicorn nods once. Your vision snaps razor sharp. You feel weirdly hydrated."
@@ -254,6 +255,13 @@
       "Your ticket 47. Check the pillar by the bar. Taped on.",
       "Your keys. Check coat check. Hand over ticket 47.",
       "The bike riddle. Check the riddle horse in the toilet corridor."
+    ],
+    "hints_daily": [
+      "Your glasses. Somewhere by the DJ booth.",
+      "",
+      "Your ticket 47. Somewhere in the bar.",
+      "",
+      ""
     ]
   },
   "darkroom": {
