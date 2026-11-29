@@ -17,7 +17,6 @@ const DOOR_RANGE = 1.5;
 
 const GRAB_RANGE = 2.2;
 const EXIT_RANGE = 2.4;
-const OFF_FLOOR_PLAYER = new THREE.Vector3(-999, 0, -999);
 
 /** Second-floor (9 m galleries, catwalk, upstairs Panorama Bar) collectibles: verified inside walkable deck bounds. */
 const FLOOR1_PICKUPS: { item: ItemId; x: number; z: number }[] = [
@@ -376,8 +375,8 @@ export class World {
       }
     }
 
-    // Patrols walk on floor 0; guards can't spot you through the 9 m gallery deck.
-    this.patrols.update(dt, state.floor === 0 ? p : OFF_FLOOR_PLAYER);
+    // Each guard checks state.floor against its own floor (5 on floor 0, 1 on the 9 m gallery).
+    this.patrols.update(dt, p);
     this.cutaway(dt, cameraPos, useCutaway);
   }
 
