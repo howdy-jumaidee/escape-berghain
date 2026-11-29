@@ -8,6 +8,7 @@ import { Crowd, type Spot } from './crowd';
 import { startMateRun } from './quests/mate_run';
 import { Djs } from './djs';
 import { RareCreatures } from './specials';
+import { startTheEx } from './quests/the_ex';
 import { animateCharacter, bindRig, type DanceArchetype } from './motion';
 import { startGuestList, grantGuestStamp } from './quests/guest_list';
 import { startHerdRescue } from './quests/herd_rescue';
@@ -341,6 +342,7 @@ export class Npcs {
     this.root.add(this.djs.root);
     this.root.add(this.specials.root);
     startMateRun(this.crowd);
+    startTheEx();
 
     bus.on('player:moved', ({ x, z }) => {
       this.player.set(x, 0, z);
