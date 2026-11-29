@@ -137,19 +137,6 @@
     "guest_list": "GUEST LIST"
   },
   "retry": "Press R to try again",
-  "credits": {
-    "heading": "GARDEROBE",
-    "ticket": "No. 47",
-    "lines": [
-      "Escape Berghain",
-      "Team Five",
-      "Code: Dee",
-      "3D and look: Emma",
-      "Story and pitch: Robin",
-      "Music: made live in your browser",
-      "No real horses were harmed."
-    ]
-  },
   "stamp": {
     "label": "WRIST STAMP",
     "number": "47"
