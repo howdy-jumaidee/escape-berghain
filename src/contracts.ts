@@ -232,6 +232,8 @@ export interface GameEvents {
   'player:grab': { x: number; z: number };
   /** E: stomp. Used for the herd and the DJ booth. */
   'player:stomp': { x: number; z: number; time: number };
+  /** Hold E and release: the horse bucks with both back legs. Patrols behind you lose their torch. `heading` is the horse's facing in radians. */
+  'player:buck': { x: number; z: number; heading: number; floor: number };
   /** One hoof hit the floor. */
   'player:step': Record<string, never>;
   /** Ask the world to put the player back in a zone. The world answers with player:teleport. */
