@@ -3,7 +3,8 @@
 
 export type FragmentId = 1 | 2 | 3 | 4 | 5;
 
-export type EndingId = 'full_memory' | 'partial_memory' | 'secret_dj' | 'herd';
+/** `impounded`: animal control took your last horse head. The van keeps you. */
+export type EndingId = 'full_memory' | 'partial_memory' | 'secret_dj' | 'herd' | 'impounded';
 
 export type ZoneId = 'main_hall' | 'bar_cloakroom' | 'toilet_corridor' | 'panorama_bar' | 'back_exit';
 
@@ -66,6 +67,8 @@ export interface GameState {
   floor: number;
   /** How many times you've passed out. Three and you join the herd. */
   passOuts: number;
+  /** Horse heads left, the life bar. Every van ride (player:caught) costs one. Zero is the impounded ending. */
+  heads: number;
   /** Closing time: all five memories found, the run for the exit. */
   finale: boolean;
   /** performance.now() timestamp until which the horse is "hooved" (harder to navigate). */
@@ -104,6 +107,7 @@ export function createInitialState(): GameState {
     locks: [],
     floor: 0,
     passOuts: 0,
+    heads: HEADS,
     finale: false,
     ending: null,
     hoovedUntil: 0,
@@ -111,6 +115,9 @@ export function createInitialState(): GameState {
 }
 
 export const PASS_OUTS_TO_HERD = 3;
+
+/** Horse heads you start with. Lose one per animal control van ride. */
+export const HEADS = 3;
 
 /** Hold the input (the horse stops). Each holder uses its own name, so one can't release another's lock. */
 export function lock(name: string): void {
@@ -172,6 +179,14 @@ export interface GameEvents {
   'trip:changed': { trip: number };
   'trip:max': Record<string, never>;
   'player:caught': { by: 'security' | 'animal_control' };
+  /** The life bar changed. Only the game system sets state.heads; it sends this after. `delta` is -1 for a van ride, +1 for a head back. */
+  'heads:changed': { heads: number; delta: number };
+  /** Trip hit the top. You fall into the K-hole: fx draws the wormhole while the game holds the 'khole' lock. */
+  'khole:in': Record<string, never>;
+  /** Out of the K-hole. The game has already respawned you on the dance floor. */
+  'khole:out': Record<string, never>;
+  /** The game thinks you're stuck on the next step. npc sends a regular to pull you into a short conversation that points the way. */
+  'guide:nudge': { step: FragmentId | 'exit' };
   'riddle:show': Record<string, never>;
   'riddle:answered': { correct: boolean };
   'npc:talk': { npc: NpcId; lineId: TextKey };
