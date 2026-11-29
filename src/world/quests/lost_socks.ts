@@ -8,8 +8,6 @@ import darkroomJson from '../../../levels/darkroom.json';
 
 const ID: QuestId = 'lost_socks';
 const RANGE = 2.2;
-export const SOCKS_KEY = 'eb_socks';
-
 interface Sock {
   x: number;
   z: number;
@@ -48,22 +46,6 @@ function makeSock(): THREE.Group {
   return g;
 }
 
-function readCount(): number {
-  try {
-    return Math.max(0, Math.min(3, Number(window.localStorage.getItem(SOCKS_KEY)) || 0));
-  } catch {
-    return 0;
-  }
-}
-
-function writeCount(n: number): void {
-  try {
-    window.localStorage.setItem(SOCKS_KEY, String(n));
-  } catch {
-    /* storage unavailable: the help line just stays hidden */
-  }
-}
-
 export function startLostSocks(root: THREE.Group): void {
   const socks: Sock[] = sockSpots().map((s) => {
     const mesh = makeSock();
@@ -80,11 +62,13 @@ export function startLostSocks(root: THREE.Group): void {
     socks.find((s) => !s.found && s.floor === state.floor && Math.hypot(s.x - x, s.z - z) < RANGE) ?? null;
 
   bus.on('game:start', () => {
+    // A Continue resumes mid-run (fragments already found): keep sock progress. Only a fresh
+    // run (no memories yet) resets the socks.
+    if (state.fragments.length > 0) return;
     for (const s of socks) {
       s.found = false;
       s.mesh.visible = true;
     }
-    writeCount(0);
     wasNear = false;
   });
 
@@ -107,8 +91,8 @@ export function startLostSocks(root: THREE.Group): void {
     wasNear = false;
     bus.emit('player:near', { by: 'world', near: false });
     const n = socks.filter((ss) => ss.found).length;
-    writeCount(n);
-    bus.emit('ui:say', { key: `story:quests.lost_socks.found.${n}`, seconds: 4 });
+    bus.emit('quest:progress', { id: ID, n, of: socks.length });
+    bus.emit('ui:say', { key: `story:quests.lost_socks.found.${n - 1}`, seconds: 4 });
     if (n >= socks.length) {
       bus.emit('ui:say', { key: 'story:quests.lost_socks.done', seconds: 6 });
       state.quests.push(ID);
