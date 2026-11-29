@@ -10,6 +10,7 @@ import { startHelp } from './help';
 import { startMap } from './map';
 import { startTouch } from './touch';
 import { startSpeedrun, addDailyButton } from './speedrun';
+import { headRow } from './hud';
 import { readTitleSave, hasSaveProgress, clearTitleSave, type TitleSave } from './save';
 
 export function startUi(): void {
@@ -292,30 +293,38 @@ export function startUi(): void {
   });
 
   // Pass out: let the horse buckle & ragdoll on the floor before fading to black.
-  // Keep it black on the 3rd pass-out while the herd ending fades in.
+  // Only the herd-ending pass-out keeps the black fade: on a K-hole trip the wormhole
+  // (khole:in) replaces it, so no fade there.
   const fade = el('div', 'eb-fade', root);
   let fadeDelayTimer = 0;
   let fadeTimer = 0;
+  let khloeAt = -Infinity;
+  bus.on('khole:in', () => {
+    khloeAt = performance.now();
+    clearTimeout(fadeDelayTimer);
+    clearTimeout(fadeTimer);
+    fadeDelayTimer = 0;
+    fadeTimer = 0;
+    fade.classList.remove('on');
+    unlock('fade');
+  });
   bus.on('trip:max', () => {
     if (state.ending) return;
     closeRiddle();
     closeChoice(false);
     resetConversationUi();
     hidePrompt();
-    lock('fade');
     clearTimeout(fadeDelayTimer);
     clearTimeout(fadeTimer);
-    const isHerdEnding = state.passOuts >= PASS_OUTS_TO_HERD;
     fadeDelayTimer = window.setTimeout(() => {
       fadeDelayTimer = 0;
       if (state.ending) return;
+      // This trip:max fell into the K-hole (khole:in): the wormhole replaces the fade.
+      if (performance.now() - khloeAt < 4000) return;
+      // Keep the black pass-out fade only for the herd ending.
+      if (state.passOuts < PASS_OUTS_TO_HERD) return;
+      lock('fade');
       fade.classList.add('on');
-      if (isHerdEnding || state.passOuts >= PASS_OUTS_TO_HERD) return;
-      fadeTimer = window.setTimeout(() => {
-        fadeTimer = 0;
-        fade.classList.remove('on');
-        unlock('fade');
-      }, 1200);
     }, 1050);
   });
 
@@ -339,6 +348,8 @@ export function startUi(): void {
   el('h2', '', vanBox).textContent = t('story:caught.title');
   el('p', '', vanBox).textContent = t('story:caught.sub');
   const vanLine = el('p', '', vanBox);
+  // The life bar on the van card: the heads you have left, hollow ones for the rides already taken.
+  const vanHeads = el('div', 'eb-van-heads', vanBox);
   let vanDelayTimer = 0;
   let vanTimer = 0;
   bus.on('player:caught', () => {
@@ -354,6 +365,7 @@ export function startUi(): void {
       vanDelayTimer = 0;
       if (state.ending) return;
       vanLine.textContent = `"${t('npcs:animal_control.lines.1')}"`;
+      vanHeads.replaceChildren(headRow(state.heads));
       van.classList.add('on');
       vanTimer = window.setTimeout(() => {
         vanTimer = 0;
@@ -361,6 +373,10 @@ export function startUi(): void {
         unlock('van');
       }, 2600);
     }, 1250);
+  });
+  // A head can change while the van card is up: repaint it with the heads left.
+  bus.on('heads:changed', ({ heads }) => {
+    if (van.classList.contains('on')) vanHeads.replaceChildren(headRow(heads));
   });
 
   // The tourists' flash.

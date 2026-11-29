@@ -1,7 +1,19 @@
 // Escape Berghain: shared contracts.
 // Owned by Dee. Agents: read this, never edit it. Ask in your issue if it needs to change.
 
-export type FragmentId = 1 | 2 | 3 | 4 | 5;
+/** Memory ids. 1 glasses, 2 wrist stamp, 3 ticket 47, 4 keys, 5 the bike riddle, 6 your phone, 7 your left shoe.
+ * Ids are names, not the order you find them in: see MEMORY_ORDER. */
+export type FragmentId = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/** How many memories a full run has. Use this, never a literal 5 or 7. */
+export const MEMORIES = 7;
+
+/** The order the chain runs in. The riddle (5) stays last. 6 and 7 can be found in either order after the keys.
+ * Guides, hints and the help list follow this order; "the next step" is the first id here not yet found. */
+export const MEMORY_ORDER: readonly FragmentId[] = [1, 2, 3, 4, 6, 7, 5];
+
+/** How much the player knows about where a memory is. Nothing on the map until someone tells you. */
+export type RevealLevel = 'area' | 'exact';
 
 /** `impounded`: animal control took your last horse head. The van keeps you.
  * `guest_list`: three stamps from regulars and the bouncer lets you out the front door. */
@@ -83,7 +95,9 @@ export interface GameState {
   heads: number;
   /** Side quests finished this run. */
   quests: QuestId[];
-  /** Closing time: all five memories found, the run for the exit. */
+  /** What the map shows for each memory: nothing (missing), a search circle ('area') or a pin ('exact'). Only game writes it. */
+  reveals: Partial<Record<FragmentId, RevealLevel>>;
+  /** Closing time: all MEMORIES found, the run for the exit. */
   finale: boolean;
   /** performance.now() timestamp until which the horse is "hooved" (harder to navigate). */
   hoovedUntil: number;
@@ -123,6 +137,7 @@ export function createInitialState(): GameState {
     passOuts: 0,
     heads: HEADS,
     quests: [],
+    reveals: {},
     finale: false,
     ending: null,
     hoovedUntil: 0,
@@ -200,6 +215,8 @@ export interface GameEvents {
   'heads:claim': { by: QuestId | 'unicorn' };
   /** A side quest is finished. The owning system has already added it to state.quests. */
   'quest:done': { id: QuestId };
+  /** A side quest moved on (a sock found, a dancer served). For the help box and HUD; the owning system sends it. */
+  'quest:progress': { id: QuestId; n: number; of: number };
   /** Trip hit the top. You fall into the K-hole: fx draws the wormhole while the game holds the 'khole' lock. */
   'khole:in': Record<string, never>;
   /** Out of the K-hole. The game has already respawned you on the dance floor. */
@@ -230,6 +247,8 @@ export interface GameEvents {
   'player:grab': { x: number; z: number };
   /** E: stomp. Used for the herd and the DJ booth. */
   'player:stomp': { x: number; z: number; time: number };
+  /** Hold E and release: the horse bucks with both back legs. Patrols behind you lose their torch. `heading` is the horse's facing in radians. */
+  'player:buck': { x: number; z: number; heading: number; floor: number };
   /** One hoof hit the floor. */
   'player:step': Record<string, never>;
   /** Ask the world to put the player back in a zone. The world answers with player:teleport. */
@@ -257,7 +276,7 @@ export interface GameEvents {
   /** Morning: Panorama Bar shutters open. */
   'shutters:open': Record<string, never>;
 
-  /** Closing time. All five memories: the run for the exit. */
+  /** Closing time. All MEMORIES found: the run for the exit. */
   'game:finale': Record<string, never>;
   /** The cleaner mopped here. The horse slides. */
   'floor:wet': { x: number; z: number; radius: number; seconds: number };
@@ -270,6 +289,11 @@ export interface GameEvents {
 
   /** Where an uncollected fragment pickup lies. The world sends it on game:start and whenever one moves (the glasses slip). */
   'fragment:spot': { id: FragmentId; x: number; z: number; floor: number };
+  /** Someone told you where a memory is (an NPC, a guide nudge, the spirit guide). Ask, don't set: game keeps the
+   * highest level in state.reveals ('exact' beats 'area') and answers with map:revealed. `by` is who told you. */
+  'map:reveal': { id: FragmentId; level: RevealLevel; by: NpcId | 'spirit_guide' | 'guide' };
+  /** The map should now show this memory: a search circle or a pin. Sent by game only, after state.reveals changed. */
+  'map:revealed': { id: FragmentId; level: RevealLevel };
   /** A rare unicorn came within ~6 m of the player (near: true) or left that range (near: false). Sent by npc on change. */
   'unicorn:near': { near: boolean };
   /** Something you can Space is in range (near: true) or no longer is. `by` says which system, so two sources don't fight.
