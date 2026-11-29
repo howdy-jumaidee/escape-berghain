@@ -19,6 +19,9 @@ const ZONE_MIX: Record<ZoneId, Mix> = {
 
 const MUFFLED: Mix = { cutoff: 220, volume: 0.9, warm: 0 };
 
+/** Inside the K-hole (#231): the tunnel. Hard lowpass on the music, heavy echo, broken beat, until khоle:out. */
+const KHOLE_MIX: Mix = { cutoff: 240, volume: 0.8, warm: 0, verb: 0.9, groove: 'broken' };
+
 function startFallbackBeat(): number {
   let n = 0;
   return window.setInterval(() => bus.emit('beat', { n: n++, time: performance.now() }), BEAT_SECONDS * 1000);
@@ -28,6 +31,9 @@ export function startAudio(): void {
   let music: Techno | null = null;
   let muted = false;
   let fallback = 0;
+  // True while the K-hole holds you (#231): zone mixes stay the tunnel muffle until khоle:out.
+  let inKhole = false;
+  const mixNow = (): Mix => (inKhole ? KHOLE_MIX : ZONE_MIX[state.zone]);
   // Ear cues: track fragment spots from the start, so the world's game:start positions aren't missed.
   const cues = new Cues();
   bus.on('fragment:spot', ({ id, x, z, floor }) => cues.spot(id, x, z, floor));
@@ -106,8 +112,8 @@ export function startAudio(): void {
     else void music.ctx.resume();
   });
 
-  bus.on('zone:entered', ({ zone }) => {
-    if (!state.ending) music?.setMix(ZONE_MIX[zone]);
+  bus.on('zone:entered', () => {
+    if (!state.ending) music?.setMix(mixNow());
     if (state.started && !state.ending) music?.sfxZone();
   });
   bus.on('trip:changed', ({ trip }) => music?.setTrip(trip / TRIP_MAX, state.brainFreezeActive));
@@ -156,7 +162,7 @@ export function startAudio(): void {
     music?.sfxFocus();
   });
   bus.on('npc:unfocus', () => {
-    if (!state.ending) music?.setMix(ZONE_MIX[state.zone]);
+    if (!state.ending) music?.setMix(mixNow());
   });
   bus.on('game:finale', () => {
     music?.setFinale();
@@ -166,9 +172,27 @@ export function startAudio(): void {
   // The leather choir opens the music up, wherever you are.
   bus.on('music:choir', ({ near }) => {
     music?.setChoir(near);
-    music?.setMix(near ? { ...ZONE_MIX[state.zone], cutoff: 18000, volume: 1.1 } : ZONE_MIX[state.zone]);
+    music?.setMix(near ? { ...mixNow(), cutoff: 18000, volume: 1.1 } : mixNow());
   });
   bus.on('trip:max', () => music?.dive(2.5));
+  // Stings (#231): a horse head lost to the van, the K-hole tunnel, and the guide's "hey".
+  bus.on('heads:changed', ({ delta }) => {
+    if (delta < 0) music?.sfxHeadLost();
+  });
+  bus.on('khole:in', () => {
+    inKhole = true;
+    music?.sfxKholeIn();
+    // The world drops away just after the fall starts; the muffle lasts until khоle:out.
+    setTimeout(() => {
+      if (inKhole) music?.setMix(KHOLE_MIX);
+    }, 1000);
+  });
+  bus.on('khole:out', () => {
+    inKhole = false;
+    music?.sfxKholeOut();
+    if (!state.ending) music?.setMix(ZONE_MIX[state.zone]);
+  });
+  bus.on('guide:nudge', () => music?.sfxNudge());
   bus.on('ending:show', ({ ending }) => {
     if (!music) return;
     if (ending === 'partial_memory') music.setMix({ cutoff: 300, volume: 0.6, warm: 0 });
