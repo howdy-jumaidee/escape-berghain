@@ -72,7 +72,9 @@
   },
   "title_ui": {
     "show_controls": "Controls",
-    "show_goal": "Goal"
+    "show_goal": "Goal",
+    "continue": "Continue",
+    "reset_save": "Forget saved run"
   },
   "start": {
     "button": "Play",
