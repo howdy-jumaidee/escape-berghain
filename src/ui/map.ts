@@ -3,6 +3,7 @@
 import { bus, state, CELL, cellCenter, type FragmentId, type ZoneId } from '../contracts';
 import { level } from '../data';
 import { t } from './text';
+import { startHud } from './hud';
 
 const VIEW_RADIUS_M = 34;
 const SOLID_WALLS = new Set(['#', 'W', 'F']);
@@ -29,11 +30,13 @@ export function startMap(root: HTMLElement): void {
   wrap.className = 'eb-map off';
   root.appendChild(wrap);
 
-  // Corner buttons in a row: N (mute) directly left of M (map). Clicking N dispatches a KeyN
+  // Corner buttons in a row: the HUD widget (heads + trippy bar, #230) directly left of
+  // N (mute), which sits left of M (map). Clicking N dispatches a KeyN
   // keydown, so the existing audio handler stays the single owner of the muted state
   // (it mirrors the state onto html.eb-muted, which styles this button).
   const btns = document.createElement('div');
   btns.className = 'eb-map-btns';
+  btns.appendChild(startHud());
   const muteBtn = document.createElement('button');
   muteBtn.type = 'button';
   muteBtn.className = 'eb-mute-btn';
