@@ -85,20 +85,17 @@ Plan in `docs/handoff-batch-heads-khole-2026-11-29.md`. Grok is off until Wednes
 - [ ] **Darkroom events (Neon, #228).** Flash, shadow dancer, whisper, stash, sleeper
 - [ ] **Audio stings (Mistral, #231)**
 
-## Ideas backlog (not filed yet, pick and file)
+## Quests and extras (filed, queued after the batch above)
 
-- **Top floor: the roof terrace.** A third level above Panorama Bar with sunrise, a smoking crowd and wind. Unlocks after memory 3
-- **Basement darkroom quest.** The pup lost its leash in the maze. Bring it back for a horse head
-- **Dirty toilet quest.** Someone dropped their phone in the cubicle. Plunger hunt, then fish it out with a hoof (hold Space on the beat). Reward: a shortcut through the toilet wall
-- **DJ battle (#221).** Stomp-off at the booth, three rounds
-- **Fight mode, the comic kind.** Hold E to buck: knocks a torch out of a guard's hand for 3 s, costs trip. A rival horse challenges you to a shove-off in the toilet queue
-- **Mate run.** Three dancers are dehydrated. Bring each a Mate before closing. Reward: a head back
-- **The ex quest.** The guy talking about his ex wants to text her. Steal his phone, stash it with coat check
-- **Rescue one of the herd.** Stomp on the beat next to one herd horse until it remembers its name. Reverse herd ending flavour
-- **Guest list forger.** Collect three stamps from regulars and the bouncer lets you leave through the front door (new ending)
-- **Sunday sunlight.** After the shutters open, standing in sunlight drops trip but security sees you from further away
-- **Lost and found.** One sock per floor. Find all three for a skin (#220)
-- **Speedrun timer and daily seed.** Memory spots shuffle per day, with a time on the end card
+- [ ] **Bug: grey box toilet NPCs + bug bash (Neon, #236)**
+- [ ] **Contracts and copy (Opus, #247, #248).** Quest ids, `heads:claim`, `quest:done`, guest list ending, every quest line
+- [ ] **Quests (Mistral):** Mate run (#240), the ex (#241), lost socks (#244)
+- [ ] **Quests (Neon):** herd rescue (#242), guest list forger and ending (#243), toilet phone and pup leash (#238)
+- [ ] **Comic fight mode (Neon, #239).** Buck the torch away, shove-off in the toilet queue
+- [ ] **Sunday sunlight (Neon, #245)**
+- [ ] **Speedrun timer and daily seed (Mistral + Neon, #246)**
+- [ ] **Roof terrace top floor (Neon + Emma, #237).** Needs a roof zone contract from Opus first
+- [ ] **DJ battle (#221)**
 
 ## Next: nice-to-haves
 

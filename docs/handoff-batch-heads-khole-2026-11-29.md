@@ -1,26 +1,55 @@
-# Handoff: heads, K-hole, guides, darkroom (Sunday 29 Nov, evening)
+# Handoff: heads, K-hole, guides, quests (Sunday 29 Nov, evening)
 
-Opus planned it. Neon builds the complex parts, Mistral the simple ones. Grok is off until Wednesday, so its folders (`src/game/`, `src/npc/`, `src/world/`) are split between the two below. The full spec for each task is in its issue. Read `AGENTS.md` first, work in a worktree off `origin/dev`, one issue per PR into `dev`.
+Opus planned it, Neon builds the complex parts, Mistral the simple ones. Grok is off until Wednesday, so its folders (`src/game/`, `src/npc/`, `src/world/`) are split between the two. The full spec for each task is in its issue. Contracts and all text keys are already in `dev` (#232, #233, #247, #248): nobody edits `src/contracts.ts`, and you only reference `story:` keys.
 
-## Order
+## Paste into Zed: Neon
 
-1. **Opus:** #232 contracts (`heads`, `impounded`, `heads:changed`, `khole:in/out`, `guide:nudge`) and #233 copy (every text key the tasks below use). Both merge first. Nobody else edits `src/contracts.ts`
-2. Then all of these in parallel:
+```
+You are Gemini Neon on Escape Berghain. Read AGENTS.md, src/contracts.ts and
+docs/handoff-batch-heads-khole-2026-11-29.md. Work through your queue below in
+order, one issue per branch and one PR into dev. Each branch starts from the
+latest origin/dev in its own git worktree, never in the main checkout. Run
+npm run build and play it in the browser with an empty console before every
+push. Never merge, never touch src/contracts.ts. Leave a short note in each PR
+on what you tested. Queue: #236, #226, #227, #228, #242, #243, #238, #239,
+#245, #246 (seed half), #237 (ask Opus for the roof zone contract first).
+```
 
-| Issue | Who | Folders | What |
-|---|---|---|---|
-| #229 | Mistral | `src/game/` | Every van ride costs a horse head. Zero heads is the IMPOUNDED ending |
-| #230 | Mistral | `src/ui/` | Top-left glass HUD: 3 horse heads and the trippy bar. No black fade on `khole:in` |
-| #231 | Mistral | `src/audio/` | Head lost horn, K-hole sweep, guide blip |
-| #226 | Neon | `src/fx/`, `src/game/` | Trip at the top: wormhole into the K-hole, wake on the dance floor at trip 30. Herd on the 3rd stays |
-| #227 | Neon | `src/game/`, `src/npc/` | Regulars walk over when you're stuck. 60 s / 90 s / +120 s, max 2 per step, 45 s global cooldown |
-| #228 | Neon | `src/world/darkroom.ts` | Flash every 16 bars, shadow dancer, whisper, stash, sleeper |
+## Paste into Zed: Mistral
 
-## Conflicts to watch
+```
+You are Mistral on Escape Berghain. Read AGENTS.md, src/contracts.ts and
+docs/handoff-batch-heads-khole-2026-11-29.md. Work through your queue below in
+order, one issue per branch and one PR into dev. Each branch starts from the
+latest origin/dev in its own git worktree, never in the main checkout. Run
+npm run build and play it in the browser with an empty console before every
+push. Never merge, never touch src/contracts.ts, src/player/, src/fx/ or
+src/look/. Leave a short note in each PR on what you tested. Queue: #229,
+#230, #231, #240, #241, #244, #246 (timer half).
+```
 
-- #229 and #226 both touch `src/game/index.ts` (`player:caught` vs `trip:max` handlers). Whoever lands second rebases. Keep the edits inside those two handlers
-- #227 adds a timer to `src/game/index.ts` too. Put it in a new file `src/game/guide.ts` and call it from `startGame()`
-- `story:` keys already exist. If you need a new line, ask Opus or add it in your PR and say so
+## Queues
+
+| Order | Neon | Mistral |
+|---|---|---|
+| 1 | #236 grey box NPCs + 10 min bug bash | #229 horse heads rule (`src/game/`) |
+| 2 | #226 K-hole wormhole | #230 HUD: heads and trippy bar, **top right** next to N and M |
+| 3 | #227 guide nudges | #231 audio stings |
+| 4 | #228 darkroom events | #240 Mate run quest |
+| 5 | #242 herd rescue quest | #241 the ex quest |
+| 6 | #243 guest list quest and ending | #244 lost socks quest |
+| 7 | #238 toilet phone and pup leash quests | #246 speedrun timer |
+| 8 | #239 comic fight mode | |
+| 9 | #245 Sunday sunlight | |
+| 10 | #246 daily seed | |
+| 11 | #237 roof terrace (needs a roof zone contract from Opus) | |
+
+## Collisions to watch
+
+- `src/game/index.ts`: #229 (`player:caught`, `heads:claim`), #226 (`trip:max`), #227 and #243 all touch it. Keep edits inside those handlers. Put new logic in new files (`src/game/guide.ts`) and call it from `startGame()`. Whoever lands second rebases
+- Quests: each one goes in its own file `src/npc/quests/<id>.ts` or `src/world/quests/<id>.ts`, registered by one line. Never grow `src/npc/index.ts` for a quest
+- Rewards: a quest never sets `state.heads`. It emits `heads:claim` and game decides
+- Need a new text line? Add it in your PR under the existing `story:` section and say so
 
 ## Forced interaction budget (why the numbers in #227)
 
