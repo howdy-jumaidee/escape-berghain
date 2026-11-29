@@ -447,5 +447,12 @@
   "roof": {
     "locked": "Roped off. A sign says: TERRACE. MEMBERS WITH AT LEAST THREE MEMORIES.",
     "enter": "The roof. Sunrise. Wind. Smokers who've been out here since Friday. Someone says the view is better on a horse."
+  },
+  "patrol": {
+    "shoved": [
+      "A hoof to the floor and the guard goes flying. He looks around like the building did it.",
+      "Stomp. The guard stumbles into the crowd and apologises to a bench.",
+      "He never saw it coming. He never sees anything coming. That's why he works nights."
+    ]
   }
 }

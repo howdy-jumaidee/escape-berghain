@@ -3,9 +3,10 @@
 // you're caught: player:caught, and animal control drives you back to your last checkpoint.
 // A tourist selfie flash (selfie:flash) pulls the nearest guard over to look.
 import * as THREE from 'three';
-import { bus, state, cellCenter } from '../contracts';
+import { bus, state, cellCenter, FLOOR_HEIGHT } from '../contracts';
 import { placeModel } from '../look/models';
 import { resolveCircle, type BuiltLevel } from './level';
+import floor1Json from '../../levels/level1_floor1.json';
 
 const WALK = 2;
 const RUN = 3.1;
@@ -19,6 +20,14 @@ const GRACE = 4;
 /** No torchlight for the first 40 s after landing, so the opening minute is safe to explore. */
 const START_GRACE = 40;
 const LOOK_AROUND = 4;
+/** Stomp behind a guard within 3.5 m outside their torchlight to shove them 3 m and blind them 1.5 s (#254). */
+const SHOVE_RANGE = 3.5;
+const SHOVE_DISTANCE = 3.0;
+const SHOVE_DURATION = 0.4;
+const STUMBLE_SECONDS = 1.5;
+const SHOVE_COOLDOWN_MS = 5000;
+const FACE_STOMP_PENALTY_S = 0.5;
+const SHOVE_LINES = 3;
 
 interface GuardRig {
   body?: THREE.Object3D;
@@ -39,12 +48,20 @@ interface GuardRig {
 interface Guard {
   obj: THREE.Group;
   model: THREE.Group;
+  floor: number;
+  torch: THREE.SpotLight;
+  beam: THREE.Mesh;
   route: { x: number; z: number }[];
   next: number;
   heading: number;
   alert: { x: number; z: number; linger: number; timeout: number } | null;
   seen: number;
   spotted: boolean;
+  shoveLeft: number;
+  shoveVx: number;
+  shoveVz: number;
+  stumbleLeft: number;
+  shoveCooldownUntil: number;
   phase: number;
   lookPhase: number;
   stride: number;
@@ -60,6 +77,7 @@ export class Patrols {
   private level: BuiltLevel;
   private blocker: (x: number, z: number) => boolean = () => false;
   private finale = false;
+  private shoveLine = 0;
   private torches: THREE.SpotLight[] = [];
   private beamMeshes: THREE.Mesh[] = [];
   private beams: THREE.MeshBasicMaterial;
@@ -77,21 +95,28 @@ export class Patrols {
       side: THREE.DoubleSide,
     });
 
-    // Guards start at the route point farthest from the player spawn, so nobody is near you when you land.
+    // Guards start at route points far from spawn, staggered so two guards never walk in lockstep (#254).
     const spawn = this.level.spawn('main_hall');
+    const floor1Routes = ((floor1Json as unknown as { patrols?: [number, number][][] }).patrols ?? []).map((cells) => ({
+      floor: 1,
+      cells,
+    }));
+    const allSpecs = [...routes.map((cells) => ({ floor: 0, cells })), ...floor1Routes];
+    const usedStarts: { x: number; z: number; floor: number }[] = [];
 
-    for (const r of routes) {
-      const route = r.map(([c, row]) => cellCenter(c, row));
+    for (const spec of allSpecs) {
+      const route = spec.cells.map(([c, row]) => cellCenter(c, row));
       if (!route.length) continue;
-      let start = 0;
-      let startD = -1;
-      route.forEach((pt, i) => {
-        const d = Math.hypot(pt.x - spawn.x, pt.z - spawn.z);
-        if (d > startD) {
-          startD = d;
-          start = i;
-        }
-      });
+      // Pick the waypoint farthest from spawn that isn't right on top of another guard's start.
+      const ranked = route
+        .map((pt, i) => ({ i, pt, d: Math.hypot(pt.x - spawn.x, pt.z - spawn.z) }))
+        .sort((a, b) => b.d - a.d);
+      const chosen =
+        ranked.find((r) => !usedStarts.some((u) => u.floor === spec.floor && Math.hypot(u.x - r.pt.x, u.z - r.pt.z) < 4)) ??
+        ranked[0];
+      const start = chosen.i;
+      usedStarts.push({ x: route[start].x, z: route[start].z, floor: spec.floor });
+
       const obj = new THREE.Group();
       const model = placeModel('npc_security', { x: 0.6, y: 1.85, z: 0.4 }, mat);
       obj.add(model);
@@ -109,17 +134,25 @@ export class Patrols {
       obj.add(beam);
       this.beamMeshes.push(beam);
 
-      obj.position.set(route[start].x, 0, route[start].z);
+      obj.position.set(route[start].x, spec.floor * FLOOR_HEIGHT, route[start].z);
       this.root.add(obj);
       this.guards.push({
         obj,
         model,
+        floor: spec.floor,
+        torch,
+        beam,
         route,
         next: (start + 1) % route.length,
         heading: 0,
         alert: null,
         seen: 0,
         spotted: false,
+        shoveLeft: 0,
+        shoveVx: 0,
+        shoveVz: 0,
+        stumbleLeft: 0,
+        shoveCooldownUntil: -1e9,
         phase: 0,
         lookPhase: 0,
         stride: 0,
@@ -130,6 +163,7 @@ export class Patrols {
 
     this.beams = cone;
     bus.on('selfie:flash', ({ x, z }) => this.alert(x, z));
+    bus.on('player:stomp', ({ x, z }) => this.onStomp(x, z));
     bus.on('game:finale', () => {
       this.finale = true;
       this.beams.color.set(0xff3030);
@@ -171,7 +205,36 @@ export class Patrols {
       const p = g.obj.position;
       const prevX = p.x;
       const prevZ = p.z;
-      const canSee = !ignore && this.sees(g, player);
+      const sameFloor = g.floor === state.floor;
+
+      if (g.shoveLeft > 0) {
+        const step = Math.min(dt, g.shoveLeft);
+        g.shoveLeft -= step;
+        p.x += g.shoveVx * step;
+        p.z += g.shoveVz * step;
+        if (g.floor === 0) resolveCircle(this.level.colliders, p, 0.35);
+      }
+
+      if (g.stumbleLeft > 0) {
+        g.stumbleLeft = Math.max(0, g.stumbleLeft - dt);
+        g.seen = 0;
+        g.spotted = false;
+        g.torch.target.position.set(0, -1.35, 0.7);
+        g.beam.rotation.x = -Math.PI * 0.88;
+        g.beam.position.set(0.25, 0.45, 0.55);
+        g.obj.rotation.y = g.heading + Math.sin(g.stumbleLeft * 14) * 0.16;
+        if (g.stumbleLeft <= 0) {
+          const beamSight = SIGHT * (this.finale ? FINALE_SIGHT : 1);
+          g.torch.target.position.set(0, 0, beamSight);
+          g.beam.rotation.x = -Math.PI / 2 - 0.12;
+          g.beam.position.set(0.25, 1, beamSight / 2 + 0.3);
+        }
+        const moveSpeed = dt > 1e-4 ? Math.hypot(p.x - prevX, p.z - prevZ) / dt : 0;
+        this.animateGuard(g, moveSpeed, dt, true);
+        continue;
+      }
+
+      const canSee = !ignore && sameFloor && this.sees(g, player);
       let looking = false;
 
       if (canSee) {
@@ -191,7 +254,7 @@ export class Patrols {
       g.obj.rotation.y = g.heading;
       const moveSpeed = dt > 1e-4 ? Math.hypot(p.x - prevX, p.z - prevZ) / dt : 0;
       this.animateGuard(g, moveSpeed, dt, looking);
-      worst = Math.max(worst, g.seen);
+      if (sameFloor) worst = Math.max(worst, g.seen);
 
       if (g.seen >= 1) {
         this.guards.forEach((o) => {
@@ -238,8 +301,58 @@ export class Patrols {
     g.heading = turn(g.heading, want, dt * 4);
     p.x += Math.sin(want) * speed * dt;
     p.z += Math.cos(want) * speed * dt;
-    resolveCircle(this.level.colliders, p, 0.35);
+    if (g.floor === 0) resolveCircle(this.level.colliders, p, 0.35);
     return false;
+  }
+
+  /** Stomp near a guard on your floor (#254): outside their light shoves 3 m + blinds 1.5 s; inside their light adds +0.5 s seen. */
+  private onStomp(px: number, pz: number): void {
+    if (!state.started || state.ending || state.inputLocked) return;
+    const now = performance.now();
+    const sight = SIGHT * (this.finale ? FINALE_SIGHT : 1);
+    let shovedAny = false;
+
+    for (const g of this.guards) {
+      if (g.floor !== state.floor) continue;
+      const gx = g.obj.position.x;
+      const gz = g.obj.position.z;
+      const dx = gx - px;
+      const dz = gz - pz;
+      const d = Math.hypot(dx, dz);
+      if (d > SHOVE_RANGE) continue;
+
+      const toPlayerAngle = Math.atan2(px - gx, pz - gz);
+      const off = Math.abs(Math.atan2(Math.sin(toPlayerAngle - g.heading), Math.cos(toPlayerAngle - g.heading)));
+      const inLight = g.stumbleLeft <= 0 && d <= sight && off <= SIGHT_ANGLE;
+
+      if (inLight) {
+        if (this.grace <= 0) {
+          g.seen = Math.min(1, g.seen + FACE_STOMP_PENALTY_S / CATCH_SECONDS);
+          if (!g.spotted) {
+            g.spotted = true;
+            bus.emit('npc:talk', { npc: 'security', lineId: 'npcs:security.lines.0' });
+          }
+        }
+        continue;
+      }
+
+      if (now < g.shoveCooldownUntil) continue;
+      g.shoveCooldownUntil = now + SHOVE_COOLDOWN_MS;
+      const nx = d > 1e-4 ? dx / d : Math.sin(g.heading);
+      const nz = d > 1e-4 ? dz / d : Math.cos(g.heading);
+      g.shoveVx = nx * (SHOVE_DISTANCE / SHOVE_DURATION);
+      g.shoveVz = nz * (SHOVE_DISTANCE / SHOVE_DURATION);
+      g.shoveLeft = SHOVE_DURATION;
+      g.stumbleLeft = STUMBLE_SECONDS;
+      g.seen = 0;
+      g.spotted = false;
+      g.alert = null;
+      shovedAny = true;
+    }
+
+    if (shovedAny) {
+      bus.emit('ui:say', { key: `story:patrol.shoved.${this.shoveLine++ % SHOVE_LINES}`, seconds: 4 });
+    }
   }
 
   private getRig(g: Guard): GuardRig | null {
@@ -349,16 +462,18 @@ export class Patrols {
     if (d > sight || d < 0.01) return false;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - g.heading), Math.cos(Math.atan2(dx, dz) - g.heading)));
     if (off > SIGHT_ANGLE) return false;
-    // Walls, pillars and counters block the torch.
-    const steps = Math.ceil(d / 0.4);
-    for (let i = 1; i < steps; i++) {
-      const x = p.x + (dx * i) / steps;
-      const z = p.z + (dz * i) / steps;
-      for (const c of this.level.colliders) {
-        if (c.enabled && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) return false;
+    // Walls, pillars, counters and ground crowd block the torch on floor 0.
+    if (g.floor === 0) {
+      const steps = Math.ceil(d / 0.4);
+      for (let i = 1; i < steps; i++) {
+        const x = p.x + (dx * i) / steps;
+        const z = p.z + (dz * i) / steps;
+        for (const c of this.level.colliders) {
+          if (c.enabled && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) return false;
+        }
+        // Dancers block the torch too: hide in the crowd. Not right next to the guard, though.
+        if (i > 2 && this.blocker(x, z)) return false;
       }
-      // Dancers block the torch too: hide in the crowd. Not right next to the guard, though.
-      if (i > 2 && this.blocker(x, z)) return false;
     }
     return true;
   }
@@ -371,6 +486,7 @@ export class Patrols {
     let best: Guard | null = null;
     let bestD = Infinity;
     for (const g of this.guards) {
+      if (g.floor !== 0) continue;
       const d = Math.hypot(g.obj.position.x - x, g.obj.position.z - z);
       if (d < bestD) {
         best = g;
