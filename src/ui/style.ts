@@ -295,7 +295,7 @@ export const css = /* css */ `
   right: max(var(--s-4), env(safe-area-inset-right)); z-index: 6;
   display: flex; flex-direction: column; align-items: flex-end; gap: var(--s-2); pointer-events: none; }
 .eb-map.off, .eb-ui.talking .eb-map { display: none; }
-.eb-map-btns { display: flex; gap: var(--s-2); }
+.eb-map-btns { display: flex; gap: var(--s-2); align-items: center; }
 /* M (map) and N (mute) share the same frosted-glass keycap style. */
 .eb-map-btn, .eb-mute-btn { all: unset; box-sizing: border-box; pointer-events: auto; cursor: pointer; touch-action: none;
   width: 34px; height: 34px; border-radius: 6px; display: grid; place-items: center;
@@ -310,6 +310,72 @@ html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: v
 /* Touch devices already carry the mobile mute pill in .eb-top-tools: no desktop N button there. */
 .eb-ui.touch .eb-mute-btn { display: none; }
 @media (hover: none) and (pointer: coarse) { .eb-mute-btn { display: none; } }
+
+/* HUD widget (#230): the life bar of horse heads plus the trippy bar. It is the first item in
+   the .eb-map-btns row, so it sits directly left of the N and M buttons with the same glass and
+   the same 34 px height. Hidden with .eb-map on the title, the intro, talks and the endings. */
+:root { --eb-head-s: 18px; --eb-hud-w: calc(var(--eb-head-s) * 3 + var(--s-1) * 2 + var(--s-2) * 2); }
+.eb-hud { display: flex; flex-direction: column; justify-content: center; gap: var(--s-1);
+  width: var(--eb-hud-w); height: 34px; padding: var(--s-1) var(--s-2); border-radius: 6px;
+  background: rgba(20, 20, 24, 0.42); border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); }
+.eb-hud-heads { display: flex; gap: var(--s-1); align-items: center; height: var(--eb-head-s); }
+.eb-head { width: var(--eb-head-s); height: var(--eb-head-s); fill: currentColor; color: var(--text-1);
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8)); }
+/* A lost head goes hollow and dim (the shake class plays first, the lost class lands after it). */
+.eb-head.lost { fill: none; stroke: var(--text-3); stroke-width: 1.5; opacity: 0.55; }
+.eb-head.shake { animation: eb-head-shake 0.45s ease-in-out; }
+.eb-head.pop { animation: eb-head-pop 0.4s ease-out; }
+@keyframes eb-head-shake {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20% { transform: translateX(-2.5px) rotate(-8deg); }
+  40% { transform: translateX(2.5px) rotate(7deg); }
+  60% { transform: translateX(-2px) rotate(-5deg); }
+  80% { transform: translateX(1.5px) rotate(3deg); }
+}
+@keyframes eb-head-pop {
+  0% { transform: scale(0.6); }
+  55% { transform: scale(1.45); }
+  100% { transform: scale(1); }
+}
+/* Trippy bar: a thin track under the heads, the fill rides state.trip / TRIP_MAX. */
+.eb-hud-trip { position: relative; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); }
+.eb-hud-trip-fill { height: 100%; width: 10%; border-radius: 2px;
+  background: linear-gradient(90deg, #67e8f9, #a78bfa, #f472b6, #fbbf24);
+  animation: eb-hue var(--eb-hdur, 6s) linear infinite, eb-wobble var(--eb-wdur, 1.5s) ease-in-out infinite; }
+@keyframes eb-hue { to { filter: hue-rotate(360deg); } }
+/* --eb-wob is set from the trip level on .eb-hud: the fill wobbles more the higher the trip. */
+@keyframes eb-wobble {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(calc(var(--eb-wob, 0) * 1.5px)) scaleY(calc(1 + var(--eb-wob, 0) * 0.9)); }
+}
+/* Club Mate flashes the bar cool cyan, a hoof bag flashes it hot magenta/amber. */
+.eb-hud-trip.cool { animation: eb-flash-cool 0.8s ease-out; }
+.eb-hud-trip.hot { animation: eb-flash-hot 0.8s ease-out; }
+@keyframes eb-flash-cool {
+  0% { box-shadow: 0 0 12px 3px rgba(103, 232, 249, 0.95); background: rgba(103, 232, 249, 0.55); }
+  100% { box-shadow: 0 0 0 0 rgba(103, 232, 249, 0); }
+}
+@keyframes eb-flash-hot {
+  0% { box-shadow: 0 0 12px 3px rgba(244, 114, 182, 0.95); background: rgba(251, 191, 36, 0.55); }
+  100% { box-shadow: 0 0 0 0 rgba(244, 114, 182, 0); }
+}
+/* Above 85 the whole widget pulses. */
+.eb-hud.high { border-color: rgba(244, 114, 182, 0.65); animation: eb-hud-pulse 0.9s ease-in-out infinite; }
+@keyframes eb-hud-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(244, 114, 182, 0); }
+  50% { box-shadow: 0 0 14px 2px rgba(244, 114, 182, 0.55); }
+}
+/* Van card: the horse heads left, as icons under the animal control line. */
+.eb-van-heads { display: flex; gap: var(--s-2); justify-content: center; margin-top: var(--s-3); }
+.eb-van-heads .eb-head { width: 26px; height: 26px; }
+/* Touch: the top-tools pills sit left of the whole corner row, HUD included (N is hidden there). */
+.eb-ui.touch .eb-top-tools { right: calc(max(var(--s-4), env(safe-area-inset-right)) + 34px + var(--s-2) + var(--eb-hud-w) + var(--s-2)); }
+/* While captions sit at the top they clear the help box on the left and the HUD + N/M row on the right. */
+@media (min-width: 900px) {
+  .eb-ui.talk-on .eb-say, .eb-ui.talking .eb-say { max-width: min(var(--measure), calc(100vw - 540px)); }
+}
+
 .eb-map-panel { display: none; width: 156px; border-radius: 8px; overflow: hidden;
   background: rgba(12, 14, 18, 0.58); border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
@@ -348,6 +414,11 @@ html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: v
   .eb-help-panel { padding: var(--s-2); }
   .eb-map-panel { width: 120px; }
   .eb-map-canvas { width: 120px; height: 120px; }
+  /* HUD widget stays compact next to the touch controls: smaller heads, thinner bar. The
+     corner row and the touch pills all key off --eb-head-s via --eb-hud-w, so they follow. */
+  :root { --eb-head-s: 14px; }
+  .eb-hud { height: auto; }
+  .eb-hud-trip { height: 3px; }
   /* Captions sit tucked at the top centre instead of the middle of the screen. */
   .eb-say { top: max(var(--s-2), env(safe-area-inset-top)); bottom: auto;
     max-width: min(44ch, calc(100vw - 260px)); padding: var(--s-1) var(--s-3);
