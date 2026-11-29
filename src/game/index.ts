@@ -17,16 +17,17 @@ import { startSave } from './save';
 
 const DJ_STOMPS = 8;
 const DJ_RANGE = 4.2;
-const PASS_OUT_TRIP = 45;
+const KHOLE_TRIP = 30;
 const CAUGHT_RAGDOLL_MS = 1350;
 const PASSOUT_RAGDOLL_MS = 1300;
+const KHOLE_TOTAL_MS = 3000;
 /** A memory lands: a quick reaction first, then the spirit guide's next step. */
 const REACTION_S = 2.4;
 /** The opening surprise: one odd rumour, reliably inside the first two minutes. */
 const SURPRISE_MS = 55000;
 const FIRST_LINE_MS = 4300;
 const CAUGHT_LINES = 3;
-const PASSED_OUT_LINES = 2;
+const KHOLE_OUT_LINES = 3;
 let endingPending = false;
 let collapsing = false;
 let collapseTimer = 0;
@@ -54,39 +55,47 @@ export function startGame(): void {
     setTimeout(() => showEnding('secret_dj'), 1800);
   });
 
-  // Loss: trip at max. Let the horse ragdoll onto the floor before waking in the toilet queue.
-  // Three times and you're one of the herd.
+  // Loss: trip at max. 1st and 2nd time drop you into a K-hole wormhole and wake you on the dance floor (trip 30).
+  // 3rd time and you're one of the herd.
   bus.on('trip:max', () => {
     if (state.ending || endingPending || collapsing) return;
     collapsing = true;
     state.passOuts++;
-    lock('ragdoll');
     const isHerd = state.passOuts >= PASS_OUTS_TO_HERD;
     if (isHerd) {
       endingPending = true;
+      lock('ragdoll');
       lock('ending');
+      clearTimeout(collapseTimer);
+      collapseTimer = window.setTimeout(() => {
+        collapseTimer = 0;
+        collapsing = false;
+        unlock('ragdoll');
+        showEnding('herd');
+      }, PASSOUT_RAGDOLL_MS);
+      return;
     }
+    lock('khole');
+    bus.emit('khole:in', {});
+    bus.emit('ui:say', { key: 'story:khole.in', seconds: 2.4 });
     clearTimeout(collapseTimer);
     collapseTimer = window.setTimeout(() => {
       collapseTimer = 0;
       collapsing = false;
-      if (isHerd) {
-        unlock('ragdoll');
-        showEnding('herd');
-        return;
-      }
       if (!state.ending && !endingPending) {
-        state.trip = PASS_OUT_TRIP;
+        state.trip = KHOLE_TRIP;
         bus.emit('trip:changed', { trip: state.trip });
-        bus.emit('player:respawn', { zone: 'toilet_corridor' });
-        bus.emit('ui:say', { key: `story:losses.passed_out_lines.${(state.passOuts - 1) % PASSED_OUT_LINES}`, seconds: 4 });
+        bus.emit('player:respawn', { zone: 'main_hall' });
+        bus.emit('khole:out', {});
+        const pick = Math.floor(Math.random() * KHOLE_OUT_LINES);
+        bus.emit('ui:say', { key: `story:khole.out.${pick}`, seconds: 4.5 });
         const warning = `story:spirit_guide.herd_warning_${state.passOuts}`;
         setTimeout(() => {
           if (!state.ending && !endingPending) bus.emit('ui:say', { key: warning, seconds: 5 });
-        }, 4500);
+        }, 5000);
       }
-      unlock('ragdoll');
-    }, PASSOUT_RAGDOLL_MS);
+      unlock('khole');
+    }, KHOLE_TOTAL_MS);
   });
 
   // Loss: caught. Let the horse tumble & flop across the concrete before respawning at checkpoint.
