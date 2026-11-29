@@ -7,6 +7,7 @@ import { css } from './style';
 import { t, list, lookup } from './text';
 import { playIntro } from './intro';
 import { startHelp } from './help';
+import { startMap } from './map';
 import { startTouch } from './touch';
 
 export function startUi(): void {
@@ -233,6 +234,7 @@ export function startUi(): void {
 
   // Glass help box: tips after landing, then the mission and the five memories.
   startHelp(root);
+  startMap(root);
   startTouch(root);
 
   // Tap to advance face-to-face dialogue on phones (answers have their own click handlers).

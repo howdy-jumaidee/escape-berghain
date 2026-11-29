@@ -79,7 +79,7 @@ export function startAudio(): void {
   });
 
   addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyM' || e.repeat || !music) return;
+    if (e.code !== 'KeyN' || e.repeat || !music) return;
     muted = !muted;
     music.muted = muted;
   });
