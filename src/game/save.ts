@@ -1,9 +1,11 @@
 // Save & continue (issue #215): a lightweight autosave of the run in localStorage, key eb_save_v1.
 // The title screen (src/ui) never imports src/game, so it reads and clears the same key directly
-// through src/ui/save.ts. Keep the shape and the validation in sync between the two files.
+// through src/ui/save.ts. The two parsers stay compatible: fields the title doesn't know (heads,
+// #229) are ignored by its defensive parse and restored game-side at game:start, so saves written
+// before and after heads existed both load.
 // Every storage access is wrapped in try/catch (private mode can throw) and parsed JSON is
 // validated defensively, so corrupt data never throws.
-import { bus, state, type FragmentId, type ZoneId } from '../contracts';
+import { bus, state, HEADS, type FragmentId, type ZoneId } from '../contracts';
 
 export const SAVE_KEY = 'eb_save_v1';
 
@@ -14,6 +16,8 @@ export interface SaveData {
   floor: number;
   trip: number;
   passOuts: number;
+  /** Horse heads left (#229). Not in the title's save shape; the game restores it at game:start. */
+  heads: number;
   checkpoint: ZoneId;
   finale: boolean;
 }
@@ -30,6 +34,11 @@ function isFragment(n: unknown): n is FragmentId {
 
 const clampInt = (x: unknown, lo: number, hi: number): number =>
   typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x))) : lo;
+
+/** Heads read defensively: an integer in [0, HEADS], anything else (including a pre-heads save) is a full bar. */
+function parseHeads(x: unknown): number {
+  return typeof x === 'number' && Number.isInteger(x) ? Math.min(HEADS, Math.max(0, x)) : HEADS;
+}
 
 /** Defensive parse: anything unexpected reads as "no save", never as an exception. */
 function parseSave(raw: string | null): SaveData | null {
@@ -48,6 +57,7 @@ function parseSave(raw: string | null): SaveData | null {
       floor: clampInt(s.floor, 0, 2),
       trip: clampInt(s.trip, 0, 100),
       passOuts: clampInt(s.passOuts, 0, 2),
+      heads: parseHeads(s.heads),
       checkpoint: isZone(s.checkpoint) ? s.checkpoint : zone,
       finale: s.finale === true,
     };
@@ -80,6 +90,7 @@ function snapshot(): SaveData {
     floor: state.floor,
     trip: Math.round(state.trip),
     passOuts: state.passOuts,
+    heads: state.heads,
     checkpoint: state.checkpoint,
     finale: state.finale,
   };
@@ -108,6 +119,8 @@ export function startSave(): void {
   bus.on('zone:entered', autosave);
   bus.on('player:respawn', autosave);
   bus.on('player:floor', autosave);
+  // The life bar is run progress too: a van ride or a claimed head persists right away.
+  bus.on('heads:changed', autosave);
   // An ending ends the run: nothing left to continue.
   bus.on('ending:show', clearSave);
   bus.on('game:start', () => {
@@ -115,7 +128,15 @@ export function startSave(): void {
     // A continue has the title apply the parsed save to state first, so the progress is already
     // there and the stored copy is refreshed from it.
     const save = readSave();
-    if (save && hasProgress(save) && hasProgress(state)) autosave();
-    else clearSave();
+    if (save && hasProgress(save) && hasProgress(state)) {
+      // Continue: the title's save shape predates heads, so the game restores the life bar
+      // from the same stored copy here.
+      state.heads = save.heads;
+      autosave();
+    } else {
+      // New run or retry: back to a full bar, and any stored save is stale.
+      state.heads = HEADS;
+      clearSave();
+    }
   });
 }
