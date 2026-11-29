@@ -309,6 +309,40 @@ html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: v
 /* Touch devices already carry the mobile mute pill in .eb-top-tools: no desktop N button there. */
 .eb-ui.touch .eb-mute-btn { display: none; }
 @media (hover: none) and (pointer: coarse) { .eb-mute-btn { display: none; } }
+
+/* HUD (#230): horse-head life bar + trippy bar, same glass and height as the N/M keycaps, left of them. */
+.eb-hud { box-sizing: border-box; height: 34px; padding: 0 var(--s-2); border-radius: 6px;
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  background: rgba(20, 20, 24, 0.42); border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+  opacity: 0.65; transition: opacity 0.2s; }
+.eb-hud:hover { opacity: 1; }
+.eb-hud-heads { display: flex; gap: 3px; align-items: center; }
+.eb-head { width: 15px; height: 15px; }
+.eb-head path { fill: var(--text-2); transition: fill 0.3s; }
+.eb-head.on path { fill: var(--text-1); }
+.eb-head:not(.on) path { fill: none; stroke: var(--text-3); stroke-width: 1.6; }
+.eb-head.shake { animation: eb-head-shake 0.45s ease-in-out; }
+.eb-head.pop { animation: eb-head-pop 0.4s ease-out; }
+@keyframes eb-head-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 50% { transform: translateX(2px); } 75% { transform: translateX(-1px); } }
+@keyframes eb-head-pop { 0% { transform: scale(1); } 40% { transform: scale(1.45); } 100% { transform: scale(1); } }
+.eb-hud-trip { width: 76px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.eb-hud-trip-fill { height: 100%; width: 0; border-radius: 2px;
+  background: linear-gradient(90deg, #59d6ff, #b48cff, #ff9a3c, #ff2a1a);
+  animation: eb-trip-hue 5s linear infinite, eb-trip-wob 1.1s ease-in-out infinite;
+  transition: width 0.5s ease; }
+.eb-hud.high .eb-hud-trip-fill { animation-duration: 5s, 0.38s; }
+.eb-hud-trip-fill.cool { animation: eb-trip-cool 0.8s ease-out; }
+.eb-hud-trip-fill.hot { animation: eb-trip-hot 0.8s ease-out; }
+@keyframes eb-trip-hue { to { filter: hue-rotate(360deg); } }
+@keyframes eb-trip-wob { 0%, 100% { transform: skewX(0deg) translateY(0); } 50% { transform: skewX(6deg) translateY(-1px); } }
+@keyframes eb-trip-cool { 0% { background: #9be7ff; } 100% { background: linear-gradient(90deg, #59d6ff, #b48cff, #ff9a3c, #ff2a1a); } }
+@keyframes eb-trip-hot { 0% { background: #ff5a3c; } 100% { background: linear-gradient(90deg, #59d6ff, #b48cff, #ff9a3c, #ff2a1a); } }
+.eb-hud.high .eb-hud-trip { animation: eb-trip-pulse 0.9s ease-in-out infinite; }
+@keyframes eb-trip-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 42, 26, 0); } 50% { box-shadow: 0 0 8px 2px rgba(255, 42, 26, 0.55); } }
+/* The van card repeats the heads as icons. */
+.eb-van-heads { display: flex; gap: 4px; justify-content: center; margin-top: var(--s-3); }
+.eb-van-heads .eb-head { width: 20px; height: 20px; }
 .eb-map-panel { display: none; width: 156px; border-radius: 8px; overflow: hidden;
   background: rgba(12, 14, 18, 0.58); border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);

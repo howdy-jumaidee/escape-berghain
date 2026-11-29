@@ -1,13 +1,14 @@
 // UI: title, intro, captions, dialogue, riddle, clues, endings. Issues #17 and #18.
 // Minimal: no HUD. The blur is your trip meter, the spirit guide's solidity is your memory.
 // Text only appears when you touch something: an object, a clue, a special NPC. Every word comes from content/.
-import { bus, state, cellCenter, lock, unlock, PASS_OUTS_TO_HERD, type EndingId, type NpcId } from '../contracts';
+import { bus, state, cellCenter, lock, unlock, PASS_OUTS_TO_HERD, HEADS, type EndingId, type NpcId } from '../contracts';
 import { debug, level } from '../data';
 import { css } from './style';
 import { t, list, lookup } from './text';
 import { playIntro } from './intro';
 import { startHelp } from './help';
 import { startMap } from './map';
+import { startHud, headIcon } from './hud';
 import { startTouch } from './touch';
 import { readTitleSave, hasSaveProgress, clearTitleSave, type TitleSave } from './save';
 
@@ -236,6 +237,7 @@ export function startUi(): void {
   // Glass help box: tips after landing, then the mission and the five memories.
   startHelp(root);
   startMap(root);
+  startHud(root);
   startTouch(root);
 
   // Tap to advance face-to-face dialogue on phones (answers have their own click handlers).
@@ -290,30 +292,35 @@ export function startUi(): void {
   });
 
   // Pass out: let the horse buckle & ragdoll on the floor before fading to black.
-  // Keep it black on the 3rd pass-out while the herd ending fades in.
+  // The K-hole wormhole replaces the fade on a normal trip:max (#230); the fade stays only for the
+  // herd ending, which keeps the screen black while the card fades in.
   const fade = el('div', 'eb-fade', root);
   let fadeDelayTimer = 0;
   let fadeTimer = 0;
+  const killFade = () => {
+    clearTimeout(fadeDelayTimer);
+    clearTimeout(fadeTimer);
+    fadeDelayTimer = 0;
+    fadeTimer = 0;
+    fade.classList.remove('on');
+    unlock('fade');
+  };
+  bus.on('khole:in', killFade);
   bus.on('trip:max', () => {
     if (state.ending) return;
     closeRiddle();
     closeChoice(false);
     resetConversationUi();
     hidePrompt();
-    lock('fade');
     clearTimeout(fadeDelayTimer);
     clearTimeout(fadeTimer);
     const isHerdEnding = state.passOuts >= PASS_OUTS_TO_HERD;
+    if (!isHerdEnding) return; // the wormhole takes over
+    lock('fade');
     fadeDelayTimer = window.setTimeout(() => {
       fadeDelayTimer = 0;
       if (state.ending) return;
       fade.classList.add('on');
-      if (isHerdEnding || state.passOuts >= PASS_OUTS_TO_HERD) return;
-      fadeTimer = window.setTimeout(() => {
-        fadeTimer = 0;
-        fade.classList.remove('on');
-        unlock('fade');
-      }, 1200);
     }, 1050);
   });
 
@@ -337,6 +344,7 @@ export function startUi(): void {
   el('h2', '', vanBox).textContent = t('story:caught.title');
   el('p', '', vanBox).textContent = t('story:caught.sub');
   const vanLine = el('p', '', vanBox);
+  const vanHeads = el('div', 'eb-van-heads', vanBox);
   let vanDelayTimer = 0;
   let vanTimer = 0;
   bus.on('player:caught', () => {
@@ -352,6 +360,9 @@ export function startUi(): void {
       vanDelayTimer = 0;
       if (state.ending) return;
       vanLine.textContent = `"${t('npcs:animal_control.lines.1')}"`;
+      // The card shows the heads left as icons, matching the HUD life bar.
+      vanHeads.replaceChildren();
+      for (let i = 0; i < HEADS; i++) vanHeads.appendChild(headIcon(`eb-head${i < state.heads ? ' on' : ''}`));
       van.classList.add('on');
       vanTimer = window.setTimeout(() => {
         vanTimer = 0;
