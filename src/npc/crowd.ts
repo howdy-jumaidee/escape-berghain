@@ -586,6 +586,11 @@ export class Crowd {
     this.cheer = Math.max(this.cheer, seconds);
   }
 
+  /** Clear the droop flag by dancer index (dancers drift, so position lookup can hit a neighbour). */
+  clearDroop(i: number): void {
+    this.droop.delete(i);
+  }
+
   /** Flag the nearest dancer on the given floor within maxD of (x, z) as droopy (quest marker). Returns its index or -1. */
   setDroop(x: number, z: number, maxD: number, on: boolean, floor = 0): number {
     const y = floor * FLOOR_HEIGHT;
