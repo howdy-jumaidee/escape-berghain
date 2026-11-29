@@ -15,7 +15,7 @@
 const F = `${import.meta.env.BASE_URL}fonts/`;
 
 export const css = /* css */ `
-@font-face { font-family: "Fragment Mono"; src: url("${F}FragmentMono-Regular.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "Fragment Mono"; src: url("${F}FragmentMono-Regular.woff2") format("woff2"), url("${F}FragmentMono-Regular.ttf") format("truetype"); font-display: block; }
 
 :root {
   --mono: "Fragment Mono", ui-monospace, Menlo, monospace;
