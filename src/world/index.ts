@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { bus, state, cellCenter, CELL, FLOOR_HEIGHT, type FragmentId, type ItemId } from '../contracts';
 import { level as levelData, story, debug } from '../data';
-import { placeModel } from '../look/models';
+import { placeModel, loadModel } from '../look/models';
+import { buildPickupProp, buildKeysProp } from './pickup-props';
 import { buildLevel, resolveCircle, type BuiltLevel } from './level';
 import { buildGalleries, type Galleries } from './galleries';
 import { buildPanorama, type Panorama } from './panorama';
@@ -51,30 +52,20 @@ interface Pickup {
   hinted: boolean;
 }
 
-const glow = (color: number) => new THREE.MeshBasicMaterial({ color });
-
-/** Mate bottle: squat body, neck, cap. Placeholder primitives; prop_mate.glb replaces it when Emma ships one. */
-function bottleMesh(): THREE.Group {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.3, 10), glow(0xd9a520));
-  body.position.y = 0.15;
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.1, 8), glow(0xd9a520));
-  neck.position.y = 0.35;
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.03, 8), glow(0xfff0c0));
-  cap.position.y = 0.41;
-  g.add(body, neck, cap);
-  return g;
+interface PopAnim {
+  object: THREE.Object3D;
+  startY: number;
+  age: number;
+  hold: number;
+  duration: number;
 }
 
-/** Hoof bag: a small flat square packet. Looks almost like the mate bottle's aura, but barely different. */
-function packetMesh(): THREE.Group {
-  const g = new THREE.Group();
-  const packet = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.018, 0.11), glow(0xf5efdc));
-  packet.position.y = 0.02;
-  const fold = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.008, 0.03), glow(0xd8d2c0));
-  fold.position.y = 0.033;
-  g.add(packet, fold);
-  return g;
+function disposePerPickup(obj: THREE.Object3D): void {
+  obj.traverse((child) => {
+    if (child instanceof THREE.Sprite && child.userData.disposeMat) {
+      child.material.dispose();
+    }
+  });
 }
 
 export class World {
@@ -85,6 +76,8 @@ export class World {
   /** The darkroom maze east of the toilets (levels/darkroom.json). */
   readonly darkroom: Darkroom;
   private pickups: Pickup[] = [];
+  /** Pop-up & scale-out animations on consumed pickups and the coat-check keys reveal (#281). */
+  private popping: PopAnim[] = [];
   /** Respawn queue: taken Mate and hoof bags randomize and regenerate elsewhere in the club. */
   private pendingRespawns: { item: ItemId; left: number }[] = [];
   private openFloor0Spots: { x: number; z: number }[] = [];
@@ -229,6 +222,9 @@ export class World {
       if (correct) this.openGate();
     });
     bus.on('herd:synced', () => this.showTicketBeam());
+    bus.on('fragment:found', ({ id }) => {
+      if (id === 4) this.spawnKeysReveal();
+    });
   }
 
   /** Collision for the horse on floor 0, the stairs, or the 9 m galleries. Mutates pos. */
@@ -299,10 +295,29 @@ export class World {
     // Pickups bob and spin so they read in the dark. Works on both ground floor and 9 m galleries.
     for (const pu of this.pickups) {
       pu.object.rotation.y += dt * 1.5;
-      pu.object.position.y = pu.baseY + Math.sin(this.t * 3) * 0.08;
+      pu.object.position.y = pu.baseY + Math.sin(this.t * 3 + pu.object.position.x * 0.3) * 0.08;
       if (state.floor === pu.floor && pu.kind === 'item' && !pu.hinted && dist(pu.object.position, p) < 2.5) {
         pu.hinted = true;
         bus.emit('ui:say', { key: pu.item === 'bag' ? 'story:items.bag_found' : 'story:items.mate_found', seconds: 3 });
+      }
+    }
+
+    // Pop-up (+0.4 m) & scale-to-0 over 0.3 s on consumed pickups and the coat-check keys reveal (#281).
+    for (let i = this.popping.length - 1; i >= 0; i--) {
+      const a = this.popping[i];
+      a.age += dt;
+      a.object.rotation.y += dt * 3.2;
+      if (a.age <= a.hold) {
+        a.object.position.y = a.startY + Math.sin(this.t * 4) * 0.06;
+        continue;
+      }
+      const k = Math.min(1, (a.age - a.hold) / a.duration);
+      a.object.position.y = a.startY + k * 0.4;
+      a.object.scale.setScalar(Math.max(0.001, 1 - k));
+      if (k >= 1) {
+        this.root.remove(a.object);
+        disposePerPickup(a.object);
+        this.popping.splice(i, 1);
       }
     }
 
@@ -419,25 +434,63 @@ export class World {
     z: number,
     floor = 0,
   ): void {
-    const object = placeModel(model, size, glow(color));
-    // Placeholder props are primitive shapes (Emma can drop a .glb of the same name in later):
-    // mate is a bottle, the hoof bag is a small flat square packet that barely differs from the bottle's aura.
-    if (model === 'prop_mate' || model === 'prop_bag') {
-      object.clear();
-      object.add(model === 'prop_mate' ? bottleMesh() : packetMesh());
+    // Procedural 3D prop immediately (#281); if Emma ships public/models/<model>.glb later, it swaps in.
+    const procedural = buildPickupProp(model);
+    const object = procedural ? new THREE.Group() : placeModel(model, size);
+    object.name = model;
+    if (procedural) {
+      object.add(procedural);
+      loadModel(model).then((glb) => {
+        if (!glb) return;
+        object.remove(procedural);
+        object.add(glb);
+      });
     }
-    const baseY = floor * FLOOR_HEIGHT + 0.35;
+    const baseY = floor * FLOOR_HEIGHT + 0.48;
     object.position.set(x, baseY, z);
-    // A halo so it's findable in the haze. A sprite, not a light: changing the light count recompiles every shader.
-    // Mate's aura is slightly smaller than the fragments'; the bag's is smaller still.
+    // A soft halo so it's findable in the haze without washing out the 3D prop silhouette.
     const halo = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: haloTexture(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
+      new THREE.SpriteMaterial({
+        map: haloTexture(),
+        color,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0.45,
+      }),
     );
+    halo.userData.disposeMat = true;
     halo.scale.setScalar(model === 'prop_mate' ? 1.25 : model === 'prop_bag' ? 1.0 : 1.6);
-    halo.position.y = 0.1;
+    halo.position.y = 0.16;
     object.add(halo);
     this.root.add(object);
     this.pickups.push({ ...base, object, baseY, floor, hinted: false });
+  }
+
+  /** Show a floating keyring + horse charm in front of coat check for ~2 s when memory 4 is found (#281). */
+  private spawnKeysReveal(): void {
+    const cell = this.level.cells.get('cloakroom_counter')?.[0];
+    const c = cell ? cellCenter(cell[0], cell[1]) : { x: 93, z: 9 };
+    const holder = new THREE.Group();
+    holder.name = 'prop_keys';
+    const keys = buildKeysProp();
+    holder.add(keys);
+    loadModel('prop_keys').then((glb) => {
+      if (!glb) return;
+      holder.remove(keys);
+      holder.add(glb);
+    });
+    const halo = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: haloTexture(), color: 0xffd880, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
+    );
+    halo.userData.disposeMat = true;
+    halo.scale.setScalar(1.3);
+    halo.position.y = 0.18;
+    holder.add(halo);
+    const startY = 1.4;
+    holder.position.set(c.x, startY, c.z + 1.5);
+    this.root.add(holder);
+    this.popping.push({ object: holder, startY, age: 0, hold: 2.0, duration: 0.3 });
   }
 
   private announceSpot(pu: Pickup): void {
@@ -528,10 +581,11 @@ export class World {
     this.consume(best);
   }
 
-  /** Remove a pickup from the world and fire its effect. Items auto-fire on touch; fragments wait for Space. */
+  /** Pop a pickup up (+0.4 m) and scale to 0 over 0.3 s, firing its gameplay effect right away (#281). */
   private consume(best: Pickup): void {
-    this.root.remove(best.object);
-    this.pickups.splice(this.pickups.indexOf(best), 1);
+    const idx = this.pickups.indexOf(best);
+    if (idx >= 0) this.pickups.splice(idx, 1);
+    this.popping.push({ object: best.object, startY: best.object.position.y, age: 0, hold: 0, duration: 0.3 });
     if (best.kind === 'item' && best.item) {
       bus.emit('item:consumed', { item: best.item });
       if (best.item === 'mate') bus.emit('ui:say', { key: 'story:spirit_guide.mate', seconds: 3 });
