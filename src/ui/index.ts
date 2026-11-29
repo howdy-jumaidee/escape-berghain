@@ -1,14 +1,15 @@
 // UI: title, intro, captions, dialogue, riddle, clues, endings. Issues #17 and #18.
 // Minimal: no HUD. The blur is your trip meter, the spirit guide's solidity is your memory.
 // Text only appears when you touch something: an object, a clue, a special NPC. Every word comes from content/.
-import { bus, state, lock, unlock, PASS_OUTS_TO_HERD, type EndingId, type NpcId } from '../contracts';
-import { debug } from '../data';
+import { bus, state, cellCenter, lock, unlock, PASS_OUTS_TO_HERD, type EndingId, type NpcId } from '../contracts';
+import { debug, level } from '../data';
 import { css } from './style';
 import { t, list, lookup } from './text';
 import { playIntro } from './intro';
 import { startHelp } from './help';
 import { startMap } from './map';
 import { startTouch } from './touch';
+import { readTitleSave, hasSaveProgress, clearTitleSave, type TitleSave } from './save';
 
 export function startUi(): void {
   const style = document.createElement('style');
@@ -409,10 +410,22 @@ export function startUi(): void {
   const actions = el('div', 'eb-actions', box);
   const toggleBtn = el('button', 'eb-toggle', actions);
   toggleBtn.type = 'button';
+  // Save & continue (#215): with a valid saved run, Continue sits next to Play and a quiet
+  // forget link sits under the sub line. All words come from content/story.json.
+  const titleSave = readTitleSave();
+  let canContinue = titleSave !== null && hasSaveProgress(titleSave);
+  const continueBtn = el('button', 'eb-continue', actions);
+  continueBtn.type = 'button';
+  continueBtn.textContent = t('story:title_ui.continue');
+  continueBtn.hidden = !canContinue;
   const playBtn = el('button', 'eb-play', actions);
   playBtn.type = 'button';
   playBtn.textContent = t('story:start.button');
   el('div', 'eb-sub', box).textContent = t('story:start.sub');
+  const resetSaveBtn = el('button', 'eb-reset-save', box);
+  resetSaveBtn.type = 'button';
+  resetSaveBtn.textContent = t('story:title_ui.reset_save');
+  resetSaveBtn.hidden = !canContinue;
 
   let controlsOn = false;
   const paintToggle = () => {
@@ -428,25 +441,70 @@ export function startUi(): void {
     paintToggle();
   };
 
+  /** A run restored from the save, teleported to its checkpoint once the intro lands. */
+  let pendingContinue: TitleSave | null = null;
   const land = () => {
     cover.classList.add('off');
     state.started = true;
     bus.emit('intro:land', {});
+    if (pendingContinue) {
+      const save = pendingContinue;
+      pendingContinue = null;
+      // The checkpoint is a zone: the world's spawn cell for it is where the run resumes.
+      const cell = level.spawns[save.checkpoint] ?? level.spawns.main_hall;
+      const p = cellCenter(cell[0], cell[1]);
+      bus.emit('player:teleport', { x: p.x, z: p.z });
+    }
   };
   let leaving = false;
-  const go = () => {
+  const go = (cont: TitleSave | null) => {
     if (leaving) return;
     leaving = true;
     removeEventListener('keydown', onKey);
     toggleBtn.removeEventListener('click', onToggle);
     playBtn.removeEventListener('click', onPlay);
+    continueBtn.removeEventListener('click', onContinue);
+    resetSaveBtn.removeEventListener('click', onResetSave);
+    if (cont) {
+      // Restore the saved run before game:start, so the game's save module sees the progress
+      // in state and keeps the save instead of clearing it as a fresh run.
+      state.fragments = [...cont.fragments];
+      state.zone = cont.zone;
+      state.checkpoint = cont.checkpoint;
+      state.floor = cont.floor;
+      state.trip = cont.trip;
+      state.passOuts = cont.passOuts;
+      state.finale = cont.finale;
+      // Re-announce the found memories on the bus so the checklist, map and DJ screen catch up.
+      // Music only starts on game:start (below), so no pickup sound replays here.
+      for (const id of cont.fragments) bus.emit('fragment:found', { id });
+      pendingContinue = cont;
+    } else {
+      // Play / New Game: a fresh run drops any saved one.
+      clearTitleSave();
+    }
     bus.emit('game:start', {});
+    // Closing time carries over too: house lights, torches and the finale mix.
+    if (cont?.finale) bus.emit('game:finale', {});
     playIntro(cover, land);
   };
   const onPlay = (e: Event) => {
     e.preventDefault();
     e.stopPropagation();
-    go();
+    go(null);
+  };
+  const onContinue = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+    go(canContinue ? titleSave : null);
+  };
+  const onResetSave = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+    clearTitleSave();
+    canContinue = false;
+    continueBtn.hidden = true;
+    resetSaveBtn.hidden = true;
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.repeat) return;
@@ -457,10 +515,14 @@ export function startUi(): void {
       return;
     }
     if (e.code !== 'Enter' && e.code !== 'Space') return;
-    // Space/Enter on the toggle presses that button. Don't also start.
-    if (document.activeElement === toggleBtn) return;
+    // Space/Enter on a button presses that button. Don't also start.
+    if (
+      document.activeElement === toggleBtn ||
+      document.activeElement === continueBtn ||
+      document.activeElement === resetSaveBtn
+    ) return;
     e.preventDefault();
-    go();
+    go(null);
   };
   if (debug.skip) {
     bus.emit('game:start', {});
@@ -468,6 +530,8 @@ export function startUi(): void {
   } else {
     toggleBtn.addEventListener('click', onToggle);
     playBtn.addEventListener('click', onPlay);
+    continueBtn.addEventListener('click', onContinue);
+    resetSaveBtn.addEventListener('click', onResetSave);
     addEventListener('keydown', onKey);
     playBtn.focus();
   }
