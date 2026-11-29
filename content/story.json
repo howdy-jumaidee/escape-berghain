@@ -393,7 +393,8 @@
         "Kevin. My name is Kevin. Oh no. I'm Kevin."
       ],
       "miss": "Off the beat. The horse forgets again and goes back to swaying.",
-      "done": "Kevin is a person again. He looks at his hands like they owe him money. He gives you a horse head he was keeping. Long story."
+      "done": "Kevin is a person again. He looks at his hands like they owe him money. He gives you a horse head he was keeping. Long story.",
+      "hopeful": "Then again, Kevin stomped his way out of the herd. Maybe it isn't permanent."
     },
     "guest_list": {
       "stamp": [
@@ -447,5 +448,12 @@
   "roof": {
     "locked": "Roped off. A sign says: TERRACE. MEMBERS WITH AT LEAST THREE MEMORIES.",
     "enter": "The roof. Sunrise. Wind. Smokers who've been out here since Friday. Someone says the view is better on a horse."
+  },
+  "patrol": {
+    "shoved": [
+      "A hoof to the floor and the guard goes flying. He looks around like the building did it.",
+      "Stomp. The guard stumbles into the crowd and apologises to a bench.",
+      "He never saw it coming. He never sees anything coming. That's why he works nights."
+    ]
   }
 }
