@@ -68,6 +68,24 @@ export function startHelp(root: HTMLElement): void {
     nameEl.textContent = name;
     return { row, mark, nameEl, name };
   });
+  // Lost-socks quest (#244): a small count line under the memories, only after the first sock.
+  // The quest system reports progress on the bus (quest:progress, contracts #268).
+  const socksLine = el('div', 'eb-help-socks', panel);
+  socksLine.style.display = 'none';
+  const paintSocks = (n: number, of: number) => {
+    if (n <= 0) {
+      socksLine.style.display = 'none';
+      return;
+    }
+    socksLine.style.display = '';
+    socksLine.textContent = `${t('story:quests.lost_socks.label')} ${n}/${of}`;
+  };
+  bus.on('quest:progress', ({ id, n, of }) => {
+    if (id === 'lost_socks') paintSocks(n, of);
+  });
+  bus.on('quest:done', ({ id }) => {
+    if (id === 'lost_socks') socksLine.style.display = 'none';
+  });
   const total = rows.length;
 
   let open = readStoredOpen();
