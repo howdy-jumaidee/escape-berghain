@@ -6,7 +6,8 @@ const BASE = import.meta.env.BASE_URL;
 const mobileCss = /* css */ `
 @font-face {
   font-family: "Fragment Mono";
-  src: url("${BASE}fonts/FragmentMono-Regular.ttf") format("truetype");
+  src: url("${BASE}fonts/FragmentMono-Regular.woff2") format("woff2"),
+    url("${BASE}fonts/FragmentMono-Regular.ttf") format("truetype");
   font-display: swap;
 }
 :root {
