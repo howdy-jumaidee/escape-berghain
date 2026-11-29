@@ -13,7 +13,7 @@
     "fragment_1": "Glasses on. Bad news: those are horse eyelashes. Good news: they're fabulous. Press Q and check our front leg.",
     "fragment_2": "47. We paid 25 euros to become livestock. Ticket 47 is taped to the pillar by the bar, like a missing cat poster.",
     "fragment_3": "Ticket 47. Coat check has our stuff. Hand it over and look like someone with thumbs.",
-    "fragment_4": "Keys. The keyring is a tiny horse. That's foreshadowing. Next: the riddle horse in the toilets. It only talks to key holders.",
+    "fragment_4": "Keys. The keyring is a tiny horse. That's foreshadowing. Still missing: our phone and one of our shoes. Ask around, somebody saw them.",
     "fragment_5": "The riddle horse winked at us. That means the back exit. Trot like we're on the guest list.",
     "mate": "Mate. Clearer. Shakier. Classic Berlin hydration.",
     "look_blurry": "Everything is a smudge. We need our glasses first.",
@@ -22,7 +22,10 @@
     "all": "We remember. The street, the bike, the river. Go.",
     "herd_warning_1": "That's once. The herd were people too, you know. They passed out three times.",
     "herd_warning_2": "Twice. One more blackout and we legally belong to the Panorama Bar herd.",
-    "first_daily": "First memory: your glasses. Somewhere by the DJ booth. Follow the shimmer. Try not to step on anyone's leather."
+    "first_daily": "First memory: your glasses. Somewhere by the DJ booth. Follow the shimmer. Try not to step on anyone's leather.",
+    "fragment_6": "Our phone. 1 percent, 40 messages, and a selfie with a horse. The horse is us. Moving on.",
+    "fragment_7": "A shoe. A human shoe. Our size, from before. Keep it, we might need feet again.",
+    "next_riddle": "That's everything but the riddle. The riddle horse in the toilets has been asking for us. Bring the keys."
   },
   "unicorn": {
     "blessing": "The rare unicorn nods once. Your vision snaps razor sharp. You feel weirdly hydrated."
@@ -68,7 +71,7 @@
   "goal": {
     "lines": [
       "You turned into a horse.",
-      "Find your 5 lost memories.",
+      "Find your 7 lost memories.",
       "Sneak past security and escape before you forever fall into the abyss."
     ]
   },
@@ -237,7 +240,7 @@
       "Space next to someone to talk. Space next to something shiny to grab it.",
       "E to stomp on the beat. Q to look at yourself. V to change view."
     ],
-    "mission": "Find your 5 memories, then get out the back exit.",
+    "mission": "Find your 7 memories, then get out the back exit.",
     "mission_done": "That's every memory. The back exit is past the toilets.",
     "find_next": "Find next",
     "recovered": "recovered",
@@ -247,22 +250,29 @@
       "Wrist stamp",
       "Ticket 47",
       "Keys",
-      "The bike riddle"
+      "The bike riddle",
+      "Your phone",
+      "Your left shoe"
     ],
     "hints": [
       "Your glasses. Check under the left speaker by the DJ booth.",
       "Your wrist stamp. Check your own front leg. Press Q.",
       "Your ticket 47. Check the pillar by the bar. Taped on.",
       "Your keys. Check coat check. Hand over ticket 47.",
-      "The bike riddle. Check the riddle horse in the toilet corridor."
+      "The bike riddle. Check the riddle horse in the toilet corridor.",
+      "Your phone. Somewhere up on the Panorama Bar gallery.",
+      "Your left shoe. Somewhere deep in the darkroom."
     ],
     "hints_daily": [
       "Your glasses. Somewhere by the DJ booth.",
       "",
       "Your ticket 47. Somewhere in the bar.",
       "",
-      ""
-    ]
+      "",
+      "Your phone. Somewhere up on the Panorama Bar gallery.",
+      "Your left shoe. Somewhere deep in the darkroom."
+    ],
+    "ask": "Nobody's told you where yet. Ask around."
   },
   "darkroom": {
     "enter": "The darkroom. No lights. Whatever you see in here, you brought with you.",
@@ -285,9 +295,11 @@
   "found": {
     "1": "Glasses. The world is sharp again. Honestly it was nicer blurry.",
     "2": "A stamp that says 47. Either our ticket or our shot count. Two memories.",
-    "3": "Ticket 47. Proof we paid to be here. Proof we chose this. Three.",
-    "4": "Keys. Somewhere out there is a flat, a door and a houseplant that misses us. Four.",
-    "5": "Five. It all comes back. The bike. The river. The bet. We lost the bet. That's why we're a horse."
+    "3": "Three. Proof we paid to be here. Proof we chose this.",
+    "4": "Four. Somewhere out there is a flat, a door and a houseplant that misses us.",
+    "5": "Five. Two to go. The bass sounds like a heartbeat now. Ours, hopefully.",
+    "6": "Six. One more. Our name is on the tip of our tongue. Our tongue is enormous.",
+    "7": "Seven. It all comes back. The bike. The river. The bet. We lost the bet. That's why we're a horse."
   },
   "surprise": {
     "unicorn_rumour": "Someone behind you whispers: a real unicorn is up in Panorama Bar. Don't make eye contact. It takes that as a yes."
@@ -323,7 +335,9 @@
       "toilet_corridor": "WC",
       "panorama_bar": "PANO",
       "back_exit": "EXIT"
-    }
+    },
+    "area": "Somewhere around here. Press M.",
+    "exact": "Marked on your map. Press M."
   },
   "hud": {
     "heads": "Horse heads",
@@ -362,6 +376,14 @@
     "exit": [
       "You remember everything? Then why are you still here? Back exit, past the toilets.",
       "Back exit. Now. Closing time doesn't wait for horses."
+    ],
+    "6": [
+      "You're looking for a phone? One buzzed all night up on the Panorama gallery. Stairs, then left.",
+      "Phone. Upstairs. Panorama. It keeps lighting up. Go before it dies."
+    ],
+    "7": [
+      "Lost a shoe? The darkroom takes one from everybody. Yours is in there somewhere. Deep in.",
+      "Darkroom. Behind the toilets. Your shoe is waiting. Don't ask why."
     ]
   },
   "quests": {
@@ -451,5 +473,13 @@
       "Stomp. The guard stumbles into the crowd and apologises to a bench.",
       "He never saw it coming. He never sees anything coming. That's why he works nights."
     ]
+  },
+  "reveal": {
+    "1": "First memory: glasses. Somewhere by the DJ booth. Marked on your map.",
+    "3": "Bartender bear: Ticket 47? Taped to a pillar near my bar. I'll mark it for you, you look lost.",
+    "4": "Coat check holds the keys. Marked on your map.",
+    "5": "Pup: Woof. The riddle horse in the toilets asked about you. That's what woof means, trust me.",
+    "6": "Lighting tech: Your phone lit up the Panorama gallery all night. Forty messages. It's up there somewhere.",
+    "7": "Darkroom keeper: A shoe? The darkroom keeps one from everybody. Yours is in there. Deep in."
   }
 }
