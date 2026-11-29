@@ -200,6 +200,8 @@ export interface GameEvents {
   'heads:claim': { by: QuestId | 'unicorn' };
   /** A side quest is finished. The owning system has already added it to state.quests. */
   'quest:done': { id: QuestId };
+  /** A side quest moved on (a sock found, a dancer served). For the help box and HUD; the owning system sends it. */
+  'quest:progress': { id: QuestId; n: number; of: number };
   /** Trip hit the top. You fall into the K-hole: fx draws the wormhole while the game holds the 'khole' lock. */
   'khole:in': Record<string, never>;
   /** Out of the K-hole. The game has already respawned you on the dance floor. */
