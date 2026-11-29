@@ -8,6 +8,7 @@ import { Crowd, type Spot } from './crowd';
 import { Djs } from './djs';
 import { RareCreatures } from './specials';
 import { animateCharacter, bindRig, type DanceArchetype } from './motion';
+import { startGuestList, grantGuestStamp } from './quests/guest_list';
 
 const TALK_RANGE = 4.6;
 /** Room the crowd gives a conversation. The camera sits 2.25 m from the face, so this covers the whole line. */
@@ -208,7 +209,7 @@ const TALK_BACK_NPCS = new Set<NpcId>([
 /** What picking a talk-back answer does. Set per choice in content/npcs.json as `effect`. */
 type TalkEffect =
   | 'sober' | 'trip_up' | 'mate' | 'brain_freeze' | 'cheer'
-  | 'hint' | 'lie' | 'shortcut' | 'wrong_way' | 'snitch' | 'chaos';
+  | 'hint' | 'lie' | 'shortcut' | 'wrong_way' | 'snitch' | 'chaos' | 'stamp';
 const CHAOS: TalkEffect[] = ['sober', 'trip_up', 'mate', 'brain_freeze', 'cheer', 'shortcut', 'wrong_way'];
 type NextStep = 1 | 2 | 3 | 4 | 5 | 'done';
 /** Where a shortcut drops you for the next missing memory. */
@@ -314,6 +315,7 @@ export class Npcs {
       this.player.set(c.x, 0, c.z);
     }
     for (const { id, cell } of level.npcs) this.spawn(id, cell[0], cell[1]);
+    startGuestList();
 
     // The crowd fills everything else. Keep clear of NPCs, pickups, doors and the start.
     const avoid: Spot[] = this.npcs.map((n) => ({ x: n.pos.x, z: n.pos.z, r: n.id === 'herd' ? 3.4 : n.id === 'leather_choir' ? 3 : 1.6 }));
@@ -406,7 +408,10 @@ export class Npcs {
     bus.on('player:caught', abortConvo);
     bus.on('trip:max', abortConvo);
     bus.on('ending:show', abortConvo);
-    bus.on('door:refused', () => bus.emit('npc:talk', { npc: 'bouncer', lineId: 'npcs:bouncer.lines.0' }));
+    bus.on('door:refused', () => {
+      if (state.quests.includes('guest_list')) return;
+      bus.emit('npc:talk', { npc: 'bouncer', lineId: 'npcs:bouncer.lines.0' });
+    });
     bus.on('secret:dj', () => {
       if (!booth) return;
       const c = cellCenter(booth[0], booth[1]);
@@ -1187,6 +1192,8 @@ export class Npcs {
       }
       case 'chaos':
         return say('story:talk_outcomes.nothing');
+      case 'stamp':
+        return grantGuestStamp(o.npc.id);
     }
   }
 
