@@ -439,4 +439,8 @@ html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: v
   .eb-end p { margin-top: var(--s-3); font-size: var(--t-sm); }
   .eb-retry { margin-top: var(--s-3); }
 }
+
+/* Speedrun timer line on end cards + the Daily run button on the title (#246). */
+.eb-speedrun { margin-top: var(--s-5); font: 400 var(--t-sm)/var(--lh-body) var(--mono); color: var(--text-2); text-shadow: var(--legible); }
+.eb-daily { margin-left: var(--s-2); }
 `;
