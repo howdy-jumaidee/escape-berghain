@@ -194,6 +194,16 @@ export const css = /* css */ `
   color: var(--text-1); border: 1px solid #6a6a6a; padding: var(--s-4) var(--s-5); }
 .eb-actions button:hover, .eb-actions button:focus-visible { background: var(--text-1); color: #000; outline: none; }
 .eb-play { border-color: var(--text-1); padding: var(--s-4) var(--s-7); }
+/* Save & continue (#215): Continue sits next to Play, a touch quieter. The all: unset on the
+   action buttons beats the hidden attribute, so hidden buttons are re-hidden explicitly. */
+.eb-actions button[hidden] { display: none; }
+.eb-continue { color: var(--text-2); }
+/* One-line forget link under the sub line: quiet until hovered. */
+.eb-reset-save { all: unset; cursor: pointer; display: block; margin: var(--s-3) auto 0;
+  font: 400 var(--t-xs)/var(--lh-body) var(--mono); color: var(--text-3);
+  text-decoration: underline; text-underline-offset: 2px; }
+.eb-reset-save:hover, .eb-reset-save:focus-visible { color: var(--text-1); }
+.eb-reset-save[hidden] { display: none; }
 .eb-sub { margin-top: var(--s-5); font: 400 var(--t-xs)/var(--lh-body) var(--mono); color: var(--text-3); }
 .eb-intro { font: 400 clamp(var(--t-md), 2.2vw, var(--t-xl))/1.6 var(--mono); color: var(--text-2); max-width: min(var(--measure), 80vw);
   text-wrap: balance; transition: opacity 0.25s; position: relative; }

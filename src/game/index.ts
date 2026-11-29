@@ -13,6 +13,7 @@ import {
   type FragmentId,
 } from '../contracts';
 import { level, debug } from '../data';
+import { startSave } from './save';
 
 const DJ_STOMPS = 8;
 const DJ_RANGE = 4.2;
@@ -34,6 +35,9 @@ let lastFoundAt = -Infinity;
 let metUnicorn = false;
 
 export function startGame(): void {
+  // Save & continue (#215): autosave the run on progress, clear it on endings and fresh starts.
+  startSave();
+
   // Fragments: one owner.
   bus.on('fragment:claim', ({ id }) => found(id));
 
