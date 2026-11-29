@@ -229,6 +229,9 @@ export class World {
     bus.on('riddle:answered', ({ correct }) => {
       if (correct) this.openGate();
     });
+    bus.on('quest:done', ({ id }) => {
+      if (id === 'toilet_phone') this.openGate();
+    });
     bus.on('herd:synced', () => this.showTicketBeam());
     bus.on('fragment:found', ({ id }) => {
       if (id === 4) this.spawnKeysReveal();
