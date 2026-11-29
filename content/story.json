@@ -10,11 +10,11 @@
   ],
   "spirit_guide": {
     "first": "First memory: your glasses, under the left speaker by the DJ booth. Straight ahead, then left. Try not to step on anyone's leather.",
-    "fragment_1": "Glasses. Wait, why do we have horse eyelashes? Press Q, check our front leg.",
-    "fragment_2": "47. We paid 25 euros to become livestock. Find ticket 47 by the bar.",
-    "fragment_3": "Ticket 47. Next: hand it to coat check. Act natural.",
-    "fragment_4": "Your keys. No thumbs to hold them. Next: the riddle horse, in the toilets.",
-    "fragment_5": "That's the way out. Next: the back exit. Trot like you own the place.",
+    "fragment_1": "Glasses on. Bad news: those are horse eyelashes. Good news: they're fabulous. Press Q and check our front leg.",
+    "fragment_2": "47. We paid 25 euros to become livestock. Ticket 47 is taped to the pillar by the bar, like a missing cat poster.",
+    "fragment_3": "Ticket 47. Coat check has our stuff. Hand it over and look like someone with thumbs.",
+    "fragment_4": "Keys. The keyring is a tiny horse. That's foreshadowing. Next: the riddle horse in the toilets. It only talks to key holders.",
+    "fragment_5": "The riddle horse winked at us. That means the back exit. Trot like we're on the guest list.",
     "mate": "Mate. Clearer. Shakier. Classic Berlin hydration.",
     "look_blurry": "Everything is a smudge. We need our glasses first.",
     "look_again": "Still 47. Still a horse.",
@@ -51,13 +51,17 @@
     "passed_out_lines": [
       "You wake up in the toilet queue. Someone is still talking about their ex.",
       "Toilet queue again. Your memories are still here. So is the guy talking about his ex."
-    ]
+    ],
+    "heads_left_2": "Two horse heads left. The van driver knows your name now. He doesn't use it.",
+    "heads_left_1": "One horse head left. One more ride and the van keeps you. He's already cleared a stall."
   },
   "endings": {
     "full_memory": "You wake up in your own bed. Human. There's a hoofprint on the pillow.",
     "partial_memory": "Monday, noon. The club is closing. You're outside in the queue. Still a horse. Try again?",
     "secret_dj": "You never left. You are the resident horse DJ now.",
-    "herd": "You stopped looking for the exit. Now you dance in perfect sync with the others. Forever, or at least until Monday."
+    "herd": "You stopped looking for the exit. Now you dance in perfect sync with the others. Forever, or at least until Monday.",
+    "impounded": "Animal control kept you. You live on a farm in Brandenburg now. Every Saturday you hear a kick drum from very far away.",
+    "guest_list": "The bouncer checks your three stamps, sighs and opens the front door. You walk out the way nobody walks out. The queue applauds. A horse on the guest list."
   },
   "title": "ESCAPE BERGHAIN",
   "goal": {
@@ -69,7 +73,9 @@
   },
   "title_ui": {
     "show_controls": "Controls",
-    "show_goal": "Goal"
+    "show_goal": "Goal",
+    "continue": "Continue",
+    "reset_save": "Forget saved run"
   },
   "start": {
     "button": "Play",
@@ -126,7 +132,9 @@
     "full_memory": "HOME",
     "partial_memory": "NOT QUITE",
     "secret_dj": "RESIDENT",
-    "herd": "HERD"
+    "herd": "HERD",
+    "impounded": "IMPOUNDED",
+    "guest_list": "GUEST LIST"
   },
   "retry": "Press R to try again",
   "credits": {
@@ -271,14 +279,20 @@
     "exit_shut_1": "A door marked STAFF. It checks your memories. You don't have enough. Bring three.",
     "exit_shut_2": "Still shut. The door says it has seen you before. You don't remember. That's the problem.",
     "exit_shut_3": "The door does not negotiate. Three memories. It's the policy. Nobody wrote the policy.",
-    "exit_open": "Three memories. The STAFF door sighs and lets you through. Cold air, a mop bucket, the back exit."
+    "exit_open": "Three memories. The STAFF door sighs and lets you through. Cold air, a mop bucket, the back exit.",
+    "events": {
+      "flash": "Someone took a photo. In here. For one second you saw everything. You wish you hadn't.",
+      "shadow": "Something brushed past you in the dark. It said sorry babe. It had hooves.",
+      "whisper": "A voice in the dark: left. No, your other left. Do horses have a left?",
+      "sleeper": "A raver asleep in the corner mumbles: the exit is where the bass is loudest. Then snores on the beat."
+    }
   },
   "found": {
-    "1": "One memory back. Four to go. Unclear if that's good news.",
-    "2": "Two. We're basically a detective now. A horse detective.",
-    "3": "Three. Over halfway. The bass is starting to sound like home.",
-    "4": "Four. Almost there. One more and we can leave like a person.",
-    "5": "Five. Everything is back. Including Friday. Sorry about Friday."
+    "1": "Glasses. The world is sharp again. Honestly it was nicer blurry.",
+    "2": "A stamp that says 47. Either our ticket or our shot count. Two memories.",
+    "3": "Ticket 47. Proof we paid to be here. Proof we chose this. Three.",
+    "4": "Keys. Somewhere out there is a flat, a door and a houseplant that misses us. Four.",
+    "5": "Five. It all comes back. The bike. The river. The bet. We lost the bet. That's why we're a horse."
   },
   "surprise": {
     "unicorn_rumour": "Someone behind you whispers: a real unicorn is up in Panorama Bar. Don't make eye contact. It takes that as a yes."
@@ -315,5 +329,123 @@
       "panorama_bar": "PANO",
       "back_exit": "EXIT"
     }
+  },
+  "hud": {
+    "heads": "Horse heads",
+    "trip": "Trip",
+    "trip_warn": "Everything is breathing. Find a Mate before the floor opens."
+  },
+  "khole": {
+    "in": "The floor goes soft. Then it goes away.",
+    "out": [
+      "You land on the dance floor. Nobody noticed you were gone. Nobody notices anything.",
+      "Back on the dance floor. The kick drum says hi. It never left.",
+      "You came out of the K-hole facing the DJ. The DJ nods. Respect."
+    ]
+  },
+  "guide": {
+    "1": [
+      "Horse. You keep squinting. Your glasses fell under the left speaker by the DJ booth. I watched. It was beautiful.",
+      "Still squinting? Left speaker. By the booth. Put a hoof under it."
+    ],
+    "2": [
+      "Babe, there's a stamp on your leg. Press Q and look down. No mirrors in here, we just look at ourselves.",
+      "Q. Look at your leg. I'm not saying it a third time, I'm on a schedule."
+    ],
+    "3": [
+      "Ticket 47? Someone taped it to the pillar by the bar. People in here tape everything.",
+      "Pillar. By the bar. Ticket. Go before the cleaner mops it."
+    ],
+    "4": [
+      "Coat check is holding your keys hostage. Give them the ticket. No small talk, they hate that.",
+      "Coat check. Ticket. Keys. That's the whole economy in here."
+    ],
+    "5": [
+      "The riddle horse in the toilet corridor keeps asking for you. Bring your keys. Bring patience.",
+      "Toilets. Riddle horse. It's been asking for you. Weird, honestly."
+    ],
+    "exit": [
+      "You remember everything? Then why are you still here? Back exit, past the toilets.",
+      "Back exit. Now. Closing time doesn't wait for horses."
+    ]
+  },
+  "quests": {
+    "mate_run": {
+      "ask": "I haven't had water since Thursday. Do you have a Mate? Any Mate. I'll trade you my soul, it's mostly glitter.",
+      "thanks": [
+        "Oh. Oh, that's the stuff. I can see colours again. Some of them are new.",
+        "Bless you, horse. You are the hydration this club deserves.",
+        "I was about to become a raisin. You saved a raisin."
+      ],
+      "done": "Three dancers rehydrated. The club owes you one. Someone hands you back a horse head. Don't ask whose."
+    },
+    "the_ex": {
+      "offer": "I'm texting her. I'm doing it. It's been four days. She needs to know about my growth.",
+      "grabbed": "You took the phone in your mouth. He hasn't noticed. He's still describing his growth.",
+      "done": "Coat check takes the phone. Ticket 48. He'll get it back on Tuesday, when he's a different man.",
+      "sent": "Too late. Sent. Three dots appear. Then they disappear. He will talk about this forever."
+    },
+    "herd_rescue": {
+      "remember": [
+        "The horse blinks. Something about a bicycle.",
+        "It mutters: I had a flat. Plants. A name.",
+        "It almost smiles: my name starts with a K. Or a C. Or a horse sound.",
+        "Kevin. My name is Kevin. Oh no. I'm Kevin."
+      ],
+      "miss": "Off the beat. The horse forgets again and goes back to swaying.",
+      "done": "Kevin is a person again. He looks at his hands like they owe him money. He gives you a horse head he was keeping. Long story."
+    },
+    "guest_list": {
+      "stamp": [
+        "A stamp on your hoof: GUEST. One of three.",
+        "Another stamp: LIST. Two of three. It's starting to mean something.",
+        "The last stamp: +1. GUEST LIST +1. The front door suddenly looks friendly."
+      ],
+      "bouncer": "The bouncer looks at your hoof. Looks at you. Looks at your hoof again. Steps aside."
+    },
+    "lost_socks": {
+      "label": "Socks",
+      "found": [
+        "One sock. Black. Damp. Somebody's whole weekend is in this sock.",
+        "A second sock. Different sock. The plot thickens.",
+        "The third sock. None of them match. That's the Berlin way."
+      ],
+      "done": "Three socks. You have no feet for them. You keep them anyway."
+    },
+    "toilet_phone": {
+      "offer": "My phone. It's in there. In the bowl. I'm not going in. You're a horse, you've seen worse.",
+      "plunger": "A plunger. Leaning on the wall like it's waiting for a hero.",
+      "fishing": "Hold Space on the beat. Don't think about it. Don't think about it.",
+      "done": "Got it. It still works. It has 3 percent and 40 messages. He gives you a horse head and the cubicle wall swings open behind him."
+    },
+    "pup_leash": {
+      "offer": "Woof. That means I lost my leash in the darkroom. Also woof means hello. Context matters.",
+      "found": "A leash in a dead end, glowing in the flash. Someone was very attached to it.",
+      "done": "The pup barks twice, which means thank you and also good boy. It gives you a horse head and follows you for a bit.",
+      "bark": "The pup barks. A torch is turning your way."
+    },
+    "shove_off": {
+      "challenge": "A rival horse in the toilet queue. It says: this is my spot. It will be decided the old way. By shoving. On the beat.",
+      "round": "Round {n}. Push on the beat.",
+      "win": "The rival horse slides back into the queue. You go first. The queue cheers quietly, because it's a toilet queue.",
+      "lose": "You got shoved. Straight onto the wet floor. You slide past three cubicles and a philosophy lecture."
+    }
+  },
+  "fight": {
+    "buck": "You buck. Both back legs. It feels incredible.",
+    "torch_lost": "The guard's torch spins across the floor. He goes looking for it. He doesn't look for you."
+  },
+  "sunlight": {
+    "first": "Real sunlight. Your trip melts a little. Security can see you a lot better though."
+  },
+  "speedrun": {
+    "time": "Time",
+    "best": "Best",
+    "daily": "Daily run",
+    "new_best": "New best. Tell nobody, it's embarrassing how fast that was."
+  },
+  "roof": {
+    "locked": "Roped off. A sign says: TERRACE. MEMBERS WITH AT LEAST THREE MEMORIES.",
+    "enter": "The roof. Sunrise. Wind. Smokers who've been out here since Friday. Someone says the view is better on a horse."
   }
 }

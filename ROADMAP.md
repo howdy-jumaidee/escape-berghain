@@ -73,6 +73,30 @@ Each task belongs to one owner and one folder. Mistral's full brief lives in `do
 - [x] **Horse ragdoll collapse & brutalist concrete.** Loss sequences collapse onto brutalist procedural concrete floors
 - [x] **Overcrowded toilets, 4 live DJs & talk-back dialogue.** 17 NPCs with 66 talk-back choices and story flags (#207)
 
+## Next batch: life bar, K-hole, guides (Sunday 29 Nov, evening)
+
+Plan in `docs/handoff-batch-heads-khole-2026-11-29.md`. Grok is off until Wednesday.
+
+- [ ] **Contracts and copy (Opus, #232, #233).** `heads`, `impounded` ending, K-hole and guide events, plus funnier memory lines
+- [ ] **Horse heads life bar (Mistral, #229, #230).** 3 heads, each animal control van ride costs one, zero is IMPOUNDED
+- [ ] **Trippy bar (Mistral, #230).** Visible trip meter. Mate drops it, hoof bags push it up
+- [ ] **K-hole (Neon, #226).** Trip at the top: you fall through a wormhole and wake on the dance floor
+- [ ] **Guide nudges (Neon, #227).** Stuck for 90 s? A regular walks over and points the way. Rationed for the map size
+- [ ] **Darkroom events (Neon, #228).** Flash, shadow dancer, whisper, stash, sleeper
+- [ ] **Audio stings (Mistral, #231)**
+
+## Quests and extras (filed, queued after the batch above)
+
+- [ ] **Bug: grey box toilet NPCs + bug bash (Neon, #236)**
+- [ ] **Contracts and copy (Opus, #247, #248).** Quest ids, `heads:claim`, `quest:done`, guest list ending, every quest line
+- [ ] **Quests (Mistral):** Mate run (#240), the ex (#241), lost socks (#244)
+- [ ] **Quests (Neon):** herd rescue (#242), guest list forger and ending (#243), toilet phone and pup leash (#238)
+- [ ] **Comic fight mode (Neon, #239).** Buck the torch away, shove-off in the toilet queue
+- [ ] **Sunday sunlight (Neon, #245)**
+- [ ] **Speedrun timer and daily seed (Mistral + Neon, #246)**
+- [ ] **Roof terrace top floor (Neon + Emma, #237).** Needs a roof zone contract from Opus first
+- [ ] **DJ battle (#221)**
+
 ## Next: nice-to-haves
 
 Each one is an issue for one model, in its own folder.
