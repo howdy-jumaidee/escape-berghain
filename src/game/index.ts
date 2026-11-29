@@ -162,7 +162,17 @@ export function startGame(): void {
     found(2);
   });
 
-  bus.on('door:refused', () => bus.emit('ui:say', { key: 'story:door', seconds: 3 }));
+  bus.on('door:refused', () => {
+    if (state.ending || endingPending) return;
+    if (state.quests.includes('guest_list')) {
+      endingPending = true;
+      lock('ending');
+      bus.emit('ui:say', { key: 'story:quests.guest_list.bouncer', seconds: 3.5 });
+      setTimeout(() => showEnding('guest_list'), 1800);
+      return;
+    }
+    bus.emit('ui:say', { key: 'story:door', seconds: 3 });
+  });
   // Playtest flags.
   if (debug.trip !== null && Number.isFinite(debug.trip)) state.trip = Math.max(0, Math.min(99, debug.trip));
   bus.on('intro:land', () => {
