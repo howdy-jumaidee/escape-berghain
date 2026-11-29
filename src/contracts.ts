@@ -200,6 +200,8 @@ export interface GameEvents {
   'heads:claim': { by: QuestId | 'unicorn' };
   /** A side quest is finished. The owning system has already added it to state.quests. */
   'quest:done': { id: QuestId };
+  /** A side quest moved on (a sock found, a dancer served). For the help box and HUD; the owning system sends it. */
+  'quest:progress': { id: QuestId; n: number; of: number };
   /** Trip hit the top. You fall into the K-hole: fx draws the wormhole while the game holds the 'khole' lock. */
   'khole:in': Record<string, never>;
   /** Out of the K-hole. The game has already respawned you on the dance floor. */
@@ -230,6 +232,8 @@ export interface GameEvents {
   'player:grab': { x: number; z: number };
   /** E: stomp. Used for the herd and the DJ booth. */
   'player:stomp': { x: number; z: number; time: number };
+  /** Hold E and release: the horse bucks with both back legs. Patrols behind you lose their torch. `heading` is the horse's facing in radians. */
+  'player:buck': { x: number; z: number; heading: number; floor: number };
   /** One hoof hit the floor. */
   'player:step': Record<string, never>;
   /** Ask the world to put the player back in a zone. The world answers with player:teleport. */

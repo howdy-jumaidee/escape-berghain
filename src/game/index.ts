@@ -7,6 +7,7 @@ import {
   cellCenter,
   BeatCounter,
   PASS_OUTS_TO_HERD,
+  HEADS,
   lock,
   unlock,
   type EndingId,
@@ -17,16 +18,17 @@ import { startSave } from './save';
 
 const DJ_STOMPS = 8;
 const DJ_RANGE = 4.2;
-const PASS_OUT_TRIP = 45;
+const KHOLE_TRIP = 30;
 const CAUGHT_RAGDOLL_MS = 1350;
 const PASSOUT_RAGDOLL_MS = 1300;
+const KHOLE_TOTAL_MS = 3000;
 /** A memory lands: a quick reaction first, then the spirit guide's next step. */
 const REACTION_S = 2.4;
 /** The opening surprise: one odd rumour, reliably inside the first two minutes. */
 const SURPRISE_MS = 55000;
 const FIRST_LINE_MS = 4300;
 const CAUGHT_LINES = 3;
-const PASSED_OUT_LINES = 2;
+const KHOLE_OUT_LINES = 3;
 let endingPending = false;
 let collapsing = false;
 let collapseTimer = 0;
@@ -54,59 +56,91 @@ export function startGame(): void {
     setTimeout(() => showEnding('secret_dj'), 1800);
   });
 
-  // Loss: trip at max. Let the horse ragdoll onto the floor before waking in the toilet queue.
-  // Three times and you're one of the herd.
+  // Loss: trip at max. 1st and 2nd time drop you into a K-hole wormhole and wake you on the dance floor (trip 30).
+  // 3rd time and you're one of the herd.
   bus.on('trip:max', () => {
     if (state.ending || endingPending || collapsing) return;
     collapsing = true;
     state.passOuts++;
-    lock('ragdoll');
     const isHerd = state.passOuts >= PASS_OUTS_TO_HERD;
     if (isHerd) {
       endingPending = true;
+      lock('ragdoll');
       lock('ending');
+      clearTimeout(collapseTimer);
+      collapseTimer = window.setTimeout(() => {
+        collapseTimer = 0;
+        collapsing = false;
+        unlock('ragdoll');
+        showEnding('herd');
+      }, PASSOUT_RAGDOLL_MS);
+      return;
     }
+    lock('khole');
+    bus.emit('khole:in', {});
+    bus.emit('ui:say', { key: 'story:khole.in', seconds: 2.4 });
     clearTimeout(collapseTimer);
     collapseTimer = window.setTimeout(() => {
       collapseTimer = 0;
       collapsing = false;
-      if (isHerd) {
-        unlock('ragdoll');
-        showEnding('herd');
-        return;
-      }
       if (!state.ending && !endingPending) {
-        state.trip = PASS_OUT_TRIP;
+        state.trip = KHOLE_TRIP;
         bus.emit('trip:changed', { trip: state.trip });
-        bus.emit('player:respawn', { zone: 'toilet_corridor' });
-        bus.emit('ui:say', { key: `story:losses.passed_out_lines.${(state.passOuts - 1) % PASSED_OUT_LINES}`, seconds: 4 });
+        bus.emit('player:respawn', { zone: 'main_hall' });
+        bus.emit('khole:out', {});
+        const pick = Math.floor(Math.random() * KHOLE_OUT_LINES);
+        bus.emit('ui:say', { key: `story:khole.out.${pick}`, seconds: 4.5 });
         const warning = `story:spirit_guide.herd_warning_${state.passOuts}`;
         setTimeout(() => {
           if (!state.ending && !endingPending) bus.emit('ui:say', { key: warning, seconds: 5 });
-        }, 4500);
+        }, 5000);
       }
-      unlock('ragdoll');
-    }, PASSOUT_RAGDOLL_MS);
+      unlock('khole');
+    }, KHOLE_TOTAL_MS);
   });
 
-  // Loss: caught. Let the horse tumble & flop across the concrete before respawning at checkpoint.
+  // Loss: caught (#229). The van ride costs a horse head the moment the card triggers.
+  // Let the horse tumble & flop across the concrete before respawning at checkpoint.
+  // Zero heads left: no respawn, the van keeps you.
   bus.on('player:caught', () => {
     if (state.ending || endingPending || collapsing) return;
     collapsing = true;
+    state.heads = Math.max(0, state.heads - 1);
+    bus.emit('heads:changed', { heads: state.heads, delta: -1 });
+    const impounded = state.heads <= 0;
+    if (impounded) {
+      endingPending = true;
+      lock('ending');
+    }
     lock('ragdoll');
     clearTimeout(collapseTimer);
     collapseTimer = window.setTimeout(() => {
       collapseTimer = 0;
       collapsing = false;
+      if (impounded) {
+        showEnding('impounded');
+        return;
+      }
       if (!state.ending && !endingPending) {
         // Back where you were, not the far start. The back exit is the one exception: the van
         // doesn't park you next to the way out, it takes you to your last memory instead.
         const zone = state.zone === 'back_exit' ? state.checkpoint : state.zone;
         bus.emit('player:respawn', { zone });
-        bus.emit('ui:say', { key: `story:losses.caught_lines.${catches++ % CAUGHT_LINES}`, seconds: 5 });
+        bus.emit('ui:say', { key: `story:losses.heads_left_${state.heads}`, seconds: 5 });
+        // The generic van flavour still lands, after the heads line.
+        window.setTimeout(() => {
+          if (!state.ending && !endingPending) bus.emit('ui:say', { key: `story:losses.caught_lines.${catches++ % CAUGHT_LINES}`, seconds: 5 });
+        }, 4500);
       }
       unlock('ragdoll');
     }, CAUGHT_RAGDOLL_MS);
+  });
+
+  // A reward asks for a horse head back (#229): +1 up to HEADS, then heads:changed. Full bar: nothing.
+  bus.on('heads:claim', () => {
+    if (state.ending || endingPending || state.heads >= HEADS) return;
+    state.heads = Math.min(HEADS, state.heads + 1);
+    bus.emit('heads:changed', { heads: state.heads, delta: 1 });
   });
 
   // Spirit guide speaks after each fragment. With all five: closing time.
@@ -137,7 +171,17 @@ export function startGame(): void {
     found(2);
   });
 
-  bus.on('door:refused', () => bus.emit('ui:say', { key: 'story:door', seconds: 3 }));
+  bus.on('door:refused', () => {
+    if (state.ending || endingPending) return;
+    if (state.quests.includes('guest_list')) {
+      endingPending = true;
+      lock('ending');
+      bus.emit('ui:say', { key: 'story:quests.guest_list.bouncer', seconds: 3.5 });
+      setTimeout(() => showEnding('guest_list'), 1800);
+      return;
+    }
+    bus.emit('ui:say', { key: 'story:door', seconds: 3 });
+  });
   // Playtest flags.
   if (debug.trip !== null && Number.isFinite(debug.trip)) state.trip = Math.max(0, Math.min(99, debug.trip));
   bus.on('intro:land', () => {

@@ -39,6 +39,7 @@ export class Techno {
   private master: GainNode;
   readonly meter: AnalyserNode;
   private wall: BiquadFilterNode;
+  private stingDuck: GainNode;
   private tripFilter: BiquadFilterNode;
   private tripLfoGain: GainNode;
   private reverb: GainNode;
@@ -92,7 +93,10 @@ export class Techno {
     this.wall = ctx.createBiquadFilter();
     this.wall.type = 'lowpass';
     this.wall.frequency.value = 18000;
-    this.music.connect(this.tripFilter).connect(this.wall).connect(this.master);
+    // Stings (a lost horse head, #231) duck the whole music bus through here, past the wall filter,
+    // so they never fight setMix's volume automation.
+    this.stingDuck = gain(ctx, 1);
+    this.music.connect(this.tripFilter).connect(this.wall).connect(this.stingDuck).connect(this.master);
 
     // Trip LFO swings the filter. Depth grows with the trip.
     const lfo = ctx.createOscillator();
@@ -754,6 +758,132 @@ export class Techno {
     const t = this.ctx.currentTime;
     this.noiseHit(t, 0.018, 'highpass', 3200, 0.05, this.sfx);
     this.tone(t, open ? 1318.5 : 880, open ? 1318.5 : 880, 0.06, 0.045, 'sine', 0.12);
+  }
+
+  // ---------- stings (#231): head lost, K-hole, guide nudge ----------
+
+  /** Pull the music down for a sting, then let it back in. Only stings touch this node. */
+  private duckMusic(seconds: number, depth: number): void {
+    const t = this.ctx.currentTime;
+    const g = this.stingDuck.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(1, t);
+    g.linearRampToValueAtTime(depth, t + 0.04);
+    g.setTargetAtTime(1, t + seconds, 0.3);
+  }
+
+  /** One horn note: two detuned saws over a sub sine, through a soft lowpass. */
+  private horn(t: number, f: number, len: number, vol: number): void {
+    const ctx = this.ctx;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1100;
+    lp.Q.value = 1.2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.025);
+    g.gain.setValueAtTime(vol, t + len * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    for (const det of [-7, 6]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      o.detune.value = det;
+      o.connect(lp);
+      o.start(t);
+      o.stop(t + len + 0.05);
+    }
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.value = f / 2;
+    sub.connect(g);
+    lp.connect(g);
+    g.connect(this.sfx);
+    g.connect(gain(ctx, 0.45)).connect(this.reverb);
+    sub.start(t);
+    sub.stop(t + len + 0.05);
+  }
+
+  /** A horse head went with the van: a short sad two-note descending horn (Bb3 to G3), ducked under the music. */
+  sfxHeadLost(): void {
+    const t = this.ctx.currentTime;
+    this.duckMusic(1.3, 0.3);
+    this.horn(t, 233.08, 0.5, 0.16);
+    this.horn(t + 0.3, 196.0, 0.7, 0.16);
+  }
+
+  /** Falling into the K-hole: a pitch sweep down with a long reverb and delay tail, plus the tunnel rush. */
+  sfxKholeIn(): void {
+    const t = this.ctx.currentTime;
+    const len = 2.4;
+    const o = this.ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(1600, t);
+    o.frequency.exponentialRampToValueAtTime(48, t + len);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 5;
+    lp.frequency.setValueAtTime(7000, t);
+    lp.frequency.exponentialRampToValueAtTime(240, t + len);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.22, t + 0.06);
+    g.gain.setValueAtTime(0.22, t + len * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(lp).connect(g);
+    g.connect(this.sfx);
+    g.connect(gain(this.ctx, 1)).connect(this.reverb);
+    g.connect(gain(this.ctx, 0.6)).connect(this.delay);
+    o.start(t);
+    o.stop(t + len + 0.1);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 2;
+    bp.frequency.setValueAtTime(5200, t);
+    bp.frequency.exponentialRampToValueAtTime(300, t + len);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.exponentialRampToValueAtTime(0.12, t + 0.08);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(bp).connect(ng);
+    ng.connect(this.sfx);
+    ng.connect(gain(this.ctx, 0.7)).connect(this.reverb);
+    src.start(t, Math.random());
+    src.stop(t + len + 0.1);
+  }
+
+  /** Back out of the K-hole: a reverse-cymbal noise swell, opening into the full mix. */
+  sfxKholeOut(): void {
+    const t = this.ctx.currentTime;
+    const len = 1.9;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(300, t);
+    hp.frequency.exponentialRampToValueAtTime(9000, t + len);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + len * 0.8);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.25);
+    src.connect(hp).connect(g);
+    g.connect(this.sfx);
+    g.connect(gain(this.ctx, 0.8)).connect(this.reverb);
+    src.start(t, Math.random());
+    src.stop(t + len + 0.3);
+    // A rising sine underneath, so the return has a floor.
+    this.tone(t, 160, 640, len * 0.75, 0.07, 'sine', 0.5);
+  }
+
+  /** A regular nudges you over: a tiny friendly two-tone "hey" (E5 to A5). */
+  sfxNudge(): void {
+    const t = this.ctx.currentTime;
+    this.tone(t, 659.3, 659.3, 0.09, 0.07, 'triangle', 0.25);
+    this.tone(t + 0.12, 880, 880, 0.14, 0.07, 'triangle', 0.25);
   }
 
   /** A hoof bag: low heavy thud with a wobbling detune, like the floor gives way. */
