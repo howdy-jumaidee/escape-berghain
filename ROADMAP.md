@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status Sunday 29 Nov, 17:15 CET.** Verified against the code: spatial sound cues (`src/audio/cues.ts`), proximity glow (`src/fx/glow.ts`), fragment-scaled Philosopher (`by_fragments` tiers 0/1/3/5), the 5-minute sober-up steering ramp and 40 s start grace, and the darkroom labyrinth (`levels/darkroom.json`) are all landed, so they are removed from the nice-to-haves below. Remaining open items are filed as issues for Neon. `main` is at `f62dcf6` and live on https://escapeberghain.dev (Emma's rigged 929 KB `centaur.glb` player model landed in #211/#212). Unoptimized character PRs (#210 74 MB GLB, #213 150 MB+ raw FBX) were closed without merging. Today's cleanup pass strips unused code, redundant `horse_*.glb` startup 404s, and scratch files (`Claude outputs/`), adds a discreet GTA-style minimap behind a single `M` button, and overhauls NPC proximity/callout interactions. Next `src/ui/` and `src/audio/` tasks are handed off to Mistral (see `docs/handoff-mistral-2026-11-29.md`). Earlier detail in `docs/recaps/phase-4.md`.
+**Status Sunday 29 Nov, 19:30 CET.** Live on https://escapeberghain.dev: `main` was promoted at 16:45 (#253) with the closer chase cam (#252), save and continue (#250), woff2 fonts (#235) and the minimap polish (#222). Since then `dev` has the horse heads life bar rules (#259) and the toilet NPC stand-in models (#255). Tonight's batch (life bar, trippy bar, K-hole, guides, darkroom events, side quests) is being built by Neon and Mistral from `docs/handoff-batch-heads-khole-2026-11-29.md`. Every PR gets an Opus review on GitHub before Dee merges. Grok is off until Wednesday. Earlier detail in `docs/recaps/phase-4.md`.
 
 - Title screen: three-line goal (horse, five memories, back exit before you black out), a Controls toggle (WASD, Space, Q, E, V, M, N), and a separate Play button. In play, one fading line says the next step, a glass help box (H) shows tips and a memory checklist (#160, #170), and a single `M` button in the top-right corner toggles a discreet GTA-style minimap (`N` mutes audio).
 - Player model: Emma's rigged 31-bone centaur (`public/models/centaur.glb`, 929 KB) with procedural walk/stomp/head-bob/ragdoll animation (#211, #212) and a lightweight box fallback.
@@ -73,29 +73,44 @@ Each task belongs to one owner and one folder. Mistral's full brief lives in `do
 - [x] **Horse ragdoll collapse & brutalist concrete.** Loss sequences collapse onto brutalist procedural concrete floors
 - [x] **Overcrowded toilets, 4 live DJs & talk-back dialogue.** 17 NPCs with 66 talk-back choices and story flags (#207)
 
-## Next batch: life bar, K-hole, guides (Sunday 29 Nov, evening)
+## Tonight's batch: life bar, K-hole, guides, quests (Sunday 29 Nov, evening)
 
-Plan in `docs/handoff-batch-heads-khole-2026-11-29.md`. Grok is off until Wednesday.
+Plan in `docs/handoff-batch-heads-khole-2026-11-29.md`. Status as of 19:30. "Approved" means Opus approved it and it waits for Dee to merge into `dev`.
 
-- [ ] **Contracts and copy (Opus, #232, #233).** `heads`, `impounded` ending, K-hole and guide events, plus funnier memory lines
-- [ ] **Horse heads life bar (Mistral, #229, #230).** 3 heads, each animal control van ride costs one, zero is IMPOUNDED
-- [ ] **Trippy bar (Mistral, #230).** Visible trip meter. Mate drops it, hoof bags push it up
-- [ ] **K-hole (Neon, #226).** Trip at the top: you fall through a wormhole and wake on the dance floor
-- [ ] **Guide nudges (Neon, #227).** Stuck for 90 s? A regular walks over and points the way. Rationed for the map size
-- [ ] **Darkroom events (Neon, #228).** Flash, shadow dancer, whisper, stash, sleeper
-- [ ] **Audio stings (Mistral, #231)**
+**Merged into `dev`**
+- [x] **Contracts (Opus, #232, #247).** `heads`, `impounded` and `guest_list` endings, K-hole, guide, quest and `heads:claim` events
+- [x] **Copy (Opus, #233, #248).** Funnier memory lines, impounded ending, K-hole, guide, darkroom and every quest line
+- [x] **Horse heads rules (Mistral, #259).** Every van ride costs a head, zero is IMPOUNDED, heads saved with Continue
+- [x] **Toilet NPCs no longer grey boxes (Neon, #255).** Stand-in figures until Emma's models land
 
-## Quests and extras (filed, queued after the batch above)
+**Approved, waiting to merge (in this order)**
+- [ ] **K-hole wormhole (Neon, #262).** Trip at the top: spiral tunnel, wake on the dance floor at trip 30
+- [ ] **HUD: horse heads and trippy bar (Mistral, #269).** Top right next to N and M. Merge after #262. Close #260
+- [ ] **Audio stings (Mistral, #263).** Head lost horn, K-hole sweep, guide blip. Close #261
+- [ ] **Darkroom events (Neon, #271).** 16-bar flash, shadow dancer, whisper, stash, sleeper
+- [ ] **`quest:progress` contract (Opus, #268)**
 
-- [ ] **Bug: grey box toilet NPCs + bug bash (Neon, #236)**
-- [ ] **Contracts and copy (Opus, #247, #248).** Quest ids, `heads:claim`, `quest:done`, guest list ending, every quest line
-- [ ] **Quests (Mistral):** Mate run (#240), the ex (#241), lost socks (#244)
-- [ ] **Quests (Neon):** herd rescue (#242), guest list forger and ending (#243), toilet phone and pup leash (#238)
+**Changes requested, back with the builder**
+- [ ] **Guide nudges (Neon, #265).** Rebased; still walks through walls and counts refused nudges
+- [ ] **Herd rescue quest (Neon, #272).** Only arm after the herd sync, so it doesn't talk over the story step
+- [ ] **Mate run quest (Mistral, #264).** Make it a carry, fix the text index, add a callout
+- [ ] **The ex quest (Mistral, #266).** Fails before it starts, clashes with the philosopher's conversation
+- [ ] **Lost socks quest (Mistral, #267).** Text index, use `quest:progress` instead of localStorage, Continue keeps socks
+- [ ] **Speedrun timer (Mistral, #270).** Best time only for real escapes, not Continue, no Daily button yet
+
+**Not started**
+- [ ] **More animal control and the stomp shove (Neon, #254).** 6 guards (one upstairs), stomp behind them to shove them 3 m
+- [ ] **Guest list forger and ending (Neon, #243)**
+- [ ] **Toilet phone and pup leash quests (Neon, #238)**
 - [ ] **Comic fight mode (Neon, #239).** Buck the torch away, shove-off in the toilet queue
 - [ ] **Sunday sunlight (Neon, #245)**
-- [ ] **Speedrun timer and daily seed (Mistral + Neon, #246)**
+- [ ] **Daily seed (Neon, #246)**
 - [ ] **Roof terrace top floor (Neon + Emma, #237).** Needs a roof zone contract from Opus first
 - [ ] **DJ battle (#221)**
+
+**Bugs filed by the bug bash**
+- [ ] **favicon 404 on every load (#257)**
+- [ ] **N mute before audio starts doesn't toggle (#256)**
 
 ## Next: nice-to-haves
 
@@ -106,10 +121,10 @@ Each one is an issue for one model, in its own folder.
 - [x] **Berliner dark club cast, rare unicorns & Berghain haze.** Real shirtless/leather Berliner NPCs and crowd, horses/donkeys/rare unicorns with Space clarity blessing, fog-machine smoke clouds, hoof stomp shockwave, and comedy dialogue pass (#102, #105)
 - [x] **Interactive talk-back NPCs, rare creatures, GPU crowd & live DJs.** Talk-back choices with real gameplay help, Lemur/Chimp/Panda/Ghoul sightings, 11-bone NPC techno dance + GPU vertex-shader crowd, horse ragdoll collapse on loss, brutalist concrete textures, overcrowded toilets, and 4 live DJs
 - [ ] **Custom donkey & unicorn 3D assets.** Swap procedural equine heads for downloaded donkey and unicorn models once dropped in `~/Downloads` (issue filed for Neon; coordinate with Emma on `public/models/`)
-- [ ] **Convert fonts to woff2 (Mistral, #73).** Replace 125 KB `.ttf` with `.woff2` for a smaller first load
+- [x] **Convert fonts to woff2 (#73, #235).** Fragment Mono served as `.woff2` with `.ttf` fallback
 - [x] **Mobile touch controls.** Landscape play with rotate-to-play poster and frosted-glass touch pills (#193, #197)
-- [ ] **Save and continue (Mistral).** Persist the run to localStorage (memories found, trip, story flags, zone, position), autosaved on each memory and each zone change, with a Continue button on the title screen next to Play and a small reset-save line
-- [ ] **Minimap & audio polish (Mistral).** Subtle click sound on `M` map toggle, discreet desktop `N` mute indicator pill next to `M`, and optional minimap zone legend tooltip
+- [x] **Save and continue (#215, #250).** Autosave to localStorage, Continue next to Play, a reset-save line. Horse heads saved too (#259)
+- [x] **Minimap & audio polish (#216, #222).** Click on `M`, `N` mute pill next to `M`, zone legend
 - [ ] **Unlockable skins for the horse.** Beat an ending or find a secret to unlock a look (unicorn horn after the blessing, donkey ears, etc.), picked on the title screen and stored in the same save.
 - [ ] **DJ battle.** A beat-matching stomp-off against a live DJ at the booth: land E on the beat to take rounds, miss and the crowd boos. Survive three rounds for a secret reward or a new ending.
 
