@@ -5,11 +5,15 @@ import { bus, state, cellCenter, FLOOR_HEIGHT, BeatCounter, lock, unlock, type N
 import { placeModel, loadModel } from '../look/models';
 import { level, npcText } from '../data';
 import { Crowd, type Spot } from './crowd';
+import { startMateRun } from './quests/mate_run';
 import { Djs } from './djs';
 import { RareCreatures } from './specials';
+import { startTheEx } from './quests/the_ex';
 import { animateCharacter, bindRig, type DanceArchetype } from './motion';
 import { startGuestList, grantGuestStamp } from './quests/guest_list';
 import { startHerdRescue } from './quests/herd_rescue';
+import { startToiletPhone } from './quests/toilet_phone';
+import { startPupLeash } from './quests/pup_leash';
 
 const TALK_RANGE = 4.6;
 /** Room the crowd gives a conversation. The camera sits 2.25 m from the face, so this covers the whole line. */
@@ -318,6 +322,8 @@ export class Npcs {
     for (const { id, cell } of level.npcs) this.spawn(id, cell[0], cell[1]);
     startGuestList();
     startHerdRescue(this.root, this.npcs.find((n) => n.id === 'herd'));
+    startToiletPhone(this.root);
+    startPupLeash(this.root, this.npcs.find((n) => n.id === 'pup'));
 
     // The crowd fills everything else. Keep clear of NPCs, pickups, doors and the start.
     const avoid: Spot[] = this.npcs.map((n) => ({ x: n.pos.x, z: n.pos.z, r: n.id === 'herd' ? 3.4 : n.id === 'leather_choir' ? 3 : 1.6 }));
@@ -339,6 +345,8 @@ export class Npcs {
     this.root.add(this.crowd.root);
     this.root.add(this.djs.root);
     this.root.add(this.specials.root);
+    startMateRun(this.crowd);
+    startTheEx();
 
     bus.on('player:moved', ({ x, z }) => {
       this.player.set(x, 0, z);

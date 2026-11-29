@@ -9,6 +9,7 @@ import { buildLevel, resolveCircle, type BuiltLevel } from './level';
 import { buildGalleries, type Galleries } from './galleries';
 import { buildPanorama, type Panorama } from './panorama';
 import { Darkroom } from './darkroom';
+import { startLostSocks } from './quests/lost_socks';
 import { isDailySeed, dailyPick, FRAGMENT_1_CANDIDATES, FRAGMENT_3_CANDIDATES } from './seed';
 import { Patrols } from './patrols';
 
@@ -120,6 +121,7 @@ export class World {
     // The darkroom maze behind the toilets, through the door cell [16, 6].
     this.darkroom = new Darkroom();
     this.root.add(this.darkroom.root);
+    startLostSocks(this.root);
 
     const daily = isDailySeed();
     const frag1Cells = daily ? [dailyPick(FRAGMENT_1_CANDIDATES, 1)] : (this.level.cells.get('fragment_1') ?? []);
@@ -226,6 +228,9 @@ export class World {
     });
     bus.on('riddle:answered', ({ correct }) => {
       if (correct) this.openGate();
+    });
+    bus.on('quest:done', ({ id }) => {
+      if (id === 'toilet_phone') this.openGate();
     });
     bus.on('herd:synced', () => this.showTicketBeam());
     bus.on('fragment:found', ({ id }) => {

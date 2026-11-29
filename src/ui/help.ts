@@ -57,7 +57,8 @@ export function startHelp(root: HTMLElement): void {
   wrap.appendChild(tab);
 
   const tips = list('story:help.tips');
-  const hints = list('story:help.hints');
+  // Daily run (?seed=daily, #308): vague hints that name no fixed spot.
+  const hints = list(new URLSearchParams(location.search).get('seed') === 'daily' ? 'story:help.hints_daily' : 'story:help.hints');
   const foundTag = t('story:help.found');
   const recoveredWord = t('story:help.recovered');
   // Checklist rows in order; row i is fragment i + 1.
@@ -67,6 +68,24 @@ export function startHelp(root: HTMLElement): void {
     const nameEl = el('span', 'name', row);
     nameEl.textContent = name;
     return { row, mark, nameEl, name };
+  });
+  // Lost-socks quest (#244): a small count line under the memories, only after the first sock.
+  // The quest system reports progress on the bus (quest:progress, contracts #268).
+  const socksLine = el('div', 'eb-help-socks', panel);
+  socksLine.style.display = 'none';
+  const paintSocks = (n: number, of: number) => {
+    if (n <= 0) {
+      socksLine.style.display = 'none';
+      return;
+    }
+    socksLine.style.display = '';
+    socksLine.textContent = `${t('story:quests.lost_socks.label')} ${n}/${of}`;
+  };
+  bus.on('quest:progress', ({ id, n, of }) => {
+    if (id === 'lost_socks') paintSocks(n, of);
+  });
+  bus.on('quest:done', ({ id }) => {
+    if (id === 'lost_socks') socksLine.style.display = 'none';
   });
   const total = rows.length;
 
@@ -92,7 +111,7 @@ export function startHelp(root: HTMLElement): void {
       if (!isFound && next < 0) next = i;
     });
     count.textContent = `${Math.min(state.fragments.length, total)} / ${total} ${recoveredWord}`;
-    mission.textContent = next < 0 || allFound() ? t('story:help.mission_done') : (hints[next] ?? t('story:help.mission'));
+    mission.textContent = next < 0 || allFound() ? t('story:help.mission_done') : (hints[next] || t('story:help.mission'));
   };
 
   const setOpen = (v: boolean) => {

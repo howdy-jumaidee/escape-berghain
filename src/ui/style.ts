@@ -114,11 +114,12 @@ export const css = /* css */ `
   color: var(--text-2); text-shadow: var(--legible); }
 .eb-help-mission { margin-bottom: var(--s-2); color: var(--text-2); }
 .eb-help-list { display: grid; gap: 0; }
+.eb-help-socks { margin-top: var(--s-2); font: 400 var(--t-xs)/1.45 var(--mono); color: var(--text-3); }
 .eb-help-item { display: flex; gap: var(--s-1); align-items: baseline; font: 400 var(--t-xs)/1.45 var(--mono);
   color: var(--text-2); text-shadow: var(--legible); }
 .eb-help-item .tick { flex: none; width: 1ch; text-align: center; }
 .eb-help-item.done { color: var(--text-1); }
-.eb-help.tips .eb-help-kicker, .eb-help.tips .eb-help-mission, .eb-help.tips .eb-help-list, .eb-help.tips .eb-help-count { display: none; }
+.eb-help.tips .eb-help-kicker, .eb-help.tips .eb-help-mission, .eb-help.tips .eb-help-list, .eb-help.tips .eb-help-count, .eb-help.tips .eb-help-socks { display: none; }
 .eb-help:not(.tips) .eb-help-tip { display: none; }
 /* Closed: only a tiny clickable tab in the same corner. */
 .eb-help-tab { all: unset; box-sizing: border-box; display: none; pointer-events: auto; cursor: pointer;
@@ -232,14 +233,13 @@ export const css = /* css */ `
 .eb-fade { position: absolute; inset: 0; z-index: 3; background: #000; opacity: 0; transition: opacity 0.6s; }
 .eb-fade.on { opacity: 1; }
 
-/* Endings. Rhythm: title, 24, text, 48, credits, 32, retry. */
+/* Endings. Rhythm: title, 24, text, 32, retry. */
 .eb-end { position: absolute; inset: 0; z-index: 10; background: rgba(0,0,0,0.94); display: grid; place-items: center; text-align: center;
   padding: var(--s-5) var(--s-4); opacity: 0; transition: opacity 1.4s; pointer-events: none; }
 .eb-end.on { opacity: 1; pointer-events: auto; }
 .eb-end h1 { margin: 0; font: 400 clamp(36px, 7vw, 72px)/var(--lh-tight) var(--mono); letter-spacing: 0.06em; }
 .eb-end p { max-width: min(var(--measure), 100%); margin: var(--s-5) auto 0; font: 400 var(--t-md)/var(--lh-body) var(--mono); color: var(--text-2);
   text-wrap: balance; }
-.eb-credits { margin-top: var(--s-7); font: 400 var(--t-xs)/2 var(--mono); color: var(--text-3); }
 .eb-retry { margin-top: var(--s-6); font: 400 var(--t-sm) var(--mono); color: var(--text-1); cursor: pointer; pointer-events: auto; }
 
 /* Interactive targets for touch tapping. */
@@ -437,7 +437,10 @@ html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: v
   .eb-end { padding: var(--s-3) var(--s-4); overflow-y: auto; }
   .eb-end h1 { font-size: clamp(28px, 6vw, 44px); }
   .eb-end p { margin-top: var(--s-3); font-size: var(--t-sm); }
-  .eb-credits { margin-top: var(--s-4); line-height: 1.5; }
   .eb-retry { margin-top: var(--s-3); }
 }
+
+/* Speedrun timer line on end cards + the Daily run button on the title (#246). */
+.eb-speedrun { margin-top: var(--s-5); font: 400 var(--t-sm)/var(--lh-body) var(--mono); color: var(--text-2); text-shadow: var(--legible); }
+.eb-daily { margin-left: var(--s-2); }
 `;

@@ -50,6 +50,7 @@ export function startAudio(): void {
     if (music) return;
     try {
       music = new Techno();
+      music.muted = muted; // a mute pressed before the first sound carries over (#256)
       const m = music;
       m.onBeat = (n, audioTime) => {
         cues.beat(audioTime);
@@ -85,9 +86,11 @@ export function startAudio(): void {
   });
 
   addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyN' || e.repeat || !music) return;
+    if (e.code !== 'KeyN' || e.repeat) return;
+    // Toggle even before the engine exists (#256): the strike style shows now, and the state
+    // applies to the Techno when it is created on game:start.
     muted = !muted;
-    music.muted = muted;
+    if (music) music.muted = muted;
     // The desktop N pill (and its strike style) reads this class, so the button and the sound never disagree.
     document.documentElement.classList.toggle('eb-muted', muted);
   });
