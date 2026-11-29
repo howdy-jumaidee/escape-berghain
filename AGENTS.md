@@ -74,6 +74,19 @@ Review checklist:
 
 Merge style: squash merge into `dev`. Delete the branch after.
 
+## When a builder runs out of quota
+
+Neon, Mistral and Grok all have usage limits. When one runs out, the others keep the queue moving.
+
+- **Claim before you start.** Comment `Claimed by <name>` on the issue (or the PR you're fixing) when you start, so nobody doubles up. Re-read this file at the start of every queue loop.
+- **Out of quota mid-task:** push what you have to your branch as a draft commit if you still can. Nothing else is needed; the claim goes stale on its own.
+- **Stale claim = up for grabs.** If an issue has a claim but no pushed commit for **45 minutes**, or a "changes needed" review has had no push for **45 minutes**, another builder whose own queue is empty may take it over: comment `Taking over from <name> (stale)`, continue on the same branch if one exists, and say so in the PR.
+- **One at a time, then hand back.** A stand-in only holds **one** taken-over task at a time and finishes it (PR opened, or the review fix pushed). It never re-labels the issue: labels stay with the original owner (`gemini`, `mistral`). After finishing, the stand-in goes back to its own queue first and only takes another stale task if its own queue is empty.
+- **The owner comes back:** when the original builder has quota again, it works its own labelled issues as usual and simply skips anything with a fresh `Taking over` comment (pushed in the last 45 minutes). Everything else is theirs again automatically.
+- **Folders still apply.** A takeover never touches a folder the new builder is banned from (Mistral never edits `src/player/`, `src/fx/` or `src/look/`). Leave those for the original owner.
+- **Reviews:** if Neon is out, Mistral's PRs wait. After 45 minutes without a Neon review, Opus reviews and merges them. Nobody reviews their own work.
+- **Everyone out:** the queue waits on GitHub. Nobody needs to do anything; the loops pick it up when quotas reset.
+
 ## Promoting dev to main
 
 Opus promotes `dev` to `main` when a planned batch is merged and `dev` builds and boots clean (a short smoke test: title, play, one catch, no console errors). Dee doesn't need to say "go live" each time. Vercel deploys production.
