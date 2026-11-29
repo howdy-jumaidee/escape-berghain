@@ -776,6 +776,83 @@ export class Techno {
     o.stop(t + 0.75);
   }
 
+  /** Briefly dip the music bed so a sting sits under it, then let it back in. */
+  duckMusic(seconds: number): void {
+    const t = this.ctx.currentTime;
+    const cur = this.music.gain.value;
+    this.music.gain.cancelScheduledValues(t);
+    this.music.gain.setTargetAtTime(cur * 0.35, t, 0.04);
+    this.music.gain.setTargetAtTime(cur, t + seconds, 0.25);
+  }
+
+  /** A horse head lost: a short sad two-note horn, descending, ducked under the music. Issue #231. */
+  sfxHeadLost(): void {
+    const t = this.ctx.currentTime;
+    this.duckMusic(1.1);
+    this.tone(t, 196, 196, 0.24, 0.11, 'sawtooth');
+    this.tone(t + 0.24, 146.8, 146.8, 0.42, 0.12, 'sawtooth');
+    this.tone(t, 392, 392, 0.24, 0.05, 'sine');
+    this.tone(t + 0.24, 293.7, 293.7, 0.42, 0.05, 'sine');
+  }
+
+  /** Into the K-hole: falling pitch sweep with reverb, then a muffled kick for the length of the tunnel. #231 */
+  sfxKholeIn(): void {
+    const t = this.ctx.currentTime;
+    const beat = 60 / BPM;
+    this.duckMusic(beat * 4.5);
+    // Falling sweep.
+    this.tone(t, 900, 65, 1.8, 0.22, 'sawtooth', 0.9);
+    this.tone(t, 450, 48, 1.8, 0.1, 'square', 0.5);
+    // Noise rushing down with it.
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(6000, t);
+    bp.frequency.exponentialRampToValueAtTime(240, t + 1.7);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.16, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+    src.connect(bp).connect(g).connect(this.sfx);
+    g.connect(gain(ctx, 0.6)).connect(this.reverb);
+    src.start(t, Math.random());
+    src.stop(t + 1.9);
+    // Muffled kick for the tunnel: four soft thumps on the beat clock.
+    for (let i = 0; i < 4; i++) this.tone(t + 0.15 + i * beat, 95, 42, 0.22, 0.26, 'sine');
+  }
+
+  /** Out of the K-hole: a reverse cymbal swelling into the full mix. Issue #231. */
+  sfxKholeOut(): void {
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    this.duckMusic(0.2);
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 4200;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.2, t + 0.85);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.05);
+    src.connect(hp).connect(g).connect(this.sfx);
+    g.connect(gain(ctx, 0.5)).connect(this.reverb);
+    src.start(t, Math.random());
+    src.stop(t + 1.1);
+    // Full mix back in with a clean kick.
+    this.tone(t + 0.9, 120, 50, 0.3, 0.3, 'sine');
+  }
+
+  /** The walking regular nudges you: a tiny friendly "hey" blip. Issue #231. */
+  sfxNudge(): void {
+    const t = this.ctx.currentTime;
+    this.tone(t, 1046.5, 1046.5, 0.07, 0.045, 'sine');
+    this.tone(t + 0.09, 1318.5, 1318.5, 0.09, 0.04, 'sine');
+  }
+
   private tone(t: number, f0: number, f1: number, len: number, vol: number, type: OscillatorType, verb = 0): void {
     const ctx = this.ctx;
     const o = ctx.createOscillator();

@@ -36,6 +36,13 @@ export function startAudio(): void {
   bus.on('unicorn:near', ({ near }) => {
     if (near) cues.unicorn();
   });
+  // Stings (#231): head lost, K-hole in/out, guide nudge. All through the music's sfx bus, so N mute covers them.
+  bus.on('heads:changed', ({ delta }) => {
+    if (delta < 0) music?.sfxHeadLost();
+  });
+  bus.on('khole:in', () => music?.sfxKholeIn());
+  bus.on('khole:out', () => music?.sfxKholeOut());
+  bus.on('guide:nudge', () => music?.sfxNudge());
 
   // ?debug: peak meter on the master, so clipping is measurable in the console: ebAudio()
   if (debug.on) (window as unknown as { ebAudio: () => number }).ebAudio = () => music?.level() ?? 0;
