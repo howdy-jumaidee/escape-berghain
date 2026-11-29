@@ -9,7 +9,7 @@ import { playIntro } from './intro';
 import { startHelp } from './help';
 import { startMap } from './map';
 import { startTouch } from './touch';
-import { startSpeedrun, addDailyButton } from './speedrun';
+import { startSpeedrun, addDailyButton, runFlags } from './speedrun';
 import { headRow } from './hud';
 import { readTitleSave, hasSaveProgress, clearTitleSave, type TitleSave } from './save';
 
@@ -515,6 +515,7 @@ export function startUi(): void {
   const onContinue = (e: Event) => {
     e.preventDefault();
     e.stopPropagation();
+    runFlags.continued = true;
     go(canContinue ? titleSave : null);
   };
   const onResetSave = (e: Event) => {

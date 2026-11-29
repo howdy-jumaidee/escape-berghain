@@ -2,23 +2,29 @@
 // Every end card shows the run time (mm:ss.cc) and the best time from localStorage, plus a
 // new-best line when beaten. Also the title screen "Daily run" button (?seed=daily, the seed
 // itself is Neon's half in src/world). Text keys: story:speedrun.*.
-import { bus, state } from '../contracts';
+import { bus, state, type EndingId } from '../contracts';
+import { debug } from '../data';
 import { t } from './text';
 
-const BEST_KEY = 'eb_best_ms';
+/** Set by the title screen when the run is a Continue, not a fresh start. */
+export const runFlags = { continued: false };
 
-function readBest(): number | null {
+/** Only real escapes set a best time, keyed per ending so categories don't share one. */
+const BEST_ENDINGS: readonly EndingId[] = ['full_memory', 'secret_dj', 'guest_list'];
+const bestKey = (ending: EndingId) => `eb_best_ms_${ending}`;
+
+function readBest(ending: EndingId): number | null {
   try {
-    const v = Number(window.localStorage.getItem(BEST_KEY));
+    const v = Number(window.localStorage.getItem(bestKey(ending)));
     return Number.isFinite(v) && v > 0 ? v : null;
   } catch {
     return null;
   }
 }
 
-function writeBest(ms: number): void {
+function writeBest(ending: EndingId, ms: number): void {
   try {
-    window.localStorage.setItem(BEST_KEY, String(Math.round(ms)));
+    window.localStorage.setItem(bestKey(ending), String(Math.round(ms)));
   } catch {
     /* private mode: best just isn't stored */
   }
@@ -43,13 +49,16 @@ export function startSpeedrun(root: HTMLElement): void {
     done = false;
   });
 
-  bus.on('ending:show', () => {
+  bus.on('ending:show', ({ ending }) => {
     if (!startAt || done) return;
     done = true;
     const ms = performance.now() - startAt;
-    const best = readBest();
-    const newBest = best === null || ms < best;
-    if (newBest) writeBest(ms);
+    // The time shows on every card, but only a real escape (or a continued run's display-only
+    // time) touches the best. Continued runs never save or compare a best.
+    const scores = !runFlags.continued && BEST_ENDINGS.includes(ending);
+    const best = scores ? readBest(ending) : null;
+    const newBest = scores && (best === null || ms < best);
+    if (newBest) writeBest(ending, ms);
     // showEnd rebuilds the card on the same event; append after it.
     window.setTimeout(() => {
       const end = root.querySelector('.eb-end.on');
@@ -59,8 +68,10 @@ export function startSpeedrun(root: HTMLElement): void {
       const div = document.createElement('div');
       div.className = 'eb-speedrun';
       const lines = [`${t('story:speedrun.time')} ${formatMs(ms)}`];
-      lines.push(`${t('story:speedrun.best')} ${formatMs(newBest ? ms : best ?? ms)}`);
-      if (newBest) lines.push(t('story:speedrun.new_best'));
+      if (scores) {
+        lines.push(`${t('story:speedrun.best')} ${formatMs(newBest ? ms : best ?? ms)}`);
+        if (newBest) lines.push(t('story:speedrun.new_best'));
+      }
       div.textContent = lines.join(' · ');
       const credits = box.querySelector('.eb-credits');
       if (credits) box.insertBefore(div, credits);
@@ -71,6 +82,8 @@ export function startSpeedrun(root: HTMLElement): void {
 
 /** Title screen "Daily run" button: reloads with ?seed=daily so the world's daily seed applies. */
 export function addDailyButton(actions: HTMLElement): void {
+  // Neon's seed half of #246 isn't merged yet, so the button only shows with ?debug.
+  if (!debug.on) return;
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'eb-toggle eb-daily';
@@ -79,7 +92,7 @@ export function addDailyButton(actions: HTMLElement): void {
     e.preventDefault();
     e.stopPropagation();
     const url = new URL(location.href);
-    url.search = '?seed=daily';
+    url.searchParams.set('seed', 'daily');
     location.href = url.toString();
   });
   actions.appendChild(btn);
