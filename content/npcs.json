@@ -444,7 +444,8 @@
       {
         "id": "sober",
         "text": "Do I look sober enough to leave?",
-        "reply": "You have four legs and zero pants. You fit right in."
+        "reply": "You have four legs and zero pants. You fit right in.",
+        "effect": "stamp"
       },
       {
         "id": "weird",
@@ -480,7 +481,8 @@
       {
         "id": "unicorn",
         "text": "What's the deal with the unicorns?",
-        "reply": "Four of them hide on the dance floor. Press Space next to one and thank me later, darling."
+        "reply": "Four of them hide on the dance floor. Press Space next to one and thank me later, darling.",
+        "effect": "stamp"
       },
       {
         "id": "shortcut",
@@ -718,7 +720,8 @@
         "id": "strobe",
         "text": "Is the strobe trick real?",
         "reply": "Dead real. Stand still in a strobe, the torches miss you. Ask the herd.",
-        "reply_used": "Still real. Still physics."
+        "reply_used": "Still real. Still physics.",
+        "effect": "stamp"
       },
       {
         "id": "weird",

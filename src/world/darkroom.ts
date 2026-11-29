@@ -26,6 +26,9 @@ export const darkroomData = darkroomJson as unknown as DarkroomData;
 
 /** Beats between wall swaps. */
 const SWAP_EVERY = 4;
+/** Beats between darkroom strobe flashes (16 bars = 64 beats). */
+const FLASH_EVERY = 64;
+const FLASH_SECONDS = 0.35;
 /** How long a shifter takes to slide up or down, seconds. */
 const SLIDE_SECONDS = 0.3;
 /** A wall never rises within this many metres of the horse's centre (the horse is long). */
@@ -35,7 +38,25 @@ const GLOW_FLOOR = 0.2;
 /** Trip at which the maze is fully lit. */
 const GLOW_FULL_TRIP = 75;
 const CLUE_RANGE = 2.2;
+const SLEEPER_RANGE = 2.4;
 const EXIT_RANGE = 2.4;
+/** Shadow dancer roam speed, brush radius and cooldown (issue #228). */
+const SHADOW_SPEED = 3.2;
+const SHADOW_BRUSH_RANGE = 1.5;
+const SHADOW_COOLDOWN_S = 20;
+const SHADOW_TRIP = 5;
+/** Whisper triggers after standing still this many seconds inside the maze. */
+const WHISPER_STILL_S = 6;
+const WHISPER_COOLDOWN_S = 30;
+/** Verified dead-end tiles in levels/darkroom.json for stash + sleeper. */
+const STASH_MATE_TILE: [number, number] = [1, 5];
+const STASH_BAG_TILE: [number, number] = [9, 9];
+const SLEEPER_TILE: [number, number] = [5, 5];
+/** Static-wall-free patrol loop sweeping the central darkroom corridors. */
+const SHADOW_LOOP: [number, number][] = [
+  [3, 7], [3, 3], [7, 3], [7, 11], [15, 11], [15, 5], [13, 5], [13, 7],
+  [15, 7], [15, 11], [7, 11], [7, 3], [3, 3], [3, 11], [5, 11], [3, 11],
+];
 /** Memories needed before the staff door opens. */
 const EXIT_MEMORIES = 3;
 
@@ -43,6 +64,9 @@ const EXIT_MEMORIES = 3;
 const WALL_GLOW = 0x5a1a8c;
 const SHIFT_GLOW = 0x8c1030;
 const FLOOR_GLOW = 0x3a0f52;
+const FLASH_WALL = new THREE.Color(0xeef2ff);
+const FLASH_SHIFT = new THREE.Color(0xffccd6);
+const FLASH_FLOOR = new THREE.Color(0xd8e0f0);
 const CLUE_GLOW = 0x7a3ab0;
 const STAMP_GLOW = 0xa0183c;
 const EXIT_GLOW = 0xa01428;
@@ -211,6 +235,22 @@ export class Darkroom {
   private clueMat: THREE.MeshStandardMaterial;
   private stampMat: THREE.MeshStandardMaterial;
   private exitMat: THREE.MeshStandardMaterial;
+  // Issue #228 events: 16-bar strobe flash, shadow dancer, stand-still whisper, dead-end stash & sleeper.
+  private flashLeft = 0;
+  private flashSeen = false;
+  private flashLight: THREE.PointLight;
+  private shadowGroup: THREE.Group;
+  private shadowWaypoints: { x: number; z: number }[] = [];
+  private shadowLeg = 0;
+  private shadowAt = -999;
+  private shove = new THREE.Vector2();
+  private shoveLeft = 0;
+  private lastStillPos = new THREE.Vector2(-999, -999);
+  private stillSeconds = 0;
+  private whisperAt = -999;
+  private sleeper: { x: number; z: number; chest: THREE.Mesh } | null = null;
+  private stashSpawned = false;
+  private stashPoints: { item: 'mate' | 'bag'; x: number; z: number }[] = [];
 
   constructor() {
     this.root.name = 'darkroom';
@@ -313,10 +353,35 @@ export class Darkroom {
 
     this.addDoorway();
 
+    // Flash strobe light (normally off; fires 0.35 s every 64 beats while inside).
+    this.flashLight = new THREE.PointLight(0xeef4ff, 0, 28, 1.4);
+    this.flashLight.position.set((this.minX + this.maxX) / 2, H - 0.5, (this.minZ + this.maxZ) / 2);
+    this.root.add(this.flashLight);
+
+    // Shadow dancer roaming the corridors on a continuous loop.
+    this.shadowWaypoints = SHADOW_LOOP.map(([c, r]) => center(c, r));
+    this.shadowGroup = this.buildShadowDancer();
+    if (this.shadowWaypoints.length) {
+      this.shadowGroup.position.set(this.shadowWaypoints[0].x, 0, this.shadowWaypoints[0].z);
+    }
+    this.root.add(this.shadowGroup);
+
+    // Dead-end stash coordinates (spawned via item:spawn once gameplay starts so World is listening).
+    const matePt = center(STASH_MATE_TILE[0], STASH_MATE_TILE[1]);
+    const bagPt = center(STASH_BAG_TILE[0], STASH_BAG_TILE[1]);
+    this.stashPoints = [
+      { item: 'mate', x: matePt.x, z: matePt.z },
+      { item: 'bag', x: bagPt.x, z: bagPt.z },
+    ];
+
+    // Sleeping raver slumped in a dead end; Space gives a snoring exit hint.
+    this.addSleeper(SLEEPER_TILE[0], SLEEPER_TILE[1], center);
+
     bus.on('player:moved', ({ x, z }) => this.player.set(x, 0, z));
     bus.on('beat', ({ n }) => {
       this.pulse = 1;
       if (n % SWAP_EVERY === 0) this.swap();
+      if (n > 0 && n % FLASH_EVERY === 0) this.triggerFlash();
     });
     this.applyGlow();
   }
@@ -329,13 +394,18 @@ export class Darkroom {
   /** Collision for the horse. Cheap when the horse is nowhere near. Mutates pos. */
   resolve(pos: THREE.Vector3, radius: number): void {
     if (!this.contains(pos.x, pos.z, radius + 1)) return;
+    if (this.shoveLeft > 0) {
+      pos.x += this.shove.x * 0.045;
+      pos.z += this.shove.y * 0.045;
+    }
     resolveCircle(this.colliders, pos, radius);
   }
 
-  /** Something here answers Space: a clue or the exit door. */
+  /** Something here answers Space: a clue, the sleeper, or the exit door. */
   near(x: number, z: number): boolean {
     if (!this.contains(x, z, 1)) return false;
     for (const c of this.clues) if (Math.hypot(c.x - x, c.z - z) < CLUE_RANGE) return true;
+    if (this.sleeper && Math.hypot(this.sleeper.x - x, this.sleeper.z - z) < SLEEPER_RANGE) return true;
     return !!this.exit && Math.hypot(this.exit.x - x, this.exit.z - z) < EXIT_RANGE;
   }
 
@@ -344,6 +414,10 @@ export class Darkroom {
     if (!this.contains(x, z, 1)) return false;
     if (this.exit && Math.hypot(this.exit.x - x, this.exit.z - z) < EXIT_RANGE) {
       this.tryExit();
+      return true;
+    }
+    if (this.sleeper && Math.hypot(this.sleeper.x - x, this.sleeper.z - z) < SLEEPER_RANGE) {
+      bus.emit('ui:say', { key: 'story:darkroom.events.sleeper', seconds: 6 });
       return true;
     }
     let best: Clue | null = null;
@@ -362,11 +436,28 @@ export class Darkroom {
 
   update(dt: number): void {
     this.t += dt;
+    if (!this.stashSpawned && state.started) {
+      this.stashSpawned = true;
+      for (const s of this.stashPoints) bus.emit('item:spawn', { item: s.item, x: s.x, z: s.z });
+    }
     const p = this.player;
     const inside = this.contains(p.x, p.z);
     if (inside && !this.entered && state.started && !state.ending) {
       this.entered = true;
       this.say('story:darkroom.enter', 5);
+    }
+
+    if (this.flashLeft > 0) {
+      this.flashLeft = Math.max(0, this.flashLeft - dt);
+      this.flashLight.position.set(p.x, this.wallHeight - 0.5, p.z);
+    }
+    if (this.shoveLeft > 0) this.shoveLeft = Math.max(0, this.shoveLeft - dt);
+
+    this.updateShadowDancer(dt, inside);
+    this.updateWhisper(dt, inside);
+    if (this.sleeper) {
+      // Gentle snoring chest rise on the beat.
+      this.sleeper.chest.scale.y = 1 + Math.sin(this.t * 2.2) * 0.08 + this.pulse * 0.06;
     }
 
     this.pulse = Math.max(0, this.pulse - dt * 4);
@@ -423,19 +514,150 @@ export class Darkroom {
     mesh.instanceMatrix.needsUpdate = true;
   }
 
-  /** Glow follows the trip, with a small kick on every beat. Never fully dark. */
+  /** Glow follows the trip, with a small kick on every beat and a white strobe on 16-bar flashes. */
   private applyGlow(): void {
     const trip = Math.min(1, Math.max(0, state.trip / Math.min(TRIP_MAX, GLOW_FULL_TRIP)));
     const lit = GLOW_FLOOR + (1 - GLOW_FLOOR) * trip;
     const kick = 1 + this.pulse * 0.18;
-    this.wallMat.emissiveIntensity = lit * WALL_PEAK * kick;
-    this.shiftMat.emissiveIntensity = lit * WALL_PEAK * (1 + this.pulse * 0.35);
-    this.floorMat.emissiveIntensity = lit * FLOOR_PEAK * kick;
+    const flash = this.flashLeft > 0 ? Math.min(1, this.flashLeft / FLASH_SECONDS) : 0;
+
+    if (flash > 0) {
+      this.wallMat.emissive.setHex(WALL_GLOW).lerp(FLASH_WALL, flash * 0.85);
+      this.shiftMat.emissive.setHex(SHIFT_GLOW).lerp(FLASH_SHIFT, flash * 0.85);
+      this.floorMat.emissive.setHex(FLOOR_GLOW).lerp(FLASH_FLOOR, flash * 0.8);
+      this.wallMat.emissiveIntensity = Math.max(lit * WALL_PEAK * kick, 1.55 * flash);
+      this.shiftMat.emissiveIntensity = Math.max(lit * WALL_PEAK, 1.85 * flash);
+      this.floorMat.emissiveIntensity = Math.max(lit * FLOOR_PEAK * kick, 1.15 * flash);
+      this.flashLight.intensity = 18 * flash;
+    } else {
+      this.wallMat.emissive.setHex(WALL_GLOW);
+      this.shiftMat.emissive.setHex(SHIFT_GLOW);
+      this.floorMat.emissive.setHex(FLOOR_GLOW);
+      this.wallMat.emissiveIntensity = lit * WALL_PEAK * kick;
+      this.shiftMat.emissiveIntensity = lit * WALL_PEAK * (1 + this.pulse * 0.35);
+      this.floorMat.emissiveIntensity = lit * FLOOR_PEAK * kick;
+      this.flashLight.intensity = 0;
+    }
+
     // Clues and the exit stay a bit easier to spot than the walls, even sober.
     const clueLit = 0.4 + 0.6 * lit;
     this.clueMat.emissiveIntensity = clueLit * CLUE_PEAK;
     this.stampMat.emissiveIntensity = clueLit * CLUE_PEAK;
     this.exitMat.emissiveIntensity = clueLit * WALL_PEAK * (1 + this.pulse * 0.25);
+  }
+
+  private triggerFlash(): void {
+    if (!state.started || state.ending || !this.contains(this.player.x, this.player.z)) return;
+    this.flashLeft = FLASH_SECONDS;
+    if (!this.flashSeen) {
+      this.flashSeen = true;
+      bus.emit('ui:say', { key: 'story:darkroom.events.flash', seconds: 5 });
+    }
+  }
+
+  private updateShadowDancer(dt: number, inside: boolean): void {
+    if (this.shadowWaypoints.length < 2) return;
+    const target = this.shadowWaypoints[this.shadowLeg];
+    const pos = this.shadowGroup.position;
+    const dx = target.x - pos.x;
+    const dz = target.z - pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.2) {
+      this.shadowLeg = (this.shadowLeg + 1) % this.shadowWaypoints.length;
+    } else {
+      const step = Math.min(d, SHADOW_SPEED * dt);
+      pos.x += (dx / d) * step;
+      pos.z += (dz / d) * step;
+      this.shadowGroup.rotation.y = Math.atan2(dx, dz);
+    }
+    // Sway subtly on the beat so it reads as a shadowy dancer even in near-black.
+    pos.y = Math.abs(Math.sin(this.t * 4.4)) * 0.09 + this.pulse * 0.05;
+
+    if (!inside || !state.started || state.ending || state.inputLocked) return;
+    const pdx = this.player.x - pos.x;
+    const pdz = this.player.z - pos.z;
+    const pd = Math.hypot(pdx, pdz);
+    if (pd < SHADOW_BRUSH_RANGE && this.t - this.shadowAt >= SHADOW_COOLDOWN_S) {
+      this.shadowAt = this.t;
+      const nx = pd > 1e-4 ? pdx / pd : 1;
+      const nz = pd > 1e-4 ? pdz / pd : 0;
+      this.shove.set(nx * 2.4, nz * 2.4);
+      this.shoveLeft = 0.25;
+      const prev = state.trip;
+      state.trip = Math.min(TRIP_MAX, state.trip + SHADOW_TRIP);
+      bus.emit('trip:changed', { trip: state.trip });
+      if (state.trip >= TRIP_MAX && prev < TRIP_MAX) bus.emit('trip:max', {});
+      this.say('story:darkroom.events.shadow', 5);
+    }
+  }
+
+  private updateWhisper(dt: number, inside: boolean): void {
+    if (!inside || !state.started || state.ending || state.inputLocked) {
+      this.stillSeconds = 0;
+      return;
+    }
+    const moved = Math.hypot(this.player.x - this.lastStillPos.x, this.player.z - this.lastStillPos.y);
+    if (moved > 0.25) {
+      this.lastStillPos.set(this.player.x, this.player.z);
+      this.stillSeconds = 0;
+      return;
+    }
+    this.stillSeconds += dt;
+    if (this.stillSeconds >= WHISPER_STILL_S && this.t - this.whisperAt >= WHISPER_COOLDOWN_S) {
+      this.whisperAt = this.t;
+      this.stillSeconds = 0;
+      bus.emit('ui:say', { key: 'story:darkroom.events.whisper', seconds: 5.5 });
+    }
+  }
+
+  private buildShadowDancer(): THREE.Group {
+    const g = new THREE.Group();
+    const darkMat = new THREE.MeshStandardMaterial({
+      color: 0x050408,
+      roughness: 0.9,
+      emissive: 0x2a0f44,
+      emissiveIntensity: 0.55,
+    });
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.95, 7), darkMat);
+    torso.position.y = 1.15;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 7, 6), darkMat);
+    head.position.y = 1.78;
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xb878ff });
+    for (const sx of [-0.055, 0.055]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 5, 5), eyeMat);
+      eye.position.set(sx, 1.81, 0.14);
+      g.add(eye);
+    }
+    const legGeo = new THREE.CylinderGeometry(0.06, 0.05, 0.72, 6);
+    for (const sx of [-0.1, 0.1]) {
+      const leg = new THREE.Mesh(legGeo, darkMat);
+      leg.position.set(sx, 0.36, 0);
+      g.add(leg);
+    }
+    g.add(torso, head);
+    return g;
+  }
+
+  private addSleeper(col: number, row: number, center: (c: number, r: number) => { x: number; z: number }): void {
+    const c = center(col, row);
+    const g = new THREE.Group();
+    g.position.set(c.x, 0, c.z);
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x16141e,
+      roughness: 0.9,
+      emissive: 0x45206a,
+      emissiveIntensity: 0.65,
+    });
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.34), bodyMat);
+    chest.position.set(0, 0.36, -0.35);
+    chest.rotation.x = 0.28;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 7, 6), bodyMat);
+    head.position.set(0.08, 0.68, -0.28);
+    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.72), bodyMat);
+    legs.position.set(0, 0.12, 0.12);
+    g.add(chest, head, legs);
+    this.root.add(g);
+    this.sleeper = { x: c.x, z: c.z, chest };
   }
 
   private tryExit(): void {

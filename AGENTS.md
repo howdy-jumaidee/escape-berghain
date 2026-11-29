@@ -51,32 +51,32 @@ npm run dev        # open it, walk around for 30 seconds, check the console has 
 
 ## Review and merge (the gate)
 
-Nothing merges without these three:
+The loop runs without Dee. Since 29 Nov evening, Opus (Claude Code) orchestrates: files issues, reviews, merges and releases. Dee steps in for direction, not for every merge.
+
+Nothing merges without:
 
 1. **CI green**
-2. **Opus review.** Dee runs Opus in Zed on the PR diff with the checklist below. Opus posts its verdict as a PR review: `Opus review: approve` or `Opus review: changes needed` plus reasons
-3. **Human approval** from the folder owner (see Ownership). Dee merges code, Emma merges `public/models/`, `public/textures/` and `src/look/`, Robin merges `content/`
+2. **A review by someone other than the author**, posted on the PR as `Opus review: approve` / `Neon review: approve` or `... changes needed` plus reasons:
+   - **Mistral's PRs:** Neon reviews and merges them
+   - **Neon's PRs:** Opus reviews and merges them
+   - **Anything touching `src/contracts.ts`, the main story chain (memories, endings) or a bug Dee reported:** Opus
+   - Either reviewer can hand a PR to Opus with a comment if it looks risky
+3. **Evidence in the PR:** what was tested, and screenshots for anything visual. A reviewer can ask for them instead of running the game
 
-Opus review checklist:
+Review checklist:
 - Only touches folders named in the issue
-- Does not edit `src/contracts.ts` (unless the PR is from Dee and says so)
-- Systems talk only through `bus` from `contracts.ts`, no direct imports between system folders
-- No hardcoded player facing text, it lives in `content/*.json`
+- Does not edit `src/contracts.ts` (unless the PR is from Opus and says so)
+- Systems talk only through `bus` from `contracts.ts`, no direct imports between system folders and no `window` CustomEvents
+- No hardcoded player facing text, it lives in `content/*.json` (text arrays index from 0)
 - Missing models fall back to a grey box, nothing crashes on a 404
 - No secrets, keys or tokens in the diff
-- The "Done when" test from the issue passes in the preview
+- The "Done when" test from the issue passes
 
-Merge style: squash merge. Delete the branch after.
+Merge style: squash merge into `dev`. Delete the branch after.
 
 ## Promoting dev to main
 
-At each phase gate in `ROADMAP.md`:
-1. Gemini Neon runs a bug bash on `dev` (see below)
-2. Robin plays the `dev` preview start to finish
-3. Opus reviews the `dev` → `main` PR
-4. Dee merges. Vercel deploys production
-
-After 12:00 Saturday, only `fix/` branches merge.
+Opus promotes `dev` to `main` when a planned batch is merged and `dev` builds and boots clean (a short smoke test: title, play, one catch, no console errors). Dee doesn't need to say "go live" each time. Vercel deploys production.
 
 ## Bug squad: Gemini Neon
 

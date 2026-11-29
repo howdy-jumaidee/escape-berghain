@@ -8,6 +8,7 @@ import { buildLevel, resolveCircle, type BuiltLevel } from './level';
 import { buildGalleries, type Galleries } from './galleries';
 import { buildPanorama, type Panorama } from './panorama';
 import { Darkroom } from './darkroom';
+import { isDailySeed, dailyPick, FRAGMENT_1_CANDIDATES, FRAGMENT_3_CANDIDATES } from './seed';
 import { Patrols } from './patrols';
 
 /** Panorama Bar shutters open after this much play time. */
@@ -16,7 +17,6 @@ const DOOR_RANGE = 1.5;
 
 const GRAB_RANGE = 2.2;
 const EXIT_RANGE = 2.4;
-const OFF_FLOOR_PLAYER = new THREE.Vector3(-999, 0, -999);
 
 /** Second-floor (9 m galleries, catwalk, upstairs Panorama Bar) collectibles: verified inside walkable deck bounds. */
 const FLOOR1_PICKUPS: { item: ItemId; x: number; z: number }[] = [
@@ -122,10 +122,13 @@ export class World {
     this.darkroom = new Darkroom();
     this.root.add(this.darkroom.root);
 
-    for (const [col, row] of this.level.cells.get('fragment_1') ?? []) {
+    const daily = isDailySeed();
+    const frag1Cells = daily ? [dailyPick(FRAGMENT_1_CANDIDATES, 1)] : (this.level.cells.get('fragment_1') ?? []);
+    for (const [col, row] of frag1Cells) {
       this.addPickup({ kind: 'fragment', fragment: 1, slips: 2 }, 'prop_glasses', { x: 0.45, y: 0.12, z: 0.18 }, 0x9fe8ff, col, row);
     }
-    for (const [col, row] of this.level.cells.get('fragment_3') ?? []) {
+    const frag3Cells = daily ? [dailyPick(FRAGMENT_3_CANDIDATES, 3)] : (this.level.cells.get('fragment_3') ?? []);
+    for (const [col, row] of frag3Cells) {
       this.addPickup({ kind: 'fragment', fragment: 3, slips: 0 }, 'prop_ticket', { x: 0.3, y: 0.45, z: 0.05 }, 0xffe08a, col, row);
     }
     for (const [col, row] of this.level.cells.get('mate') ?? []) {
@@ -372,8 +375,8 @@ export class World {
       }
     }
 
-    // Patrols walk on floor 0; guards can't spot you through the 9 m gallery deck.
-    this.patrols.update(dt, state.floor === 0 ? p : OFF_FLOOR_PLAYER);
+    // Each guard checks state.floor against its own floor (5 on floor 0, 1 on the 9 m gallery).
+    this.patrols.update(dt, p);
     this.cutaway(dt, cameraPos, useCutaway);
   }
 
