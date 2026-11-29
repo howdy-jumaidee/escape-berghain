@@ -1,9 +1,6 @@
-// Player: the horse, with spring wobble and clumsy hooves. Owned by Dee, built by Gemini Neon (issues #2, #3).
-// Separate parts so code can wobble them. Emma's horse_*.glb parts replace the boxes when present:
-// horse_body, horse_neck, horse_head, horse_leg (used four times). Origin at the base, facing +Z.
+// Player: rigged centaur (public/models/centaur.glb) with spring wobble, clumsy hooves, and box fallback.
 import * as THREE from 'three';
 import { bus, state, TRIP_MAX, FLOOR_HEIGHT, BEAT_SECONDS, lock, unlock } from '../contracts';
-import { placeModel } from '../look/models';
 import { CentaurRig } from './centaur';
 
 const keys = new Set<string>();
@@ -135,7 +132,6 @@ export class Horse {
   private lurchIn = 2;
   /** Seconds played. Steering gets harder with it. */
   private playTime = 0;
-  private cameraMode: CameraMode = 'follow';
   private target = new THREE.Vector3();
   /** Wet floor from the cleaner: x, z, radius, seconds left. */
   private wet: { x: number; z: number; r: number; left: number }[] = [];
@@ -160,29 +156,36 @@ export class Horse {
     this.root.add(this.rig);
     this.rig.add(this.fallback);
 
-    // Fallback articulated horse boxes (hidden automatically once public/models/centaur.glb loads).
+    // Fallback articulated box horse (hidden automatically once public/models/centaur.glb loads).
+    const boxPart = (x: number, y: number, z: number): THREE.Mesh => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(x, y, z), this.mat);
+      m.position.y = y / 2;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return m;
+    };
     this.body.position.y = LEG_LENGTH;
-    this.body.add(placeModel('horse_body', { x: 0.6, y: 0.6, z: 1.4 }, this.mat));
+    this.body.add(boxPart(0.6, 0.6, 1.4));
     this.fallback.add(this.body);
 
     // Neck pivots at the front top of the body, head on top of the neck.
     this.neck.position.set(0, 0.45, 0.55);
     this.neck.rotation.x = 0.5;
-    this.neck.add(placeModel('horse_neck', { x: 0.25, y: 0.6, z: 0.25 }, this.mat));
+    this.neck.add(boxPart(0.25, 0.6, 0.25));
     this.body.add(this.neck);
     this.head.position.set(0, 0.55, 0.05);
     this.head.rotation.x = -0.5;
-    const headModel = placeModel('horse_head', { x: 0.35, y: 0.4, z: 0.6 }, this.mat);
+    const headModel = boxPart(0.35, 0.4, 0.6);
     headModel.position.z = 0.15;
     this.head.add(headModel);
     this.neck.add(this.head);
 
-    // Legs pivot at the hip, model hangs down to the floor.
+    // Legs pivot at the hip, box hangs down to the floor.
     for (const [x, z] of [[-0.2, 0.5], [0.2, 0.5], [-0.2, -0.5], [0.2, -0.5]]) {
       const hip = new THREE.Group();
       hip.position.set(x, LEG_LENGTH, z);
-      const leg = placeModel('horse_leg', { x: 0.15, y: LEG_LENGTH, z: 0.15 }, this.mat);
-      leg.position.y = -LEG_LENGTH;
+      const leg = boxPart(0.15, LEG_LENGTH, 0.15);
+      leg.position.y = -LEG_LENGTH / 2;
       hip.add(leg);
       this.legs.push(hip);
       this.fallback.add(hip);
@@ -682,10 +685,6 @@ export class Horse {
     this.root.position.y = y;
   }
 
-  setCameraMode(mode: CameraMode): void {
-    this.cameraMode = mode;
-  }
-
   get facing(): number {
     return this.heading;
   }
@@ -921,8 +920,4 @@ function clampLimb(limb: LimbRagdoll): void {
     limb.rz = limb.maxZ;
     if (limb.vz > 0) limb.vz = -limb.vz * 0.35;
   }
-}
-
-function angleDiff(a: number, b: number): number {
-  return Math.atan2(Math.sin(a - b), Math.cos(a - b));
 }

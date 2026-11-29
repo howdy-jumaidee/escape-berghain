@@ -95,6 +95,24 @@
       "Everyone in here is a horse. Even the DJ."
     ]
   },
+  "crowd_barks": [
+    "Watch the hooves, darling!",
+    "Love the centaur look. KitKat?",
+    "Excuse me, is it Sunday already?",
+    "Don't look at the security torches, melt into us.",
+    "Water in the sinks is warm. Get a Mate.",
+    "Hey! Have you seen the lemur upstairs?",
+    "The DJ booth takes stomps on the beat. Just saying.",
+    "Careful, the cleaner mopped by the bar.",
+    "Four legs and still better rhythm than my ex.",
+    "Someone said there's a secret door behind the toilets.",
+    "Talk to the regulars, half of them know shortcuts.",
+    "Press Space next to the weirdos. They actually answer.",
+    "Are we in Panorama Bar or is this a dream?",
+    "Nice hooves. Very minimal. Very Berlin.",
+    "If you pass out three times, you join the herd.",
+    "Check the 2nd floor, there's Mate up on the catwalk."
+  ],
   "herd": {
     "hint": "Stand in their line. E on the beat. Four times.",
     "miss": "Off beat. They pretend not to notice.",
@@ -169,6 +187,10 @@
     ],
     [
       "M",
+      "toggle map"
+    ],
+    [
+      "N",
       "mute"
     ]
   ],
@@ -274,5 +296,24 @@
     "fullscreen": "Full",
     "exit_full": "Exit",
     "leave": "Leave"
+  },
+  "map": {
+    "button": "M",
+    "mute": "N",
+    "mute_label": "mute",
+    "floor_0": "1F",
+    "floor_1": "2F",
+    "legend": {
+      "memory": "MEMORY",
+      "npc": "NPC",
+      "exit": "EXIT"
+    },
+    "zones": {
+      "main_hall": "HALL",
+      "bar_cloakroom": "BAR",
+      "toilet_corridor": "WC",
+      "panorama_bar": "PANO",
+      "back_exit": "EXIT"
+    }
   }
 }

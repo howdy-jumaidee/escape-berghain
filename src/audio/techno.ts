@@ -749,6 +749,13 @@ export class Techno {
     this.tone(t, 220, 660, 0.4, 0.07, 'sine', 0.4);
   }
 
+  /** UI: the minimap opens (a touch higher) or closes (a touch lower). Deliberately tiny and dry. */
+  sfxMap(open: boolean): void {
+    const t = this.ctx.currentTime;
+    this.noiseHit(t, 0.018, 'highpass', 3200, 0.05, this.sfx);
+    this.tone(t, open ? 1318.5 : 880, open ? 1318.5 : 880, 0.06, 0.045, 'sine', 0.12);
+  }
+
   /** A hoof bag: low heavy thud with a wobbling detune, like the floor gives way. */
   sfxHoof(): void {
     const t = this.ctx.currentTime;

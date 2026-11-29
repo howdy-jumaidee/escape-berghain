@@ -9,14 +9,15 @@ import { Djs } from './djs';
 import { RareCreatures } from './specials';
 import { animateCharacter, bindRig, type DanceArchetype } from './motion';
 
-const TALK_RANGE = 4.1;
+const TALK_RANGE = 4.6;
 /** Room the crowd gives a conversation. The camera sits 2.25 m from the face, so this covers the whole line. */
 const CONVO_CLEAR_RADIUS = 2.7;
 /** Regulars are bigger than dancers, so they keep a little more room. */
 const REGULAR_CLEAR_RADIUS = 3.1;
 /** How close a unicorn has to be before audio plays its shimmer. */
 const UNICORN_HEAR_RANGE = 6;
-const WALK_AWAY = 4.5;
+/** Keep passing NPC callouts readable as you walk past instead of cutting them off immediately. */
+const WALK_AWAY = 10.5;
 const HERD_STOMPS = 4;
 const SELFIE_RANGE = 3.4;
 const CHOIR_RANGE = 4;
@@ -56,6 +57,7 @@ interface Npc {
   id: NpcId;
   objects: THREE.Object3D[];
   holders: THREE.Object3D[];
+  beacon?: THREE.Mesh;
   /** Where each figure started, where it's drifting to, and when it picks a new spot. */
   homes: THREE.Vector3[];
   targets: THREE.Vector3[];
@@ -126,9 +128,10 @@ const FOCUS = new Set<NpcId>([
   'leather_daddy', 'bartender_bear', 'drag_oracle', 'rubber_knight', 'old_raver', 'glitter_boy', 'darkroom_keeper', 'lighting_tech',
   'toilet_junkie', 'toilet_dealer', 'pup',
 ]);
-/** The strangest and the story-important few: stumble into one of these and they pull you into a conversation themselves. */
+/** The strangest and the story-important regulars: stumble close and they pull you into a conversation themselves. */
 const AUTO_TALK = new Set<NpcId>([
-  'riddle_horse', 'coat_check', 'drag_oracle', 'ice_cream_horse', 'pup', 'leather_choir', 'friday_guy', 'patrick',
+  'riddle_horse', 'coat_check', 'drag_oracle', 'ice_cream_horse', 'pup', 'leather_choir',
+  'friday_guy', 'patrick', 'bartender_bear', 'philosopher', 'glitter_boy', 'rubber_knight',
 ]);
 /** Figures that aren't the standard 1.8 m box. */
 const SIZES: Partial<Record<NpcId, { x: number; y: number; z: number }>> = {
@@ -139,9 +142,9 @@ const SIZES: Partial<Record<NpcId, { x: number; y: number; z: number }>> = {
   leather_daddy: { x: 0.65, y: 1.88, z: 0.42 },
 };
 /** How close you have to stumble before they grab you. */
-const BUMP_RANGE = 2.2;
-/** Range at which non-auto regulars call out a passing one-liner to invite you to press Space. */
-const GREET_RANGE = 4.4;
+const BUMP_RANGE = 2.6;
+/** Range at which regulars call out a passing one-liner to invite you to press Space. */
+const GREET_RANGE = 6.8;
 /** Walk this far away before they can grab you again. */
 const REARM_RANGE = 4.5;
 
@@ -222,9 +225,12 @@ export class Npcs {
   private guidePulse = 0;
   private guideVisible = false;
   private barkAt = 0;
+  private crowdBarkAt = -1e9;
   private animalBarkAt = -1e9;
   private greetAt = -1e9;
   private greetedAt = new Map<NpcId, number>();
+  private beaconGeo = new THREE.OctahedronGeometry(0.11, 0);
+  private beaconMat = new THREE.MeshBasicMaterial({ color: 0xffdca0, transparent: true, opacity: 0.72, toneMapped: false });
   private choirNear = false;
   private mopTimer = MOP_EVERY;
   private cleanerPhase = 0;
@@ -290,6 +296,7 @@ export class Npcs {
       this.choir();
       this.bumpInto();
       this.ambientGreet();
+      this.specials.ambientGreet(x, z, state.floor * FLOOR_HEIGHT);
     });
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -410,6 +417,11 @@ export class Npcs {
     if (now - this.barkAt < BARK_EVERY_MS || !state.started || state.ending) return;
     this.barkAt = now;
     bus.emit('crowd:bump', {});
+    // Crowd dancers shout short passing remarks when you brush through them so the dancefloor feels alive.
+    if (!this.convo && !this.replyActive && !state.inputLocked && now - this.crowdBarkAt > 4200 && now - this.greetAt > 2000) {
+      this.crowdBarkAt = now;
+      bus.emit('ui:say', { key: `story:crowd_barks.${Math.floor(Math.random() * 16)}`, seconds: 3.2 });
+    }
   }
 
   /** True if a dancer stands at (x, z): torches can't see through them. */
@@ -549,11 +561,19 @@ export class Npcs {
         // Keep prevPos synced even if moveSpeed was measured inside danceAndWander.
         void moveSpeed;
       });
-      // Keep the talk spot on the figures as they move.
+      // Keep the talk spot on the figures as they move, and bob their talkable beacon when nearby.
       if (npc.id !== 'cleaner' && npc.holders.length) {
         npc.pos.set(0, 0, 0);
         npc.holders.forEach((h) => npc.pos.add(h.position));
         npc.pos.multiplyScalar(1 / npc.holders.length);
+      }
+      if (npc.beacon) {
+        const dPlayer = state.floor === 0 ? npc.pos.distanceTo(this.player) : Infinity;
+        npc.beacon.visible = state.started && !this.convo && dPlayer < 12;
+        if (npc.beacon.visible) {
+          npc.beacon.position.set(npc.pos.x, 2.38 + Math.sin(this.t * 3.2 + npc.seeds[0]) * 0.08, npc.pos.z);
+          npc.beacon.rotation.y = this.t * 1.8;
+        }
       }
     }
   }
@@ -704,10 +724,18 @@ export class Npcs {
       objects.push(o);
       holders.push(holder);
     }
+    let beacon: THREE.Mesh | undefined;
+    if (TALK_BACK_NPCS.has(id) || id === 'riddle_horse' || id === 'coat_check' || id === 'ice_cream_horse') {
+      beacon = new THREE.Mesh(this.beaconGeo, this.beaconMat);
+      beacon.position.set(pos.x, 2.38, pos.z);
+      beacon.visible = false;
+      this.root.add(beacon);
+    }
     this.npcs.push({
       id,
       objects,
       holders,
+      beacon,
       homes: holders.map((h) => h.position.clone()),
       targets: holders.map((h) => h.position.clone()),
       prevPos: holders.map((h) => h.position.clone()),
@@ -887,16 +915,16 @@ export class Npcs {
     }
   }
 
-  /** Non-auto regulars call out a short one-liner in passing so the club feels alive and invites Space talks. */
+  /** Regulars call out a short one-liner in passing so the club feels alive and invites Space talks. */
   private ambientGreet(): void {
     if (state.floor !== 0 || !state.started || state.ending || this.convo || this.replyActive || state.inputLocked) return;
     const now = performance.now();
-    if (now - this.greetAt < 5400) return;
+    if (now - this.greetAt < 2600) return;
     for (const npc of this.npcs) {
-      if (AUTO_TALK.has(npc.id) || npc.id === 'bouncer' || npc.id === 'tourists') continue;
+      if (npc.id === 'bouncer') continue;
       const lines = npcText[npc.id]?.lines ?? [];
       if (!lines.length) continue;
-      if (now - (this.greetedAt.get(npc.id) ?? -1e9) < 15000) continue;
+      if (now - (this.greetedAt.get(npc.id) ?? -1e9) < 9000) continue;
       const h = npc.holders[this.closestHolder(npc, this.player)];
       const d = h ? Math.hypot(h.position.x - this.player.x, h.position.z - this.player.z) : npc.pos.distanceTo(this.player);
       if (d < GREET_RANGE) {
