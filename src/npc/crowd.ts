@@ -199,6 +199,8 @@ export class Crowd {
       // into a cell, which shoves the horse off the 3.6 m flight and into the west wall.
       (x > 7.6 && x < 12.6 && z > 33.5 && z < 52.5) ||
       (x > 12.8 && x < 17.6 && z > 52.8 && z < 68.2) ||
+      // Smoking-room stair (pano-layout SMOKE_RAMP) and the opened cell's wings.
+      (x > 36.0 && x < 42.0 && z > 52.6 && z < 68.2) ||
       // Two-cell washroom, the long bar, and the speaker in front of the second darkroom door.
       (x > 72.1 && x < 83.9 && z > 30.1 && z < 35.9) ||
       (x > 35.8 && x < 48.2 && z > 12.4 && z < 13.9) ||
@@ -266,6 +268,14 @@ export class Crowd {
       pillars.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 2.5 ** 2) ||
       (x > 8.2 && x < 12.0 && z > 36.4 && z < 50.9) ||
       (x > 13.0 && x < 17.4 && z > 53.2 && z < 67.6) ||
+      (x > 36.0 && x < 42.0 && z > 52.6 && z < 68.0) ||
+      // Phase C rooms on the south gallery. Keep in step with src/world/pano-layout.ts.
+      (x > 26.2 && x < 35.3 && z > 48.25 && z < 53.35) ||
+      (x > 35.1 && x < 47.5 && z > 50.05 && z < 53.3) ||
+      (x > 48.2 && x < 54.4 && z > 52.3 && z < 53.25) ||
+      (x > 48.2 && x < 50.1 && z > 51.2 && z < 51.95) ||
+      (x > 52.9 && x < 54.8 && z > 51.2 && z < 51.95) ||
+      (x > 54.8 && x < 59.3 && z > 50.25 && z < 53.35) ||
       (x - 33) ** 2 + (z - 51.3) ** 2 < 1.85 ** 2 ||
       (x > 60.2 && z > 51.9) ||
       // Ice cream horse on the catwalk, cell [2, 4].
