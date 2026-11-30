@@ -494,9 +494,12 @@ export function startUi(): void {
       state.trip = cont.trip;
       state.passOuts = cont.passOuts;
       state.finale = cont.finale;
+      state.reveals = { ...cont.reveals };
       // Re-announce the found memories on the bus so the checklist, map and DJ screen catch up.
       // Music only starts on game:start (below), so no pickup sound replays here.
       for (const id of cont.fragments) bus.emit('fragment:found', { id });
+      // Reveals (#286) are restored into state only. map:revealed is game's event (contracts), so it is
+      // not re-sent here: the map reads state.reveals every frame and the help box repaints on intro:land.
       pendingContinue = cont;
     } else {
       // Play / New Game: a fresh run drops any saved one.

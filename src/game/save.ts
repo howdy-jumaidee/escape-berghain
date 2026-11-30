@@ -5,13 +5,15 @@
 // before and after heads existed both load.
 // Every storage access is wrapped in try/catch (private mode can throw) and parsed JSON is
 // validated defensively, so corrupt data never throws.
-import { bus, state, HEADS, type FragmentId, type ZoneId } from '../contracts';
+import { bus, state, HEADS, MEMORIES, type FragmentId, type RevealLevel, type ZoneId } from '../contracts';
 
 export const SAVE_KEY = 'eb_save_v1';
 
 export interface SaveData {
   v: 1;
   fragments: FragmentId[];
+  /** Map reveals (#286): which memories someone has told you about, and how precisely. */
+  reveals: Partial<Record<FragmentId, RevealLevel>>;
   zone: ZoneId;
   floor: number;
   trip: number;
@@ -29,7 +31,18 @@ function isZone(z: unknown): z is ZoneId {
 }
 
 function isFragment(n: unknown): n is FragmentId {
-  return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 5;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= MEMORIES;
+}
+
+/** Defensive parse of the reveals map (#286): only known ids with a valid level survive. */
+function parseReveals(x: unknown): Partial<Record<FragmentId, RevealLevel>> {
+  const out: Partial<Record<FragmentId, RevealLevel>> = {};
+  if (!x || typeof x !== 'object') return out;
+  for (const [k, v] of Object.entries(x as Record<string, unknown>)) {
+    const id = Number(k);
+    if (isFragment(id) && (v === 'area' || v === 'exact')) out[id] = v;
+  }
+  return out;
 }
 
 const clampInt = (x: unknown, lo: number, hi: number): number =>
@@ -53,6 +66,7 @@ function parseSave(raw: string | null): SaveData | null {
     return {
       v: 1,
       fragments,
+      reveals: parseReveals(s.reveals),
       zone,
       floor: clampInt(s.floor, 0, 2),
       trip: clampInt(s.trip, 0, 100),
@@ -86,6 +100,7 @@ function snapshot(): SaveData {
   return {
     v: 1,
     fragments: [...state.fragments],
+    reveals: { ...state.reveals },
     zone: state.zone,
     floor: state.floor,
     trip: Math.round(state.trip),
@@ -121,6 +136,8 @@ export function startSave(): void {
   bus.on('player:floor', autosave);
   // The life bar is run progress too: a van ride or a claimed head persists right away.
   bus.on('heads:changed', autosave);
+  // A map reveal (#286) is progress worth keeping across a Continue.
+  bus.on('map:revealed', autosave);
   // An ending ends the run: nothing left to continue.
   bus.on('ending:show', clearSave);
   bus.on('game:start', () => {
@@ -130,8 +147,9 @@ export function startSave(): void {
     const save = readSave();
     if (save && hasProgress(save) && hasProgress(state)) {
       // Continue: the title's save shape predates heads, so the game restores the life bar
-      // from the same stored copy here.
+      // from the same stored copy here. Reveals (#286) are applied the same way.
       state.heads = save.heads;
+      state.reveals = { ...save.reveals };
       autosave();
     } else {
       // New run or retry: back to a full bar, and any stored save is stale.

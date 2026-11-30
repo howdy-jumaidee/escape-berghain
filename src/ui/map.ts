@@ -1,5 +1,6 @@
 // Discreet GTA-style radar minimap toggled by a single "M" button in the top-right corner (or keyboard M).
-// Shows walls/galleries, live player directional arrow, uncollected memory blips, exit door, stairs, and named NPCs.
+// Shows walls/galleries, live player directional arrow, revealed memory marks, exit door, stairs, and named NPCs.
+// Memories only appear once someone tells you where they are (#286): state.reveals, fed by map:revealed.
 import { bus, state, CELL, cellCenter, type FragmentId, type ZoneId } from '../contracts';
 import { level } from '../data';
 import { t } from './text';
@@ -24,6 +25,34 @@ const F1_WEIRDOS = [
   { x: 39.0, z: 28.5 },
   { x: 52.0, z: 50.5 },
 ];
+
+// Run seed for the 'area' reveal rings (#286): fixed for the whole run, re-rolled on every game:start.
+// ?seed=... (daily runs) stays deterministic; anything else gets a random seed per run.
+let runSeed = 0;
+const seedParam = new URLSearchParams(location.search).get('seed');
+const reseed = (): void => {
+  if (seedParam) {
+    let h = 2166136261;
+    for (let i = 0; i < seedParam.length; i++) {
+      h ^= seedParam.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    runSeed = h >>> 0;
+  } else {
+    runSeed = (Math.random() * 2 ** 32) >>> 0;
+  }
+};
+reseed();
+
+/** Offset in metres for an 'area' ring: direction and distance are fixed per (memory, run) and the
+ * ring centre lands 2.25-4.5 m from the real spot, so the memory is never in the middle of it. */
+function areaOffset(id: FragmentId): { x: number; z: number } {
+  const h1 = (Math.imul(id + 1, 2654435761) ^ Math.imul(runSeed + 1, 2246822519)) >>> 0;
+  const h2 = (Math.imul(h1 ^ (h1 >>> 13), 2654435761) ^ runSeed) >>> 0;
+  const angle = (h1 / 4294967296) * Math.PI * 2;
+  const dist = 2.25 + (h2 / 4294967296) * 2.25;
+  return { x: Math.cos(angle) * dist, z: Math.sin(angle) * dist };
+}
 
 export function startMap(root: HTMLElement): void {
   const wrap = document.createElement('div');
@@ -217,16 +246,33 @@ export function startMap(root: HTMLElement): void {
       }
     }
 
-    // Uncollected memory fragments: pulsing soft cyan blips.
+    // Memories (#286): hidden until revealed in state.reveals. 'exact' is the pulsing blip on the
+    // real spot; 'area' is a soft dashed ring, radius 9 m, centred up to 4.5 m off the real spot.
+    // Found memories are gone, and everything stays floor-aware.
     const pulse = 0.65 + 0.35 * Math.sin(now * 0.006);
     for (const [id, spot] of fragmentSpots) {
       if (state.fragments.includes(id) || spot.floor !== state.floor) continue;
-      const fx = toX(spot.x);
-      const fy = toY(spot.z);
-      ctx.fillStyle = `rgba(126, 232, 255, ${0.4 + pulse * 0.5})`;
-      ctx.beginPath();
-      ctx.arc(fx, fy, (3.2 + pulse * 1.4) * dpr, 0, Math.PI * 2);
-      ctx.fill();
+      const reveal = state.reveals[id];
+      if (!reveal) continue;
+      if (reveal === 'exact') {
+        const fx = toX(spot.x);
+        const fy = toY(spot.z);
+        ctx.fillStyle = `rgba(126, 232, 255, ${0.4 + pulse * 0.5})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, (3.2 + pulse * 1.4) * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const off = areaOffset(id);
+        const rx = toX(spot.x + off.x);
+        const ry = toY(spot.z + off.z);
+        ctx.strokeStyle = `rgba(126, 232, 255, ${0.35 + pulse * 0.4})`;
+        ctx.lineWidth = Math.max(1, dpr);
+        ctx.setLineDash([4 * dpr, 4 * dpr]);
+        ctx.beginPath();
+        ctx.arc(rx, ry, 9 * scale, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
 
     // Player directional wedge arrow in the exact centre.
@@ -272,14 +318,21 @@ export function startMap(root: HTMLElement): void {
   });
 
   bus.on('intro:land', () => {
+    // state.reveals is already restored for a Continue by then, and draw() reads it live every
+    // frame, so revealed memories show from the first frame with no extra wiring.
     if (!state.ending) wrap.classList.remove('off');
   });
   bus.on('ending:show', () => {
     setOpen(false);
     wrap.classList.add('off');
   });
+  bus.on('game:start', reseed);
   bus.on('fragment:spot', (s) => fragmentSpots.set(s.id, { x: s.x, z: s.z, floor: s.floor }));
   bus.on('fragment:found', ({ id }) => fragmentSpots.delete(id));
+  bus.on('map:revealed', () => {
+    // draw() reads state.reveals live; this just kicks a frame in case the loop is idle.
+    if (open && !raf) raf = requestAnimationFrame(draw);
+  });
   bus.on('player:moved', ({ x, z }) => {
     const dx = x - px;
     const dz = z - pz;
