@@ -195,7 +195,11 @@
         "You're starting to look like someone. Someone who would skip this queue. Don't."
       ],
       "5": [
-        "All five. You know who you are now. Tragic. You have to go home and be it.",
+        "Five. You're starting to sound like someone. Someone with a phone and two shoes. Not yet though.",
+        "Keep going. The queue is rooting for you, quietly."
+      ],
+      "7": [
+        "All seven. You know who you are now. Tragic. You have to go home and be it.",
         "Go. The queue will remember you. Mostly as a horse."
       ]
     },
@@ -474,9 +478,11 @@
         "next_2": "Second card: your wrist stamp. Press Q now that you have glasses.",
         "next_3": "Third card: ticket 47. Taped to a concrete pillar right by the bar.",
         "next_4": "Fourth card: your keys. Hand ticket 47 to coat check.",
-        "next_5": "Fifth card: the riddle horse in the toilet corridor. Answer his river riddle.",
-        "next_done": "All five cards are upright, darling. Run for the back exit past the toilets!",
-        "effect": "hint"
+        "next_5": "Last card: the riddle horse in the toilet corridor. Answer his river riddle.",
+        "next_done": "All seven cards are upright, darling. Run for the back exit past the toilets!",
+        "effect": "hint",
+        "next_6": "Sixth card: your phone. It's ringing on the Panorama gallery, upstairs.",
+        "next_7": "Seventh card: your left shoe. The darkroom kept it. Go deep."
       },
       {
         "id": "unicorn",

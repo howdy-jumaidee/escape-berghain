@@ -1,6 +1,6 @@
 // Typed access to the level and content files, and the ?debug URL flags. Owned by Dee (Opus only), like contracts.ts.
 // Systems import data from here instead of casting the raw JSON themselves.
-import type { FragmentId, NpcId, ZoneId } from './contracts';
+import { MEMORIES, type FragmentId, type NpcId, type ZoneId } from './contracts';
 import levelJson from '../levels/level1.json';
 import storyJson from '../content/story.json';
 import npcsJson from '../content/npcs.json';
@@ -36,10 +36,10 @@ const q = new URLSearchParams(location.search);
 export const debug = {
   on: q.has('debug'),
   skip: q.has('skip'),
-  fragments: (q.get('frag') ?? '')
+  fragments: (q.get('frag') ?? q.get('fragments') ?? '')
     .split(',')
     .map(Number)
-    .filter((n): n is FragmentId => n >= 1 && n <= 5),
+    .filter((n): n is FragmentId => Number.isInteger(n) && n >= 1 && n <= MEMORIES),
   time: Number(q.get('time') ?? 0) || 0,
   trip: q.has('trip') ? Number(q.get('trip')) : null,
 };

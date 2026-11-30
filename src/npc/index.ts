@@ -1,9 +1,9 @@
 // NPCs: the crowd, the named weirdos, dialogue from content/npcs.json, the riddle horse, the herd, the spirit guide.
 // Issues #14, #15, #16. Model names: npc_<id>.glb in public/models/, e.g. npc_patrick.glb. Missing models are grey boxes.
 import * as THREE from 'three';
-import { bus, state, cellCenter, FLOOR_HEIGHT, BeatCounter, lock, unlock, type NpcId, type TextKey, type ZoneId } from '../contracts';
+import { bus, state, cellCenter, CELL, FLOOR_HEIGHT, MEMORY_ORDER, BeatCounter, lock, unlock, type FragmentId, type NpcId, type TextKey, type ZoneId } from '../contracts';
 import { placeModel, loadModel } from '../look/models';
-import { level, npcText } from '../data';
+import { level, npcText, story } from '../data';
 import { Crowd, type Spot } from './crowd';
 import { startMateRun } from './quests/mate_run';
 import { Djs } from './djs';
@@ -14,6 +14,7 @@ import { startGuestList, grantGuestStamp } from './quests/guest_list';
 import { startHerdRescue } from './quests/herd_rescue';
 import { startToiletPhone } from './quests/toilet_phone';
 import { startPupLeash } from './quests/pup_leash';
+import { startNpcReveals } from './reveals';
 
 const TALK_RANGE = 4.6;
 /** Room the crowd gives a conversation. The camera sits 2.25 m from the face, so this covers the whole line. */
@@ -204,6 +205,99 @@ const BUMP_RANGE = 2.6;
 const GREET_RANGE = 6.8;
 /** Walk this far away before they can grab you again. */
 const REARM_RANGE = 4.5;
+/** Global cooldown on every forced conversation (bump-ins and guide nudges alike). Issue #227. */
+const FORCED_COOLDOWN_MS = 45_000;
+const GUIDE_WALK_SPEED = 3;
+const GUIDE_MAX_DIST = 25;
+const GUIDE_TALK_DIST = 2.8;
+const GUIDE_GIVE_UP_S = 12;
+const GUIDE_STUCK_S = 0.8;
+const NPC_COLLIDE_RADIUS = 0.45;
+const GUIDE_EXCLUDED = new Set<NpcId>(['bouncer', 'riddle_horse', 'leather_choir', 'tourists']);
+
+interface NpcBox {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  enabled: boolean;
+  isGate?: boolean;
+}
+
+/** Solid module footprints mirrored from levels/level1.json so walking regulars never clip through walls/counters. */
+const SOLID_FOOTPRINTS: Record<string, { x: number; z: number; ox?: number; oz?: number }> = {
+  hall_wall: { x: CELL, z: CELL },
+  hall_pillar: { x: 2.2, z: 2.2 },
+  hall_speaker: { x: 2.4, z: 2.4 },
+  hall_dj_booth: { x: 3, z: 2 },
+  bar_counter: { x: 4, z: 1.2 },
+  cloakroom_counter: { x: 4, z: 1.2 },
+  toilet_cubicle: { x: 4, z: 2, oz: -1 },
+  panorama_ice_cream: { x: 3, z: 1.2 },
+  gate_shortcut: { x: CELL, z: 0.6 },
+  front_door: { x: 0.3, z: CELL, ox: CELL / 2 - 0.15 },
+  panorama_shutter: { x: CELL, z: 0.4, oz: -CELL / 2 + 0.2 },
+};
+
+function buildNpcColliders(): NpcBox[] {
+  const out: NpcBox[] = [];
+  level.grid.forEach((line, row) => {
+    [...line].forEach((ch, col) => {
+      const name = level.legend[ch];
+      const spec = name ? SOLID_FOOTPRINTS[name] : undefined;
+      if (!spec) return;
+      const c = cellCenter(col, row);
+      const cx = c.x + (spec.ox ?? 0);
+      const cz = c.z + (spec.oz ?? 0);
+      out.push({
+        minX: cx - spec.x / 2,
+        maxX: cx + spec.x / 2,
+        minZ: cz - spec.z / 2,
+        maxZ: cz + spec.z / 2,
+        enabled: true,
+        isGate: name === 'gate_shortcut',
+      });
+    });
+  });
+  return out;
+}
+
+function resolveNpcCircle(boxes: NpcBox[], pos: THREE.Vector3, radius: number): void {
+  for (const b of boxes) {
+    if (!b.enabled) continue;
+    const cx = Math.max(b.minX, Math.min(pos.x, b.maxX));
+    const cz = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
+    const dx = pos.x - cx;
+    const dz = pos.z - cz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= radius * radius) continue;
+    if (d2 > 1e-8) {
+      const d = Math.sqrt(d2);
+      const push = radius - d;
+      pos.x += (dx / d) * push;
+      pos.z += (dz / d) * push;
+    } else {
+      const left = pos.x - b.minX;
+      const right = b.maxX - pos.x;
+      const top = pos.z - b.minZ;
+      const bottom = b.maxZ - pos.z;
+      const m = Math.min(left, right, top, bottom);
+      if (m === left) pos.x = b.minX - radius;
+      else if (m === right) pos.x = b.maxX + radius;
+      else if (m === top) pos.z = b.minZ - radius;
+      else pos.z = b.maxZ + radius;
+    }
+  }
+}
+
+function zoneAtPos(x: number, z: number): ZoneId | null {
+  const col = Math.floor(x / CELL);
+  const row = Math.floor(z / CELL);
+  for (const [id, [[c0, r0], [c1, r1]]] of Object.entries(level.zones)) {
+    if (col >= c0 && col <= c1 && row >= r0 && row <= r1) return id as ZoneId;
+  }
+  return null;
+}
 
 const TALK_BACK_NPCS = new Set<NpcId>([
   'friday_guy', 'bartender_bear', 'philosopher', 'leather_daddy', 'drag_oracle',
@@ -216,10 +310,11 @@ type TalkEffect =
   | 'sober' | 'trip_up' | 'mate' | 'brain_freeze' | 'cheer'
   | 'hint' | 'lie' | 'shortcut' | 'wrong_way' | 'snitch' | 'chaos' | 'stamp';
 const CHAOS: TalkEffect[] = ['sober', 'trip_up', 'mate', 'brain_freeze', 'cheer', 'shortcut', 'wrong_way'];
-type NextStep = 1 | 2 | 3 | 4 | 5 | 'done';
+type NextStep = FragmentId | 'done';
 /** Where a shortcut drops you for the next missing memory. */
 const STEP_ZONE: Record<string, ZoneId> = {
-  1: 'main_hall', 2: 'main_hall', 3: 'bar_cloakroom', 4: 'bar_cloakroom', 5: 'toilet_corridor', done: 'back_exit',
+  1: 'main_hall', 2: 'main_hall', 3: 'bar_cloakroom', 4: 'bar_cloakroom',
+  6: 'panorama_bar', 7: 'toilet_corridor', 5: 'toilet_corridor', done: 'back_exit',
 };
 const ALL_ZONES: ZoneId[] = ['main_hall', 'bar_cloakroom', 'toilet_corridor', 'panorama_bar', 'back_exit'];
 
@@ -311,6 +406,12 @@ export class Npcs {
   private disarmed = new Set<Npc>();
   /** Has this NPC done their full conversation once? After that, they just say one line. */
   private heard = new Set<NpcId>();
+  /** Timestamp of the last forced conversation (bump-in or guide nudge), enforcing the 45 s global cooldown. */
+  private lastForcedAt = -1e9;
+  /** Active regular walking over to nudge a stuck player (#227). */
+  private guideWalk: { npc: Npc; holderIndex: number; step: FragmentId | 'exit'; nudgeIndex: 0 | 1; left: number; stuckS: number } | null = null;
+  private guideNudgeCounts = new Map<string, number>();
+  private colliders: NpcBox[] = buildNpcColliders();
 
   constructor() {
     this.root.userData.painterlyRole = 'character';
@@ -324,6 +425,7 @@ export class Npcs {
     startHerdRescue(this.root, this.npcs.find((n) => n.id === 'herd'));
     startToiletPhone(this.root);
     startPupLeash(this.root, this.npcs.find((n) => n.id === 'pup'));
+    startNpcReveals();
 
     // The crowd fills everything else. Keep clear of NPCs, pickups, doors and the start.
     const avoid: Spot[] = this.npcs.map((n) => ({ x: n.pos.x, z: n.pos.z, r: n.id === 'herd' ? 3.4 : n.id === 'leather_choir' ? 3 : 1.6 }));
@@ -414,10 +516,23 @@ export class Npcs {
       }
       unlock('talk');
       unlock('choice');
+      this.guideWalk = null;
     };
+    bus.on('game:start', () => {
+      this.lastForcedAt = -1e9;
+      this.guideWalk = null;
+      this.guideNudgeCounts.clear();
+    });
     bus.on('player:caught', abortConvo);
     bus.on('trip:max', abortConvo);
     bus.on('ending:show', abortConvo);
+    bus.on('guide:nudge', ({ step }) => this.beginGuideNudge(step));
+    bus.on('riddle:answered', ({ correct }) => {
+      if (correct) this.colliders.forEach((b) => { if (b.isGate) b.enabled = false; });
+    });
+    bus.on('quest:done', ({ id }) => {
+      if (id === 'toilet_phone') this.colliders.forEach((b) => { if (b.isGate) b.enabled = false; });
+    });
     bus.on('door:refused', () => {
       if (state.quests.includes('guest_list')) return;
       bus.emit('npc:talk', { npc: 'bouncer', lineId: 'npcs:bouncer.lines.0' });
@@ -621,6 +736,8 @@ export class Npcs {
             });
           }
           prev.copy(h.position);
+        } else if (this.guideWalk && this.guideWalk.npc === npc && this.guideWalk.holderIndex === i) {
+          this.stepGuideWalker(npc, i, o, dt, archetype, cheering);
         } else {
           moveSpeed = this.danceAndWander(npc, i, o, bounce, dt, archetype, cheering, !!activeFocus);
         }
@@ -701,22 +818,34 @@ export class Npcs {
     const attentive = toPlayer < STOP_FOR_PLAYER;
     let yaw = o.rotation.y;
 
-    if (style.wander > 0 && !attentive && !freezeWander && state.started) {
-      npc.retarget[i] -= dt;
-      const tgt = npc.targets[i];
-      const dx = tgt.x - h.position.x;
-      const dz = tgt.z - h.position.z;
-      const d = Math.hypot(dx, dz);
-      if (d < 0.1 || npc.retarget[i] <= 0) {
-        const a = Math.random() * Math.PI * 2;
-        const r = Math.random() * style.wander;
-        tgt.set(npc.homes[i].x + Math.cos(a) * r, 0, npc.homes[i].z + Math.sin(a) * r);
-        npc.retarget[i] = 3 + Math.random() * 5;
-      } else {
-        const step = Math.min(d, WANDER_SPEED * dt);
-        h.position.x += (dx / d) * step;
-        h.position.z += (dz / d) * step;
-        yaw = Math.atan2(dx, dz);
+    if (!attentive && !freezeWander && state.started) {
+      const home = npc.homes[i];
+      const homeDist = Math.hypot(home.x - h.position.x, home.z - h.position.z);
+      if (homeDist > Math.max(1.5, style.wander + 0.8)) {
+        // Returning home after a guide nudge walk; stay clear of walls and counters.
+        const step = Math.min(homeDist, 1.2 * dt);
+        h.position.x += ((home.x - h.position.x) / homeDist) * step;
+        h.position.z += ((home.z - h.position.z) / homeDist) * step;
+        resolveNpcCircle(this.colliders, h.position, NPC_COLLIDE_RADIUS);
+        yaw = Math.atan2(home.x - h.position.x, home.z - h.position.z);
+      } else if (style.wander > 0) {
+        npc.retarget[i] -= dt;
+        const tgt = npc.targets[i];
+        const dx = tgt.x - h.position.x;
+        const dz = tgt.z - h.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.1 || npc.retarget[i] <= 0) {
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.random() * style.wander;
+          tgt.set(home.x + Math.cos(a) * r, 0, home.z + Math.sin(a) * r);
+          npc.retarget[i] = 3 + Math.random() * 5;
+        } else {
+          const step = Math.min(d, WANDER_SPEED * dt);
+          h.position.x += (dx / d) * step;
+          h.position.z += (dz / d) * step;
+          resolveNpcCircle(this.colliders, h.position, NPC_COLLIDE_RADIUS);
+          yaw = Math.atan2(dx, dz);
+        }
       }
     }
 
@@ -852,6 +981,7 @@ export class Npcs {
       if (now - this.unicornAt > 25000 && this.crowd.nearUnicorn(at.x, at.z, py, TALK_RANGE)) {
         this.unicornAt = now;
         bus.emit('item:consumed', { item: 'ice_cream' });
+        bus.emit('heads:claim', { by: 'unicorn' });
         bus.emit('crowd:cheer', {});
         bus.emit('ui:say', { key: 'story:unicorn.blessing', seconds: 4.5 });
       }
@@ -966,7 +1096,8 @@ export class Npcs {
 
   /** Stumble into an auto-talk NPC and they pull you into a conversation. Everyone else waits for Space. */
   private bumpInto(): void {
-    if (state.floor !== 0) return;
+    if (state.floor !== 0 || this.guideWalk) return;
+    const now = performance.now();
     for (const npc of this.npcs) {
       if (!AUTO_TALK.has(npc.id)) continue;
       const holderIndex = this.closestHolder(npc, this.player);
@@ -975,9 +1106,120 @@ export class Npcs {
       if (d > REARM_RANGE && npc.pos.distanceTo(this.player) > REARM_RANGE) this.disarmed.delete(npc);
       const range = npc.id === 'leather_choir' ? 2.2 : BUMP_RANGE;
       if (d < range && !this.disarmed.has(npc) && !this.convo && state.started && !state.ending && !state.inputLocked) {
+        if (now - this.lastForcedAt < FORCED_COOLDOWN_MS) continue;
+        this.lastForcedAt = now;
         this.startConvo(npc, holderIndex);
         return;
       }
+    }
+  }
+
+  /** Pick the nearest eligible FOCUS regular in the player's zone within 25 m and send them walking over (#227). */
+  private beginGuideNudge(step: FragmentId | 'exit'): void {
+    if (state.floor !== 0 || !state.started || state.ending || this.convo || this.replyActive || state.inputLocked || this.guideWalk) {
+      return;
+    }
+    const now = performance.now();
+    if (now - this.lastForcedAt < FORCED_COOLDOWN_MS) return;
+
+    const playerZone = zoneAtPos(this.player.x, this.player.z) ?? state.zone;
+    let best: Npc | null = null;
+    let bestHolder = 0;
+    let bestD = GUIDE_MAX_DIST;
+    for (const npc of this.npcs) {
+      if (!FOCUS.has(npc.id) || GUIDE_EXCLUDED.has(npc.id)) continue;
+      const idx = this.closestHolder(npc, this.player);
+      const h = npc.holders[idx];
+      if (!h) continue;
+      if (zoneAtPos(h.position.x, h.position.z) !== playerZone) continue;
+      const d = Math.hypot(h.position.x - this.player.x, h.position.z - this.player.z);
+      if (d < bestD) {
+        best = npc;
+        bestHolder = idx;
+        bestD = d;
+      }
+    }
+    if (!best) return;
+    const key = String(step);
+    const seen = this.guideNudgeCounts.get(key) ?? 0;
+    const nudgeIndex: 0 | 1 = seen === 0 ? 0 : 1;
+    this.guideWalk = { npc: best, holderIndex: bestHolder, step, nudgeIndex, left: GUIDE_GIVE_UP_S, stuckS: 0 };
+  }
+
+  /** Walk the chosen regular toward the player at 3 m/s with wall collision, giving up early if blocked. */
+  private stepGuideWalker(
+    npc: Npc,
+    i: number,
+    o: THREE.Object3D,
+    dt: number,
+    archetype: DanceArchetype,
+    cheering: boolean,
+  ): void {
+    const gw = this.guideWalk;
+    if (!gw) return;
+    gw.left -= dt;
+    if (gw.left <= 0 || state.floor !== 0 || state.ending || this.convo || this.replyActive || state.inputLocked) {
+      this.guideWalk = null;
+      return;
+    }
+    const h = npc.holders[i];
+    const prev = npc.prevPos[i];
+    const dx = this.player.x - h.position.x;
+    const dz = this.player.z - h.position.z;
+    const d = Math.hypot(dx, dz);
+
+    if (d <= GUIDE_TALK_DIST) {
+      this.guideWalk = null;
+      const now = performance.now();
+      if (now - this.lastForcedAt < FORCED_COOLDOWN_MS) return;
+      this.lastForcedAt = now;
+      const key = String(gw.step);
+      this.guideNudgeCounts.set(key, (this.guideNudgeCounts.get(key) ?? 0) + 1);
+      if (gw.step !== 'exit') {
+        bus.emit('map:reveal', { id: gw.step, level: gw.nudgeIndex === 0 ? 'area' : 'exact', by: 'guide' });
+      }
+      this.startConvo(npc, i, [`story:guide.${gw.step}.${gw.nudgeIndex}`]);
+      return;
+    }
+
+    const startX = h.position.x;
+    const startZ = h.position.z;
+    const step = Math.min(d - GUIDE_TALK_DIST * 0.85, GUIDE_WALK_SPEED * dt);
+    if (step > 0 && d > 1e-4) {
+      h.position.x += (dx / d) * step;
+      h.position.z += (dz / d) * step;
+      resolveNpcCircle(this.colliders, h.position, NPC_COLLIDE_RADIUS);
+    }
+    const actualMove = Math.hypot(h.position.x - startX, h.position.z - startZ);
+    if (step > 0.01 && actualMove < step * 0.35) {
+      gw.stuckS += dt;
+      if (gw.stuckS >= GUIDE_STUCK_S) {
+        this.guideWalk = null;
+        return;
+      }
+    } else {
+      gw.stuckS = Math.max(0, gw.stuckS - dt * 2);
+    }
+    const moved = dt > 1e-4 ? Math.hypot(h.position.x - prev.x, h.position.z - prev.z) / dt : 0;
+    prev.copy(h.position);
+    o.position.set(0, 0, 0);
+    o.rotation.z = 0;
+    o.rotation.y = Math.atan2(dx, dz);
+    const rig = bindRig(o);
+    if (rig) {
+      animateCharacter(rig, {
+        dt,
+        t: this.t,
+        beatN: this.beatN,
+        beatPulse: this.beatPulse,
+        archetype,
+        moveSpeed: moved,
+        attentive: true,
+        talking: false,
+        cheer: cheering,
+        finale: state.finale,
+        seed: npc.seeds[i],
+      });
     }
   }
 
@@ -1003,13 +1245,15 @@ export class Npcs {
     }
   }
 
-  private startConvo(npc: Npc, holderIndex = this.closestHolder(npc, this.player)): void {
+  private startConvo(npc: Npc, holderIndex = this.closestHolder(npc, this.player), overrideKeys?: string[]): void {
     if (this.convo || this.replyActive || state.ending) return;
     clearTimeout(this.riddleTimer);
     this.riddleTimer = 0;
     clearTimeout(this.replyTimer);
     this.replyTimer = 0;
-    const { keys, after, keepFocus, immediateChoices } = this.script(npc);
+    const { keys, after, keepFocus, immediateChoices } = overrideKeys
+      ? { keys: overrideKeys, after: undefined, keepFocus: false, immediateChoices: false }
+      : this.script(npc);
     if (!keys.length) return;
     this.convo = { npc, holderIndex, keys, i: 0, after, keepFocus, immediateChoices };
     this.focused = { npc, holderIndex };
@@ -1062,8 +1306,10 @@ export class Npcs {
     switch (npc.id) {
       case 'riddle_horse':
         if (this.riddleSolved) return { keys: ['riddle.right'] };
-        // The bike riddle needs your keys first.
-        if (!state.fragments.includes(4)) return { keys: ['talk.0', 'not_yet'] };
+        // The bike riddle waits for your keys (4), phone (6) and left shoe (7) (#284).
+        if (!state.fragments.includes(4) || !state.fragments.includes(6) || !state.fragments.includes(7)) {
+          return { keys: ['talk.0', 'not_yet'] };
+        }
         return { keys: once(full), after: () => bus.emit('riddle:show', {}), keepFocus: true };
       case 'coat_check':
         if (!state.fragments.includes(3)) return { keys: ['lines.0'] };
@@ -1155,7 +1401,7 @@ export class Npcs {
   }
 
   private nextStep(): NextStep {
-    return ([1, 2, 3, 4, 5] as const).find((id) => !state.fragments.includes(id)) ?? 'done';
+    return MEMORY_ORDER.find((id) => !state.fragments.includes(id)) ?? 'done';
   }
 
   /** Apply the outcome of the last talk-back pick, once, and tell the player what happened. */
@@ -1184,10 +1430,17 @@ export class Npcs {
       case 'cheer':
         bus.emit('crowd:cheer', {});
         return say('story:talk_outcomes.cheer');
-      case 'hint':
-        return say(`story:talk_hints.${step}`, 5);
-      case 'lie':
-        return say(`story:talk_lies.${step}`, 5);
+      case 'hint': {
+        const k = String(step);
+        if (k in story.talk_hints) return say(`story:talk_hints.${k}`, 5);
+        if (k in story.guide) return say(`story:guide.${k}.0`, 5);
+        return say('story:talk_hints.5', 5);
+      }
+      case 'lie': {
+        const k = String(step);
+        if (k in story.talk_lies) return say(`story:talk_lies.${k}`, 5);
+        return say(step === 6 ? 'story:talk_lies.1' : 'story:talk_lies.3', 5);
+      }
       case 'snitch':
         bus.emit('selfie:flash', { x: this.player.x, z: this.player.z });
         return say('story:talk_outcomes.snitch');
@@ -1280,7 +1533,9 @@ export class Npcs {
   private sayLine(): void {
     const c = this.convo;
     if (!c) return;
-    bus.emit('npc:talk', { npc: c.npc.id, lineId: `npcs:${c.npc.id}.${c.keys[c.i]}` });
+    const raw = c.keys[c.i];
+    const lineId = raw.includes(':') ? raw : `npcs:${c.npc.id}.${raw}`;
+    bus.emit('npc:talk', { npc: c.npc.id, lineId });
   }
 
   private nextLine(): void {
