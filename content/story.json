@@ -328,7 +328,8 @@
     "leave": "Leave",
     "menu": "⋯",
     "menu_label": "Menu",
-    "sound": "Sound"
+    "sound": "Sound",
+    "install_hint": "iPhone won't go full screen in Safari. Tap Share, then Add to Home Screen, and play from the icon."
   },
   "map": {
     "button": "M",
