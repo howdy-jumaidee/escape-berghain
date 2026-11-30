@@ -16,6 +16,7 @@ import { startToiletPhone } from './quests/toilet_phone';
 import { startPupLeash } from './quests/pup_leash';
 import { startNpcReveals } from './reveals';
 import { startShoveOff } from './quests/shove_off';
+import { cellOnDanceFloor, danceFloorY } from './dance-floor';
 
 const TALK_RANGE = 4.6;
 /** Room the crowd gives a conversation. The camera sits 2.25 m from the face, so this covers the whole line. */
@@ -112,8 +113,14 @@ function placeNpcModel(
   return group;
 }
 
+function xzDist(a: THREE.Vector3, b: THREE.Vector3): number {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
 interface Npc {
   id: NpcId;
+  /** 0 on the ground, 1 on the dance floor. Talk and herd checks use this, not a 3D distance. */
+  floor: number;
   objects: THREE.Object3D[];
   holders: THREE.Object3D[];
   beacon?: THREE.Mesh;
@@ -222,6 +229,8 @@ interface NpcBox {
   minZ: number;
   maxZ: number;
   enabled: boolean;
+  /** -1 blocks every storey. 0 or 1 only blocks that floor. */
+  floor: number;
   isGate?: boolean;
 }
 
@@ -232,7 +241,10 @@ const SOLID_FOOTPRINTS: Record<string, { x: number; z: number; ox?: number; oz?:
   hall_speaker: { x: 2.4, z: 2.4 },
   hall_dj_booth: { x: 3, z: 2 },
   bar_counter: { x: 4, z: 1.2 },
-  cloakroom_counter: { x: 4, z: 1.2 },
+  cloakroom_counter: { x: 4, z: 1.2, oz: 1.7 },
+  kassa_booth: { x: 5.2, z: 1.15, oz: -1.75 },
+  concrete_bench: { x: 1.3, z: 2.6 },
+  saule: { x: 2.4, z: 2.4, oz: -0.55 },
   toilet_cubicle: { x: 4, z: 2, oz: -1 },
   panorama_ice_cream: { x: 3, z: 1.2 },
   gate_shortcut: { x: CELL, z: 0.6 },
@@ -250,12 +262,14 @@ function buildNpcColliders(): NpcBox[] {
       const c = cellCenter(col, row);
       const cx = c.x + (spec.ox ?? 0);
       const cz = c.z + (spec.oz ?? 0);
+      const blocksBoth = name === 'hall_wall' || name === 'panorama_shutter' || name === 'gate_shortcut';
       out.push({
         minX: cx - spec.x / 2,
         maxX: cx + spec.x / 2,
         minZ: cz - spec.z / 2,
         maxZ: cz + spec.z / 2,
         enabled: true,
+        floor: blocksBoth ? -1 : cellOnDanceFloor(col, row) ? 1 : 0,
         isGate: name === 'gate_shortcut',
       });
     });
@@ -263,9 +277,9 @@ function buildNpcColliders(): NpcBox[] {
   return out;
 }
 
-function resolveNpcCircle(boxes: NpcBox[], pos: THREE.Vector3, radius: number): void {
+function resolveNpcCircle(boxes: NpcBox[], pos: THREE.Vector3, radius: number, floor = 0): void {
   for (const b of boxes) {
-    if (!b.enabled) continue;
+    if (!b.enabled || (b.floor !== -1 && b.floor !== floor)) continue;
     const cx = Math.max(b.minX, Math.min(pos.x, b.maxX));
     const cz = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
     const dx = pos.x - cx;
@@ -455,7 +469,7 @@ export class Npcs {
     bus.on('player:moved', ({ x, z }) => {
       this.player.set(x, 0, z);
       this.animalBark(x, z);
-      if (this.talking && (state.floor !== 0 || this.talking.pos.distanceTo(this.player) > WALK_AWAY)) {
+      if (this.talking && (this.talking.floor !== state.floor || xzDist(this.talking.pos, this.player) > WALK_AWAY)) {
         this.talking = null;
         bus.emit('npc:silent', {});
       }
@@ -579,10 +593,10 @@ export class Npcs {
 
   /** Push the horse out of the crowd. Wired into the horse's collision by game-boot. Mutates pos. */
   pushPlayer(pos: THREE.Vector3, radius: number, y = 0): void {
-    // Named regulars stand on the ground floor. Gallery guests are handled by the crowd.
-    if (y < 3) {
+    const storey = y >= FLOOR_HEIGHT - 0.3 ? 1 : y < 3 ? 0 : -1;
+    if (storey >= 0) {
       for (const npc of this.npcs) {
-        if (!FOCUS.has(npc.id)) continue;
+        if (npc.floor !== storey || !FOCUS.has(npc.id)) continue;
         for (const h of npc.holders) {
           const dx = pos.x - h.position.x;
           const dz = pos.z - h.position.z;
@@ -753,10 +767,10 @@ export class Npcs {
         npc.pos.multiplyScalar(1 / npc.holders.length);
       }
       if (npc.beacon) {
-        const dPlayer = state.floor === 0 ? npc.pos.distanceTo(this.player) : Infinity;
+        const dPlayer = npc.floor === state.floor ? xzDist(npc.pos, this.player) : Infinity;
         npc.beacon.visible = state.started && !this.convo && dPlayer < 12;
         if (npc.beacon.visible) {
-          npc.beacon.position.set(npc.pos.x, 2.38 + Math.sin(this.t * 3.2 + npc.seeds[0]) * 0.08, npc.pos.z);
+          npc.beacon.position.set(npc.pos.x, npc.pos.y + 2.38 + Math.sin(this.t * 3.2 + npc.seeds[0]) * 0.08, npc.pos.z);
           npc.beacon.rotation.y = this.t * 1.8;
         }
       }
@@ -816,7 +830,7 @@ export class Npcs {
     const style = STYLES[npc.id] ?? DEFAULT_STYLE;
     const h = npc.holders[i];
     const prev = npc.prevPos[i];
-    const toPlayer = state.floor === 0 ? Math.hypot(this.player.x - h.position.x, this.player.z - h.position.z) : Infinity;
+    const toPlayer = npc.floor === state.floor ? Math.hypot(this.player.x - h.position.x, this.player.z - h.position.z) : Infinity;
     const attentive = toPlayer < STOP_FOR_PLAYER;
     let yaw = o.rotation.y;
 
@@ -828,7 +842,7 @@ export class Npcs {
         const step = Math.min(homeDist, 1.2 * dt);
         h.position.x += ((home.x - h.position.x) / homeDist) * step;
         h.position.z += ((home.z - h.position.z) / homeDist) * step;
-        resolveNpcCircle(this.colliders, h.position, NPC_COLLIDE_RADIUS);
+        resolveNpcCircle(this.colliders, h.position, NPC_COLLIDE_RADIUS, npc.floor);
         yaw = Math.atan2(home.x - h.position.x, home.z - h.position.z);
       } else if (style.wander > 0) {
         npc.retarget[i] -= dt;
@@ -845,7 +859,7 @@ export class Npcs {
           const step = Math.min(d, WANDER_SPEED * dt);
           h.position.x += (dx / d) * step;
           h.position.z += (dz / d) * step;
-          resolveNpcCircle(this.colliders, h.position, NPC_COLLIDE_RADIUS);
+          resolveNpcCircle(this.colliders, h.position, NPC_COLLIDE_RADIUS, npc.floor);
           yaw = Math.atan2(dx, dz);
         }
       }
@@ -896,7 +910,8 @@ export class Npcs {
 
   private spawn(id: NpcId, col: number, row: number): void {
     const c = cellCenter(col, row);
-    const pos = new THREE.Vector3(c.x, 0, c.z);
+    const standY = danceFloorY(col, row);
+    const pos = new THREE.Vector3(c.x, standY, c.z);
     const horse = HORSES.has(id);
     const size = SIZES[id] ?? (horse ? { x: 0.6, y: 2.2, z: 0.45 } : { x: 0.55, y: 1.8, z: 0.35 });
     const mat = new THREE.MeshStandardMaterial({ color: COLOURS[id] ?? 0x555555, roughness: id === 'leather_choir' ? 0.35 : 0.85 });
@@ -912,9 +927,9 @@ export class Npcs {
       if (id === 'leather_choir') {
         // A tight circle.
         const a = (i / count) * Math.PI * 2;
-        holder.position.set(pos.x + Math.cos(a) * 0.9, 0, pos.z + Math.sin(a) * 0.9);
+        holder.position.set(pos.x + Math.cos(a) * 0.9, standY, pos.z + Math.sin(a) * 0.9);
       } else {
-        holder.position.set(pos.x + (i - (count - 1) / 2) * 1.4, 0, pos.z);
+        holder.position.set(pos.x + (i - (count - 1) / 2) * 1.4, standY, pos.z);
       }
       holder.add(o);
       this.root.add(holder);
@@ -924,12 +939,13 @@ export class Npcs {
     let beacon: THREE.Mesh | undefined;
     if (TALK_BACK_NPCS.has(id) || id === 'riddle_horse' || id === 'coat_check' || id === 'ice_cream_horse') {
       beacon = new THREE.Mesh(this.beaconGeo, this.beaconMat);
-      beacon.position.set(pos.x, 2.38, pos.z);
+      beacon.position.set(pos.x, standY + 2.38, pos.z);
       beacon.visible = false;
       this.root.add(beacon);
     }
     this.npcs.push({
       id,
+      floor: standY > 0 ? 1 : 0,
       objects,
       holders,
       beacon,
@@ -962,17 +978,16 @@ export class Npcs {
     let best: Npc | null = null;
     let bestHolder = 0;
     let bestD = TALK_RANGE;
-    if (state.floor === 0) {
-      for (const npc of this.npcs) {
-        const idx = this.closestHolder(npc, at);
-        const h = npc.holders[idx];
-        const dHolder = h ? Math.hypot(h.position.x - at.x, h.position.z - at.z) : npc.pos.distanceTo(at);
-        const d = Math.min(dHolder, npc.pos.distanceTo(at) - (npc.id === 'herd' || npc.id === 'leather_choir' ? 1.2 : 0));
-        if (d < bestD) {
-          best = npc;
-          bestHolder = idx;
-          bestD = d;
-        }
+    for (const npc of this.npcs) {
+      if (npc.floor !== state.floor) continue;
+      const idx = this.closestHolder(npc, at);
+      const h = npc.holders[idx];
+      const dHolder = h ? Math.hypot(h.position.x - at.x, h.position.z - at.z) : xzDist(npc.pos, at);
+      const d = Math.min(dHolder, xzDist(npc.pos, at) - (npc.id === 'herd' || npc.id === 'leather_choir' ? 1.2 : 0));
+      if (d < bestD) {
+        best = npc;
+        bestHolder = idx;
+        bestD = d;
       }
     }
     if (!best) {
@@ -1010,7 +1025,7 @@ export class Npcs {
   private choir(): void {
     const c = this.npcs.find((n) => n.id === 'leather_choir');
     if (!c) return;
-    const near = state.floor === 0 && c.pos.distanceTo(this.player) < CHOIR_RANGE;
+    const near = c.floor === state.floor && xzDist(c.pos, this.player) < CHOIR_RANGE;
     if (near === this.choirNear) return;
     this.choirNear = near;
     bus.emit('music:choir', { near });
@@ -1060,7 +1075,7 @@ export class Npcs {
     this.guidePulse = Math.max(0, this.guidePulse - dt * 0.8);
     const want = this.player.clone().add(new THREE.Vector3(-1.2, 0, -0.8));
     this.guide.position.lerp(want, 1 - Math.exp(-2.5 * dt));
-    this.guide.position.y = 0.4 + Math.sin(performance.now() / 600) * 0.12;
+    this.guide.position.y = state.floor * FLOOR_HEIGHT + 0.4 + Math.sin(performance.now() / 600) * 0.12;
     this.guide.lookAt(this.player.x, this.guide.position.y, this.player.z);
     const solid = 0.12 + state.fragments.length * 0.13;
     // Forgetting: past trip 85 the guide fades away.
@@ -1084,9 +1099,9 @@ export class Npcs {
   }
 
   private checkSelfie(): void {
-    if (this.selfieTaken || !state.started || state.ending || state.floor !== 0) return;
+    if (this.selfieTaken || !state.started || state.ending) return;
     const t = this.npcs.find((n) => n.id === 'tourists');
-    if (!t || t.pos.distanceTo(this.player) > SELFIE_RANGE) return;
+    if (!t || t.floor !== state.floor || xzDist(t.pos, this.player) > SELFIE_RANGE) return;
     this.selfieTaken = true;
     this.talking = t;
     bus.emit('npc:talk', { npc: 'tourists', lineId: 'npcs:tourists.lines.0' });
@@ -1098,14 +1113,14 @@ export class Npcs {
 
   /** Stumble into an auto-talk NPC and they pull you into a conversation. Everyone else waits for Space. */
   private bumpInto(): void {
-    if (state.floor !== 0 || this.guideWalk) return;
+    if (this.guideWalk) return;
     const now = performance.now();
     for (const npc of this.npcs) {
-      if (!AUTO_TALK.has(npc.id)) continue;
+      if (!AUTO_TALK.has(npc.id) || npc.floor !== state.floor) continue;
       const holderIndex = this.closestHolder(npc, this.player);
       const h = npc.holders[holderIndex];
-      const d = h ? Math.hypot(h.position.x - this.player.x, h.position.z - this.player.z) : npc.pos.distanceTo(this.player);
-      if (d > REARM_RANGE && npc.pos.distanceTo(this.player) > REARM_RANGE) this.disarmed.delete(npc);
+      const d = h ? Math.hypot(h.position.x - this.player.x, h.position.z - this.player.z) : xzDist(npc.pos, this.player);
+      if (d > REARM_RANGE && xzDist(npc.pos, this.player) > REARM_RANGE) this.disarmed.delete(npc);
       const range = npc.id === 'leather_choir' ? 2.2 : BUMP_RANGE;
       if (d < range && !this.disarmed.has(npc) && !this.convo && state.started && !state.ending && !state.inputLocked) {
         if (now - this.lastForcedAt < FORCED_COOLDOWN_MS) continue;
@@ -1190,7 +1205,7 @@ export class Npcs {
     if (step > 0 && d > 1e-4) {
       h.position.x += (dx / d) * step;
       h.position.z += (dz / d) * step;
-      resolveNpcCircle(this.colliders, h.position, NPC_COLLIDE_RADIUS);
+      resolveNpcCircle(this.colliders, h.position, NPC_COLLIDE_RADIUS, npc.floor);
     }
     const actualMove = Math.hypot(h.position.x - startX, h.position.z - startZ);
     if (step > 0.01 && actualMove < step * 0.35) {
@@ -1227,16 +1242,16 @@ export class Npcs {
 
   /** Regulars call out a short one-liner in passing so the club feels alive and invites Space talks. */
   private ambientGreet(): void {
-    if (state.floor !== 0 || !state.started || state.ending || this.convo || this.replyActive || state.inputLocked) return;
+    if (!state.started || state.ending || this.convo || this.replyActive || state.inputLocked) return;
     const now = performance.now();
     if (now - this.greetAt < 2600) return;
     for (const npc of this.npcs) {
-      if (npc.id === 'bouncer') continue;
+      if (npc.id === 'bouncer' || npc.floor !== state.floor) continue;
       const lines = npcText[npc.id]?.lines ?? [];
       if (!lines.length) continue;
       if (now - (this.greetedAt.get(npc.id) ?? -1e9) < 9000) continue;
       const h = npc.holders[this.closestHolder(npc, this.player)];
-      const d = h ? Math.hypot(h.position.x - this.player.x, h.position.z - this.player.z) : npc.pos.distanceTo(this.player);
+      const d = h ? Math.hypot(h.position.x - this.player.x, h.position.z - this.player.z) : xzDist(npc.pos, this.player);
       if (d < GREET_RANGE) {
         this.greetAt = now;
         this.greetedAt.set(npc.id, now);
@@ -1483,15 +1498,14 @@ export class Npcs {
     let near = false;
     let talk = false;
     if (state.started && !state.ending && !this.convo) {
-      if (state.floor === 0) {
-        for (const npc of this.npcs) {
-          const h = npc.holders[this.closestHolder(npc, p)];
-          const dHolder = h ? Math.hypot(h.position.x - p.x, h.position.z - p.z) : npc.pos.distanceTo(p);
-          const d = Math.min(dHolder, npc.pos.distanceTo(p) - (npc.id === 'herd' || npc.id === 'leather_choir' ? 1.2 : 0));
-          if (d < TALK_RANGE) {
-            near = true;
-            if (!AUTO_TALK.has(npc.id)) talk = true;
-          }
+      for (const npc of this.npcs) {
+        if (npc.floor !== state.floor) continue;
+        const h = npc.holders[this.closestHolder(npc, p)];
+        const dHolder = h ? Math.hypot(h.position.x - p.x, h.position.z - p.z) : xzDist(npc.pos, p);
+        const d = Math.min(dHolder, xzDist(npc.pos, p) - (npc.id === 'herd' || npc.id === 'leather_choir' ? 1.2 : 0));
+        if (d < TALK_RANGE) {
+          near = true;
+          if (!AUTO_TALK.has(npc.id)) talk = true;
         }
       }
       if (!talk && (this.specials.near(p.x, p.z, py, TALK_RANGE) || this.crowd.nearUnicorn(p.x, p.z, py, TALK_RANGE))) {
@@ -1587,9 +1601,9 @@ export class Npcs {
   }
 
   private inHerdLine(x: number, z: number): boolean {
-    if (state.floor !== 0) return false;
     const herd = this.npcs.find((n) => n.id === 'herd');
-    return !!herd && Math.abs(z - herd.pos.z) < 2.6 && Math.abs(x - herd.pos.x) < 6.5;
+    if (!herd || herd.floor !== state.floor) return false;
+    return Math.abs(z - herd.pos.z) < 2.6 && Math.abs(x - herd.pos.x) < 6.5;
   }
 
   /** An animal guest nearby says something crazy, at most every 4.5 s. */
@@ -1603,7 +1617,7 @@ export class Npcs {
   }
 
   private herdHint(): void {
-    if (this.herdSynced || state.floor !== 0 || !this.inHerdLine(this.player.x, this.player.z)) return;
+    if (this.herdSynced || !this.inHerdLine(this.player.x, this.player.z)) return;
     const now = performance.now();
     if (now - this.herdHintAt < 20000) return;
     this.herdHintAt = now;
@@ -1611,7 +1625,7 @@ export class Npcs {
   }
 
   private stomp(x: number, z: number, time: number): void {
-    if (this.herdSynced || state.floor !== 0 || !this.inHerdLine(x, z)) return;
+    if (this.herdSynced || !this.inHerdLine(x, z)) return;
     const streak = this.herd.stomp(time);
     if (streak === 0) {
       if (time - this.herdMissAt > 3000) {

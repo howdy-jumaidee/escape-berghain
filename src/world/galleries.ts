@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CELL, FLOOR_HEIGHT, cellCenter } from '../contracts';
 import type { LevelData } from '../data';
+import { pointOnDanceFloor } from './level';
 import {
   applyWorldUVs,
   boardConcreteTextures,
@@ -41,29 +42,77 @@ const CATWALK_VISUAL: Rect = { minX: 12.5, maxX: 59.5, minZ: 26.0, maxZ: 30.5 };
 // Extended across west/east decks so the eroded union has zero seams at the catwalk junctions.
 const CATWALK_WALKABLE: Rect = { minX: 6.5, maxX: 65.5, minZ: 26.0, maxZ: 30.5 };
 
-// Monumental straight steel staircase climbing south from floor 0 (z = 33.5, y = 0) up to south balcony (z = 47.5, y = 9).
-// Verified clear of all pillars (nearest [3,7] ends at x = 22.1), player_start (33, 39), NPCs, pickups, doorways, and patrol 0.
-const STAIR_MIN_X = 25.5;
-const STAIR_MAX_X = 29.1;
-const STAIR_MIN_Z = 33.5;
-const STAIR_MAX_Z = 47.5;
+// Stair in the Garderobe, west of the maze (maze starts at x = 18). Climbs +z from the lobby onto the south deck.
+// rotation.x = -pitch: local +z rises, so the south end is the landing. Check: mid y = 4.5, +z end at y = 9.
+const STAIR_MIN_X = 8.4;
+const STAIR_MAX_X = 11.8;
+const STAIR_MIN_Z = 36.6;
+const STAIR_MAX_Z = 50.6;
 const STAIR_LEN = STAIR_MAX_Z - STAIR_MIN_Z; // 14.0 m (~32.7 deg pitch)
 const STAIR_WIDTH = STAIR_MAX_X - STAIR_MIN_X; // 3.6 m
-const STAIR_MID_X = (STAIR_MIN_X + STAIR_MAX_X) / 2; // 27.3 m
+const STAIR_MID_X = (STAIR_MIN_X + STAIR_MAX_X) / 2;
 const STAIR_STEPS = 36;
 
-// Top stair opening merged into south balcony for seamless entry/exit at z = 47.5.
-const STAIR_TOP_WALKABLE: Rect = { minX: STAIR_MIN_X, maxX: STAIR_MAX_X, minZ: STAIR_MAX_Z - 3.5, maxZ: SOUTH_DECK.maxZ };
+// Upper flight plus 1.6 m of the landing. The rects have to overlap: resolve erodes
+// each one by the body radius, and the head sits 0.88 m in front, so a flush seam
+// opens a gap and the horse stalls at y ≈ 8.3. Do not run this to SOUTH_DECK.maxZ.
+const STAIR_TOP_WALKABLE: Rect = { minX: STAIR_MIN_X, maxX: STAIR_MAX_X, minZ: STAIR_MIN_Z + STAIR_LEN * 0.8, maxZ: STAIR_MAX_Z + 1.6 };
 
-// Floor-0 low-headroom under-stair blocker (stair height 1.48..3.28 m) so horse can't clip sideways into low steps,
-// while leaving bottom entry mouth (z < 35.8) and high underside (z > 38.6, headroom >= 3.3 m) completely open.
-const STAIR_LOW_BLOCK: Rect = { minX: STAIR_MIN_X, maxX: STAIR_MAX_X, minZ: 35.8, maxZ: 38.6 };
+// Headroom drops under 3.3 m before z = 41.8. The mouth (z < ~39) stays open so you can step on.
+const STAIR_LOW_BLOCK: Rect = {
+  minX: STAIR_MIN_X,
+  maxX: STAIR_MAX_X,
+  minZ: STAIR_MIN_Z + STAIR_LEN * 0.17,
+  maxZ: STAIR_MIN_Z + STAIR_LEN * 0.37,
+};
+
+// Ramp down to the ground Panorama, still west of the maze. +z descends.
+// rotation.x = +pitch: local +z drops. Check: mid y = 4.5, +z end at y = 0, -z end at y = 9.
+const RAMP_MIN_X = 13.2;
+const RAMP_MAX_X = 17.2;
+const RAMP_TOP_Z = 53.5;
+const RAMP_BOT_Z = 67.5;
+const RAMP_LEN = RAMP_BOT_Z - RAMP_TOP_Z;
+const RAMP_WIDTH = RAMP_MAX_X - RAMP_MIN_X;
+const RAMP_MID_X = (RAMP_MIN_X + RAMP_MAX_X) / 2;
+const RAMP_STEPS = 36;
+// Tongue overlaps the south deck by 1.6 m so the head can step onto the ramp.
+const RAMP_TONGUE: Rect = { minX: RAMP_MIN_X, maxX: RAMP_MAX_X, minZ: RAMP_TOP_Z - 1.6, maxZ: RAMP_TOP_Z + RAMP_LEN * 0.2 };
+const RAMP_LOW_BLOCK: Rect = {
+  minX: RAMP_MIN_X,
+  maxX: RAMP_MAX_X,
+  minZ: RAMP_TOP_Z + RAMP_LEN * 0.67,
+  maxZ: RAMP_TOP_Z + RAMP_LEN * 0.85,
+};
+
+// West deck split around the stair hole. Mezzanine fills x = 12.5..18 so the lobby roof is a floor.
+const WEST_NORTH: Rect = { minX: 6.5, maxX: 12.5, minZ: 12.0, maxZ: STAIR_MIN_Z };
+const WEST_STAIR_W: Rect = { minX: 6.5, maxX: STAIR_MIN_X, minZ: STAIR_MIN_Z, maxZ: SOUTH_DECK.minZ };
+const WEST_STAIR_E: Rect = { minX: STAIR_MAX_X, maxX: 12.5, minZ: STAIR_MIN_Z, maxZ: SOUTH_DECK.minZ };
+const MEZZ: Rect = { minX: 12.5, maxX: 18, minZ: 12.0, maxZ: SOUTH_DECK.minZ };
+const DANCE: Rect = { minX: 18, maxX: 66, minZ: 12.0, maxZ: 54 };
+const SOUTH_W: Rect = { minX: 6.5, maxX: 8.2, minZ: SOUTH_DECK.minZ, maxZ: SOUTH_DECK.maxZ };
+const SOUTH_E: Rect = { minX: 12, maxX: 65.5, minZ: SOUTH_DECK.minZ, maxZ: SOUTH_DECK.maxZ };
+// Overlaps SOUTH_W and SOUTH_E by 1.6 m. A flush join at x = 12 stalls a horse walking off the landing.
+const SOUTH_LAND: Rect = { minX: 6.6, maxX: 13.6, minZ: 50.8, maxZ: SOUTH_DECK.maxZ };
+
+const WALKABLE: Rect[] = [
+  WEST_NORTH, WEST_STAIR_W, WEST_STAIR_E, EAST_DECK,
+  SOUTH_W, SOUTH_E, SOUTH_LAND,
+  MEZZ, DANCE, CATWALK_WALKABLE,
+  STAIR_TOP_WALKABLE, RAMP_TONGUE,
+];
 
 const PILLAR_HALF = 1.1; // hall_pillar solid footprint is 2.2 x 2.2 m
 
 function stairYAt(z: number): number {
   const t = Math.max(0, Math.min(1, (z - STAIR_MIN_Z) / STAIR_LEN));
   return t * DECK_Y;
+}
+
+function rampYAt(z: number): number {
+  const t = Math.max(0, Math.min(1, (z - RAMP_TOP_Z) / RAMP_LEN));
+  return (1 - t) * DECK_Y;
 }
 
 function inRect(x: number, z: number, r: Rect, margin = 0): boolean {
@@ -276,9 +325,21 @@ export function buildGalleries(data: LevelData): Galleries {
     mesh.position.set(cx, cy, cz);
     root.add(mesh);
   };
-  addSlab(hallMinX, WEST_DECK.maxX, WEST_DECK.minZ, SOUTH_DECK.minZ, 'gallery_west_slab');
+  // West deck, split so the stair treads are not buried in the slab.
+  addSlab(hallMinX, WEST_DECK.maxX, WEST_DECK.minZ, STAIR_MIN_Z, 'gallery_west_north_slab');
+  addSlab(hallMinX, STAIR_MIN_X, STAIR_MIN_Z, SOUTH_DECK.minZ, 'gallery_west_stair_w_slab');
+  addSlab(STAIR_MAX_X, WEST_DECK.maxX, STAIR_MIN_Z, SOUTH_DECK.minZ, 'gallery_west_stair_e_slab');
+  // Mezzanine over the Garderobe (x = 12.5..18). Stop 2 cm short of the catwalk so the grate is the only surface there.
+  addSlab(MEZZ.minX, MEZZ.maxX, MEZZ.minZ, CATWALK_VISUAL.minZ - 0.02, 'gallery_mezz_north_slab');
+  addSlab(MEZZ.minX, MEZZ.maxX, CATWALK_VISUAL.maxZ + 0.02, SOUTH_DECK.minZ - 0.02, 'gallery_mezz_south_slab');
+  // Dance floor. East deck starts at 59.5, south deck at 47.5, catwalk owns z = 26..30.5.
+  addSlab(DANCE.minX, EAST_DECK.minX - 0.02, DANCE.minZ, CATWALK_VISUAL.minZ - 0.02, 'gallery_dance_north_slab');
+  addSlab(DANCE.minX, EAST_DECK.minX - 0.02, CATWALK_VISUAL.maxZ + 0.02, SOUTH_DECK.minZ - 0.02, 'gallery_dance_south_slab');
   addSlab(EAST_DECK.minX, hallMaxX, EAST_DECK.minZ, SOUTH_DECK.minZ, 'gallery_east_slab');
-  addSlab(hallMinX, hallMaxX, SOUTH_DECK.minZ, hallMaxZ, 'gallery_south_slab');
+  // South deck with a hole for the stair landing (x = 8.2..12, z = 47.5..50.8).
+  addSlab(hallMinX, 8.2, SOUTH_DECK.minZ, hallMaxZ, 'gallery_south_w_slab');
+  addSlab(12, hallMaxX, SOUTH_DECK.minZ, hallMaxZ, 'gallery_south_e_slab');
+  addSlab(8.2, 12, 50.8, hallMaxZ, 'gallery_south_land_slab');
 
   // 2. Walkable steel catwalk bridge deck.
   const catW = CATWALK_VISUAL.maxX - CATWALK_VISUAL.minX;
@@ -294,14 +355,18 @@ export function buildGalleries(data: LevelData): Galleries {
   const corbelParts: THREE.BufferGeometry[] = [];
   const sideBracketZs = [14, 20, 34, 40, 46, 52];
   for (const bz of sideBracketZs) {
-    // Upper haunch + angled strut feel using stepped brutalist corbel block on west and east walls.
-    corbelParts.push(concreteBox(3.6, 1.1, 0.75, hallMinX + 1.8, DECK_Y - SLAB_THICK - 0.55, bz));
-    corbelParts.push(concreteBox(1.8, 1.1, 0.75, hallMinX + 0.9, DECK_Y - SLAB_THICK - 1.65, bz));
+    // West corbels skip the stair flight. East corbels stay.
+    const clearOfStair = bz < STAIR_MIN_Z - 0.6 || bz > STAIR_MAX_Z + 0.6;
+    if (clearOfStair) {
+      corbelParts.push(concreteBox(3.6, 1.1, 0.75, hallMinX + 1.8, DECK_Y - SLAB_THICK - 0.55, bz));
+      corbelParts.push(concreteBox(1.8, 1.1, 0.75, hallMinX + 0.9, DECK_Y - SLAB_THICK - 1.65, bz));
+    }
     corbelParts.push(concreteBox(3.6, 1.1, 0.75, hallMaxX - 1.8, DECK_Y - SLAB_THICK - 0.55, bz));
     corbelParts.push(concreteBox(1.8, 1.1, 0.75, hallMaxX - 0.9, DECK_Y - SLAB_THICK - 1.65, bz));
   }
   const southBracketXs = [12, 18, 24, 30, 46, 52, 58];
   for (const bx of southBracketXs) {
+    if (bx > 7.5 && bx < 12.8) continue;
     corbelParts.push(concreteBox(0.75, 1.1, 3.6, bx, DECK_Y - SLAB_THICK - 0.55, hallMaxZ - 1.8));
     corbelParts.push(concreteBox(0.75, 1.1, 1.8, bx, DECK_Y - SLAB_THICK - 1.65, hallMaxZ - 0.9));
   }
@@ -349,19 +414,11 @@ export function buildGalleries(data: LevelData): Galleries {
     steelBoxes.push({ x: px, y: DECK_Y - 0.45, z: pz, sx: 2.55, sy: 0.92, sz: 2.55 });
   }
 
-  // Steel edge C-channel trim along inner balcony fascia lips.
+  // North edge is a real drop into the row-1 corridor. Inner lips are gone: the dance floor is one surface.
   const trimY = DECK_Y - 0.12;
-  // West inner lip (north & south of catwalk) + north cap.
-  steelBoxes.push({ x: WEST_DECK.maxX, y: trimY, z: (WEST_DECK.minZ + CATWALK_VISUAL.minZ) / 2, sx: 0.09, sy: 0.26, sz: CATWALK_VISUAL.minZ - WEST_DECK.minZ });
-  steelBoxes.push({ x: WEST_DECK.maxX, y: trimY, z: (CATWALK_VISUAL.maxZ + SOUTH_DECK.minZ) / 2, sx: 0.09, sy: 0.26, sz: SOUTH_DECK.minZ - CATWALK_VISUAL.maxZ });
-  steelBoxes.push({ x: (hallMinX + WEST_DECK.maxX) / 2, y: trimY, z: WEST_DECK.minZ, sx: WEST_DECK.maxX - hallMinX, sy: 0.26, sz: 0.09 });
-  // East inner lip (north & south of catwalk) + north cap.
-  steelBoxes.push({ x: EAST_DECK.minX, y: trimY, z: (EAST_DECK.minZ + CATWALK_VISUAL.minZ) / 2, sx: 0.09, sy: 0.26, sz: CATWALK_VISUAL.minZ - EAST_DECK.minZ });
-  steelBoxes.push({ x: EAST_DECK.minX, y: trimY, z: (CATWALK_VISUAL.maxZ + SOUTH_DECK.minZ) / 2, sx: 0.09, sy: 0.26, sz: SOUTH_DECK.minZ - CATWALK_VISUAL.maxZ });
+  steelBoxes.push({ x: (hallMinX + MEZZ.maxX) / 2, y: trimY, z: WEST_DECK.minZ, sx: MEZZ.maxX - hallMinX, sy: 0.26, sz: 0.09 });
+  steelBoxes.push({ x: (DANCE.minX + EAST_DECK.minX) / 2, y: trimY, z: DANCE.minZ, sx: EAST_DECK.minX - DANCE.minX, sy: 0.26, sz: 0.09 });
   steelBoxes.push({ x: (EAST_DECK.minX + hallMaxX) / 2, y: trimY, z: EAST_DECK.minZ, sx: hallMaxX - EAST_DECK.minX, sy: 0.26, sz: 0.09 });
-  // South inner lip (west & east of stair opening).
-  steelBoxes.push({ x: (WEST_DECK.maxX + STAIR_MIN_X) / 2, y: trimY, z: SOUTH_DECK.minZ, sx: STAIR_MIN_X - WEST_DECK.maxX, sy: 0.26, sz: 0.09 });
-  steelBoxes.push({ x: (STAIR_MAX_X + EAST_DECK.minX) / 2, y: trimY, z: SOUTH_DECK.minZ, sx: EAST_DECK.minX - STAIR_MAX_X, sy: 0.26, sz: 0.09 });
 
   // Monumental staircase stringers, central spine girder, mid-span columns, and top knee-braces.
   const pitch = Math.atan2(DECK_Y, STAIR_LEN);
@@ -375,8 +432,8 @@ export function buildGalleries(data: LevelData): Galleries {
   // Central heavy spine girder underneath the treads.
   steelBoxes.push({ x: STAIR_MID_X, y: stairMidY - 0.36, z: stairMidZ, sx: 0.24, sy: 0.42, sz: slopeLen, rx: -pitch });
 
-  // Two steel support columns tucked at the south edge of the low-clearance block (z = 38.2, height ~2.9 m) + cross tie.
-  const colZ = 38.2;
+  // Two steel support columns where the flight is still low, plus a cross tie.
+  const colZ = STAIR_MIN_Z + STAIR_LEN * 0.32;
   const colH = stairYAt(colZ) - 0.2;
   steelBoxes.push({ x: STAIR_MIN_X + 0.1, y: colH / 2, z: colZ, sx: 0.22, sy: colH, sz: 0.22 });
   steelBoxes.push({ x: STAIR_MAX_X - 0.1, y: colH / 2, z: colZ, sx: 0.22, sy: colH, sz: 0.22 });
@@ -385,6 +442,15 @@ export function buildGalleries(data: LevelData): Galleries {
   // Diagonal steel knee-struts from the south balcony slab underside bracing the upper stair flight.
   steelBoxes.push({ x: STAIR_MIN_X + 0.1, y: DECK_Y - 1.5, z: STAIR_MAX_Z - 1.2, sx: 0.18, sy: 0.2, sz: 3.1, rx: -0.92 });
   steelBoxes.push({ x: STAIR_MAX_X - 0.1, y: DECK_Y - 1.5, z: STAIR_MAX_Z - 1.2, sx: 0.18, sy: 0.2, sz: 3.1, rx: -0.92 });
+
+  // Down-ramp stringers. +pitch drops the +z end onto the ground Panorama.
+  const rampPitch = Math.atan2(DECK_Y, RAMP_LEN);
+  const rampSlope = Math.hypot(RAMP_LEN, DECK_Y);
+  const rampMidZ = (RAMP_TOP_Z + RAMP_BOT_Z) / 2;
+  const rampMidY = DECK_Y / 2;
+  steelBoxes.push({ x: RAMP_MIN_X - 0.07, y: rampMidY - 0.16, z: rampMidZ, sx: 0.14, sy: 0.56, sz: rampSlope + 0.2, rx: rampPitch });
+  steelBoxes.push({ x: RAMP_MAX_X + 0.07, y: rampMidY - 0.16, z: rampMidZ, sx: 0.14, sy: 0.56, sz: rampSlope + 0.2, rx: rampPitch });
+  steelBoxes.push({ x: RAMP_MID_X, y: rampMidY - 0.36, z: rampMidZ, sx: 0.24, sy: 0.42, sz: rampSlope, rx: rampPitch });
 
   root.add(makeInstancedBoxes(steelBoxes, darkSteelMat, 'gallery_steel_structure'));
 
@@ -404,6 +470,21 @@ export function buildGalleries(data: LevelData): Galleries {
       sz: stepRun + 0.05,
     });
   }
+  // Ramp treads start just south of the slab lip (z = 54) so they don't z-fight the deck.
+  const rampVisualZ = 54.1;
+  const rampRun = (RAMP_BOT_Z - rampVisualZ) / RAMP_STEPS;
+  for (let i = 0; i < RAMP_STEPS; i++) {
+    const cz = rampVisualZ + (i + 0.5) * rampRun;
+    const topY = rampYAt(cz);
+    treads.push({
+      x: RAMP_MID_X,
+      y: topY - 0.035,
+      z: cz,
+      sx: RAMP_WIDTH - 0.06,
+      sy: 0.07,
+      sz: rampRun + 0.05,
+    });
+  }
   root.add(makeInstancedBoxes(treads, treadMat, 'gallery_stair_treads'));
 
   // Subtle steel threshold plate at bottom of stairs so the entry mouth reads clearly on the dark dance floor.
@@ -411,6 +492,10 @@ export function buildGalleries(data: LevelData): Galleries {
   entryPlate.name = 'gallery_stair_entry';
   entryPlate.position.set(STAIR_MID_X, 0.02, STAIR_MIN_Z - 0.28);
   root.add(entryPlate);
+  const rampPlate = new THREE.Mesh(new THREE.BoxGeometry(RAMP_WIDTH + 0.28, 0.04, 0.65), nosingMat);
+  rampPlate.name = 'gallery_ramp_entry';
+  rampPlate.position.set(RAMP_MID_X, 0.02, RAMP_BOT_Z + 0.2);
+  root.add(rampPlate);
 
   // 6. Dark steel railings (1.15 m tall: top rail, mid rail, kickplate, instanced vertical balusters).
   const railBars: BoxTransform[] = [];
@@ -448,34 +533,18 @@ export function buildGalleries(data: LevelData): Galleries {
     }
   };
 
-  // West balcony railings (north end, inner edge split around catwalk, outer doorway overlook at row 4).
-  addRailingSegment(WEST_DECK.minX, WEST_DECK.minZ, WEST_DECK.maxX, WEST_DECK.minZ);
-  addRailingSegment(WEST_DECK.maxX, WEST_DECK.minZ, WEST_DECK.maxX, CATWALK_VISUAL.minZ);
-  addRailingSegment(WEST_DECK.maxX, CATWALK_VISUAL.maxZ, WEST_DECK.maxX, SOUTH_DECK.minZ);
-  addRailingSegment(WEST_DECK.minX, 4 * CELL, WEST_DECK.minX, 5 * CELL);
-
-  // East balcony railings (north end, inner edge split around catwalk, outer doorway overlook at row 4).
+  // North edge into the ground corridor, extended across the mezzanine and the dance floor.
+  addRailingSegment(WEST_DECK.minX, WEST_DECK.minZ, MEZZ.maxX, WEST_DECK.minZ);
+  addRailingSegment(DANCE.minX, DANCE.minZ, EAST_DECK.minX, DANCE.minZ);
   addRailingSegment(EAST_DECK.minX, EAST_DECK.minZ, EAST_DECK.maxX, EAST_DECK.minZ);
-  addRailingSegment(EAST_DECK.minX, EAST_DECK.minZ, EAST_DECK.minX, CATWALK_VISUAL.minZ);
-  addRailingSegment(EAST_DECK.minX, CATWALK_VISUAL.maxZ, EAST_DECK.minX, SOUTH_DECK.minZ);
+  // Outer wall overlooks. Inner edges and the catwalk rails are gone: that surface is continuous.
+  addRailingSegment(WEST_DECK.minX, 4 * CELL, WEST_DECK.minX, 5 * CELL);
   addRailingSegment(EAST_DECK.maxX, 4 * CELL, EAST_DECK.maxX, 5 * CELL);
 
-  // South balcony railings (inner edge split cleanly around the stair opening x = 25.5..29.1, plus south doorway overlook).
-  addRailingSegment(WEST_DECK.maxX, SOUTH_DECK.minZ, STAIR_MIN_X, SOUTH_DECK.minZ);
-  addRailingSegment(STAIR_MAX_X, SOUTH_DECK.minZ, EAST_DECK.minX, SOUTH_DECK.minZ);
-  addRailingSegment(6 * CELL, SOUTH_DECK.maxZ, 7 * CELL, SOUTH_DECK.maxZ);
-
-  // Catwalk railings: south edge continuous; north edge split around any pillars that pierce the north edge.
-  addRailingSegment(CATWALK_VISUAL.minX, CATWALK_VISUAL.maxZ, CATWALK_VISUAL.maxX, CATWALK_VISUAL.maxZ);
-  const northPillars = deckPillars.slice().sort((a, b) => a.minX - b.minX);
-  let cursorX = CATWALK_VISUAL.minX;
-  for (const p of northPillars) {
-    if (p.minX > cursorX + 0.1) addRailingSegment(cursorX, CATWALK_VISUAL.minZ, p.minX, CATWALK_VISUAL.minZ);
-    cursorX = Math.max(cursorX, p.maxX);
-  }
-  if (CATWALK_VISUAL.maxX > cursorX + 0.1) {
-    addRailingSegment(cursorX, CATWALK_VISUAL.minZ, CATWALK_VISUAL.maxX, CATWALK_VISUAL.minZ);
-  }
+  // Stairwell hole. No south cap: that side opens onto the landing.
+  addRailingSegment(STAIR_MIN_X, STAIR_MIN_Z, STAIR_MIN_X, STAIR_MAX_Z);
+  addRailingSegment(STAIR_MAX_X, STAIR_MIN_Z, STAIR_MAX_X, STAIR_MAX_Z);
+  addRailingSegment(STAIR_MIN_X, STAIR_MIN_Z, STAIR_MAX_X, STAIR_MIN_Z);
 
   // Sloped stair handrails (top rail, mid rail, and vertical balusters on both sides of the staircase).
   for (const sideX of [STAIR_MIN_X - 0.04, STAIR_MAX_X + 0.04]) {
@@ -492,67 +561,115 @@ export function buildGalleries(data: LevelData): Galleries {
     }
   }
 
+  // Sloped ramp handrails. +pitch, same check as the stringers: south end is the low end.
+  for (const sideX of [RAMP_MIN_X - 0.04, RAMP_MAX_X + 0.04]) {
+    railBars.push({ x: sideX, y: rampMidY + RAIL_H, z: rampMidZ, sx: 0.06, sy: 0.05, sz: rampSlope + 0.1, rx: rampPitch });
+    railBars.push({ x: sideX, y: rampMidY + RAIL_H * 0.5, z: rampMidZ, sx: 0.04, sy: 0.04, sz: rampSlope + 0.1, rx: rampPitch });
+    const postCount = Math.ceil(RAMP_LEN / 0.95) + 1;
+    for (let i = 0; i < postCount; i++) {
+      const f = i / (postCount - 1);
+      const pz = RAMP_TOP_Z + f * RAMP_LEN;
+      const py = (1 - f) * DECK_Y;
+      const isEnd = i === 0 || i === postCount - 1;
+      const thick = isEnd ? 0.06 : 0.04;
+      balusters.push({ x: sideX, y: py + RAIL_H / 2, z: pz, sx: thick, sy: RAIL_H, sz: thick });
+    }
+  }
+
   root.add(makeInstancedBoxes(railBars, railMat, 'gallery_rail_bars'));
   root.add(makeInstancedBoxes(balusters, railMat, 'gallery_balusters'));
 
   // 7. Elevation & Collision API state.
   let onStairs = false;
+  let onRamp = false;
   let lastX = NaN;
   let lastZ = NaN;
 
-  const isOnAnyDeck = (x: number, z: number, margin = 0): boolean =>
-    inRect(x, z, WEST_DECK, margin) ||
-    inRect(x, z, EAST_DECK, margin) ||
-    inRect(x, z, SOUTH_DECK, margin) ||
-    inRect(x, z, CATWALK_WALKABLE, margin);
+  const isOnAnyDeck = (x: number, z: number): boolean => WALKABLE.some((r) => inRect(x, z, r, -1));
+
+  const stairChute = (x: number, z: number) =>
+    x >= STAIR_MIN_X - 0.05 && x <= STAIR_MAX_X + 0.05 && z >= STAIR_MIN_Z && z <= STAIR_MAX_Z;
+  const rampChute = (x: number, z: number) =>
+    x >= RAMP_MIN_X - 0.05 && x <= RAMP_MAX_X + 0.05 && z >= RAMP_TOP_Z && z <= RAMP_BOT_Z;
+
+  function followStair(x: number, z: number): { floor: number; y: number } | null {
+    if (!onStairs) return null;
+    if (z < STAIR_MIN_Z) {
+      onStairs = false;
+      return { floor: 0, y: 0 };
+    }
+    if (z > STAIR_MAX_Z) {
+      onStairs = false;
+      return { floor: 1, y: DECK_Y };
+    }
+    if (stairChute(x, z)) {
+      const sy = stairYAt(z);
+      return { floor: sy >= DECK_Y * 0.5 ? 1 : 0, y: sy };
+    }
+    onStairs = false;
+    return null;
+  }
+
+  function followRamp(x: number, z: number): { floor: number; y: number } | null {
+    if (!onRamp) return null;
+    if (z > RAMP_BOT_Z) {
+      onRamp = false;
+      return { floor: 0, y: 0 };
+    }
+    if (z < RAMP_TOP_Z) {
+      onRamp = false;
+      return { floor: 1, y: DECK_Y };
+    }
+    if (rampChute(x, z)) {
+      const ry = rampYAt(z);
+      return { floor: ry >= DECK_Y * 0.5 ? 1 : 0, y: ry };
+    }
+    onRamp = false;
+    return null;
+  }
+
+  function tryEnter(
+    inChute: boolean,
+    surfaceY: number,
+    currentFloor: number,
+    currentY: number,
+    flag: 'stair' | 'ramp',
+  ): { floor: number; y: number } | null {
+    if (!inChute) return null;
+    const midFlight = currentY > 0.3 && currentY < DECK_Y - 0.3;
+    const fromBottom = currentFloor === 0 && currentY <= 0.6 && surfaceY <= 1.8;
+    const fromTop = (currentFloor >= 1 || currentY >= DECK_Y - 0.6) && surfaceY >= DECK_Y - 1.8;
+    if (midFlight || fromBottom || fromTop) {
+      if (flag === 'stair') onStairs = true;
+      else onRamp = true;
+      return { floor: surfaceY >= DECK_Y * 0.5 ? 1 : 0, y: surfaceY };
+    }
+    // Under the flight on the ground. A horse already up on the deck must not be dropped through the hole.
+    if (currentY < 0.6) return { floor: 0, y: 0 };
+    return null;
+  }
 
   function elevationAt(x: number, z: number, currentFloor: number, currentY: number): { floor: number; y: number } {
-    // Detect teleports/respawns so stale stair state never sticks across jumps.
     if (Number.isFinite(lastX) && Math.hypot(x - lastX, z - lastZ) > 3.0) {
       onStairs = false;
+      onRamp = false;
     }
     lastX = x;
     lastZ = z;
 
-    const inChuteX = x >= STAIR_MIN_X - 0.05 && x <= STAIR_MAX_X + 0.05;
-    const inChuteZ = z >= STAIR_MIN_Z && z <= STAIR_MAX_Z;
+    const climbed = followStair(x, z) ?? followRamp(x, z);
+    if (climbed) return climbed;
 
-    // Exit stairs cleanly at bottom or top.
-    if (onStairs) {
-      if (z < STAIR_MIN_Z) {
-        onStairs = false;
-        return { floor: 0, y: 0 };
-      }
-      if (z > STAIR_MAX_Z) {
-        onStairs = false;
-        return { floor: 1, y: DECK_Y };
-      }
-      if (inChuteX && inChuteZ) {
-        const sy = stairYAt(z);
-        return { floor: sy >= DECK_Y * 0.5 ? 1 : 0, y: sy };
-      }
-      onStairs = false;
-    }
+    const entered =
+      tryEnter(stairChute(x, z), stairYAt(z), currentFloor, currentY, 'stair') ??
+      tryEnter(rampChute(x, z), rampYAt(z), currentFloor, currentY, 'ramp');
+    if (entered) return entered;
 
-    // Enter stairs from bottom (floor 0 mouth), mid-flight (stateless query), or top (floor 1 south balcony mouth).
-    if (inChuteX && inChuteZ) {
-      const sy = stairYAt(z);
-      const midFlight = currentY > 0.3 && currentY < DECK_Y - 0.3;
-      const fromBottom = currentFloor === 0 && currentY <= 0.6 && sy <= 1.8;
-      const fromTop = (currentFloor >= 1 || currentY >= DECK_Y - 0.6) && sy >= DECK_Y - 1.8;
-      if (midFlight || fromBottom || fromTop) {
-        onStairs = true;
-        return { floor: sy >= DECK_Y * 0.5 ? 1 : 0, y: sy };
-      }
-      // Otherwise horse is walking underneath the upper half of the staircase on floor 0.
-      return { floor: 0, y: 0 };
-    }
+    // Dance floor is y = 9 even when the query starts at y = 0. World keeps maze walkers down.
+    if (pointOnDanceFloor(data, x, z)) return { floor: 1, y: DECK_Y };
 
-    // Standing on floor 1 balconies / catwalk.
     if (currentFloor >= 1 || currentY >= DECK_Y - 0.3) {
-      if (isOnAnyDeck(x, z, -1.0)) {
-        return { floor: 1, y: DECK_Y };
-      }
+      if (isOnAnyDeck(x, z)) return { floor: 1, y: DECK_Y };
       return { floor: currentFloor, y: currentFloor * DECK_Y };
     }
 
@@ -560,52 +677,45 @@ export function buildGalleries(data: LevelData): Galleries {
   }
 
   function resolve(pos: THREE.Vector3, radius: number, currentFloor: number, currentY: number): void {
-    // Reset stale stair state if the horse teleported/respawned before elevationAt ran.
-    if (onStairs && Number.isFinite(lastX) && Math.hypot(pos.x - lastX, pos.z - lastZ) > 3.0) {
+    if ((onStairs || onRamp) && Number.isFinite(lastX) && Math.hypot(pos.x - lastX, pos.z - lastZ) > 3.0) {
       onStairs = false;
+      onRamp = false;
     }
 
-    const erodedDecks: Rect[] = [
-      { minX: WEST_DECK.minX + radius, maxX: WEST_DECK.maxX - radius, minZ: WEST_DECK.minZ + radius, maxZ: WEST_DECK.maxZ - radius },
-      { minX: EAST_DECK.minX + radius, maxX: EAST_DECK.maxX - radius, minZ: EAST_DECK.minZ + radius, maxZ: EAST_DECK.maxZ - radius },
-      { minX: SOUTH_DECK.minX + radius, maxX: SOUTH_DECK.maxX - radius, minZ: SOUTH_DECK.minZ + radius, maxZ: SOUTH_DECK.maxZ - radius },
-      { minX: CATWALK_WALKABLE.minX + radius, maxX: CATWALK_WALKABLE.maxX - radius, minZ: CATWALK_WALKABLE.minZ + radius, maxZ: CATWALK_WALKABLE.maxZ - radius },
-      // Top stair opening has no north railing at minZ so horse walks cleanly down onto the stairs.
-      { minX: STAIR_TOP_WALKABLE.minX + radius, maxX: STAIR_TOP_WALKABLE.maxX - radius, minZ: STAIR_TOP_WALKABLE.minZ, maxZ: STAIR_TOP_WALKABLE.maxZ - radius },
-    ];
+    const eroded = WALKABLE.map((r) => ({
+      minX: r.minX + radius,
+      maxX: r.maxX - radius,
+      minZ: r.minZ + radius,
+      maxZ: r.maxZ - radius,
+    }));
 
-    const nearChuteX = pos.x >= STAIR_MIN_X - 1.5 && pos.x <= STAIR_MAX_X + 1.5;
-    const climbing = (currentY > 0.3 && currentY < DECK_Y - 0.3) || (onStairs && nearChuteX);
-    if (climbing) {
-      if (pos.z > STAIR_MAX_Z) {
-        // Head/rear probe extended onto south balcony near top of stairs.
-        clampToUnion(pos, erodedDecks);
-      } else if (pos.z >= STAIR_MIN_Z) {
-        // Inside stair chute: keep laterally inside steel railings.
-        pos.x = Math.max(STAIR_MIN_X + radius, Math.min(pos.x, STAIR_MAX_X - radius));
-      }
+    const mid = currentY > 0.3 && currentY < DECK_Y - 0.3;
+    const inStair = stairChute(pos.x, pos.z) || (onStairs && pos.x >= STAIR_MIN_X - 1.5 && pos.x <= STAIR_MAX_X + 1.5);
+    if (onStairs || (mid && inStair && pos.z >= STAIR_MIN_Z - 0.4 && pos.z <= STAIR_MAX_Z + 0.4)) {
+      if (pos.z > STAIR_MAX_Z) clampToUnion(pos, eroded);
+      else if (pos.z >= STAIR_MIN_Z) pos.x = Math.max(STAIR_MIN_X + radius, Math.min(pos.x, STAIR_MAX_X - radius));
+      return;
+    }
+    const inRamp = rampChute(pos.x, pos.z) || (onRamp && pos.x >= RAMP_MIN_X - 1.5 && pos.x <= RAMP_MAX_X + 1.5);
+    if (onRamp || (mid && inRamp && pos.z >= RAMP_TOP_Z - 0.4 && pos.z <= RAMP_BOT_Z + 0.4)) {
+      if (pos.z < RAMP_TOP_Z) clampToUnion(pos, eroded);
+      else if (pos.z <= RAMP_BOT_Z) pos.x = Math.max(RAMP_MIN_X + radius, Math.min(pos.x, RAMP_MAX_X - radius));
       return;
     }
 
     if (currentY >= DECK_Y - 0.3 || (currentFloor >= 1 && currentY >= DECK_Y * 0.5)) {
-      // Only constrain when in/near main_hall gallery footprint (ignore other rooms if floor 1 exists elsewhere).
-      if (pos.x >= hallMinX - 2 && pos.x <= hallMaxX + 2 && pos.z >= 10 && pos.z <= hallMaxZ + 2) {
-        clampToUnion(pos, erodedDecks);
-        for (const p of deckPillars) {
-          pushOutOfRect(pos, radius, p);
-        }
-        // Re-clamp once in case a pillar pushed the horse past a catwalk railing.
-        clampToUnion(pos, erodedDecks);
+      if (pos.x >= hallMinX - 2 && pos.x <= hallMaxX + 2 && pos.z >= 10 && pos.z <= hallMaxZ + 8) {
+        clampToUnion(pos, eroded);
+        for (const p of deckPillars) pushOutOfRect(pos, radius, p);
+        clampToUnion(pos, eroded);
       }
       return;
     }
 
-    // Floor 0: prevent clipping sideways into the low-headroom underside of the staircase,
-    // while keeping the stair entry mouth completely open.
-    const enteringMouth = pos.x > STAIR_MIN_X && pos.x < STAIR_MAX_X && pos.z < STAIR_LOW_BLOCK.minZ;
-    if (!enteringMouth) {
-      pushOutOfRect(pos, radius, STAIR_LOW_BLOCK);
-    }
+    const stairMouth = pos.x > STAIR_MIN_X && pos.x < STAIR_MAX_X && pos.z < STAIR_LOW_BLOCK.minZ;
+    if (!stairMouth) pushOutOfRect(pos, radius, STAIR_LOW_BLOCK);
+    const rampMouth = pos.x > RAMP_MIN_X && pos.x < RAMP_MAX_X && pos.z > RAMP_LOW_BLOCK.maxZ;
+    if (!rampMouth) pushOutOfRect(pos, radius, RAMP_LOW_BLOCK);
   }
 
   return { root, elevationAt, resolve };

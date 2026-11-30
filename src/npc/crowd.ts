@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { state, cellCenter, CELL, TRIP_MAX, FLOOR_HEIGHT, type ZoneId } from '../contracts';
 import type { LevelData } from '../data';
+import { danceFloorY } from './dance-floor';
 
 const DEFAULT_DENSITY: Partial<Record<ZoneId, number>> = {
   main_hall: 3.2,
@@ -23,6 +24,7 @@ const NO_DANCE = new Set([
   'hall_wall', 'hall_dj_booth', 'bar_counter', 'cloakroom_counter', 'toilet_cubicle', 'panorama_ice_cream',
   'exit_door', 'gate_shortcut', 'front_door', 'panorama_shutter', 'staircase_up', 'player_start',
   'fragment_1', 'fragment_3', 'mate',
+  'kassa_booth', 'concrete_bench', 'saule', 'darkroom_door',
 ]);
 /** Partly solid cells: keep this far from the centre. */
 const KEEP_CLEAR: Record<string, number> = { hall_pillar: 1.7, hall_speaker: 1.9 };
@@ -132,7 +134,7 @@ export class Crowd {
     this.faceTarget = booth ? cellCenter(booth[0], booth[1]) : null;
 
     const add = (x: number, z: number, queue = false, y = 0) => {
-      if (y === 0 && avoid.some((a) => (a.x - x) ** 2 + (a.z - z) ** 2 < a.r * a.r)) return;
+      if (avoid.some((a) => (a.x - x) ** 2 + (a.z - z) ** 2 < a.r * a.r)) return;
       this.home.push(x, z);
       this.origin.push(x, z);
       this.drift.push(x, z);
@@ -192,7 +194,11 @@ export class Crowd {
       (x - 51.7) ** 2 + (z - 63.7) ** 2 < 1.55 ** 2 ||
       (x >= 85.8 && x <= 88.2 && z >= 30.0 && z <= 36.2) ||
       (x - 81) ** 2 + (z - 53.5) ** 2 < 1.85 ** 2 ||
-      (x - 93.4) ** 2 + (z - 45.8) ** 2 < 1.5 ** 2;
+      (x - 93.4) ** 2 + (z - 45.8) ** 2 < 1.5 ** 2 ||
+      // Stair mouth through the landing, and the south ramp. main_hall packs 6 people
+      // into a cell, which shoves the horse off the 3.6 m flight and into the west wall.
+      (x > 7.6 && x < 12.6 && z > 33.5 && z < 52.5) ||
+      (x > 12.8 && x < 17.6 && z > 52.8 && z < 68.2);
 
     const density = { ...DEFAULT_DENSITY, ...(level.crowd ?? {}) };
     level.grid.forEach((line, row) => {
@@ -210,7 +216,7 @@ export class Crowd {
             const z = c.z + (rand() - 0.5) * (CELL - 0.8);
             if (clear && Math.hypot(x - c.x, z - c.z) < clear) continue;
             if (floorSpotBlocked(x, z)) continue;
-            add(x, z);
+            add(x, z, false, danceFloorY(col, row));
             break;
           }
         }
@@ -268,7 +274,7 @@ export class Crowd {
     }
 
     // Floor 1: the 9 m galleries and catwalk. Strictly inside walkable decks from src/world/galleries.ts,
-    // kept well clear of rails, hall pillars, the top stair opening (x = 25.5..29.1, z = 47.5..53.5),
+    // kept clear of the stair hole (x 8.2–12, z 36.4–50.9), the south ramp, hall pillars,
     // the upstairs Panorama Bar DJ console at (33, 51.3), and the pano_bar counter (x > 60.2, z > 51.9).
     const pillars: { x: number; z: number }[] = [];
     level.grid.forEach((line, row) => {
@@ -283,7 +289,8 @@ export class Crowd {
     const deckBlocked = (x: number, z: number) =>
       !inWalkableDeck(x, z) ||
       pillars.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 2.5 ** 2) ||
-      (x > 24.0 && x < 30.6 && z > 46.0 && z < 54.0) ||
+      (x > 8.2 && x < 12.0 && z > 36.4 && z < 50.9) ||
+      (x > 13.0 && x < 17.4 && z > 53.2 && z < 67.6) ||
       (x - 33) ** 2 + (z - 51.3) ** 2 < 1.85 ** 2 ||
       (x > 60.2 && z > 51.9);
     const column = (x: number, z0: number, z1: number) => {
@@ -633,7 +640,7 @@ export class Crowd {
     let bestD = maxD;
     for (let i = 0; i < this.n; i++) {
       const sp = this.species[i];
-      if (sp === 0 || this.baseY[i] !== 0) continue;
+      if (sp === 0 || Math.abs(this.baseY[i] - state.floor * FLOOR_HEIGHT) > 0.5) continue;
       const d = Math.hypot(this.origin[i * 2] - x, this.origin[i * 2 + 1] - z);
       if (d < bestD) {
         bestD = d;
@@ -863,9 +870,10 @@ export class Crowd {
 
   /** True if a dancer stands at (x, z). Used to block torch beams. */
   blocks(x: number, z: number): boolean {
+    const y = state.floor * FLOOR_HEIGHT;
     let hit = false;
     this.near(x, z, (i) => {
-      if (this.baseY[i] > 3) return;
+      if (Math.abs(this.baseY[i] - y) > 2.2) return;
       if (!hit && (this.pos[i * 2] - x) ** 2 + (this.pos[i * 2 + 1] - z) ** 2 < 0.38 * 0.38) hit = true;
     });
     return hit;

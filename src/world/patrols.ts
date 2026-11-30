@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { bus, state, cellCenter, CELL, FLOOR_HEIGHT } from '../contracts';
 import { placeModel } from '../look/models';
-import { resolveCircle, type BuiltLevel, type Collider } from './level';
+import { resolveCircle, cellOnDanceFloor, colliderBlocksBody, type BuiltLevel, type Collider } from './level';
 import floor1Json from '../../levels/level1_floor1.json';
 
 const WALK = 2;
@@ -116,7 +116,11 @@ export class Patrols {
       floor: 1,
       cells,
     }));
-    const allSpecs = [...routes.map((cells) => ({ floor: 0, cells })), ...floor1Routes];
+    const level1Routes = routes.map((cells) => ({
+      floor: cells.length > 0 && cells.every(([col, row]) => cellOnDanceFloor(level.data, col, row)) ? 1 : 0,
+      cells,
+    }));
+    const allSpecs = [...level1Routes, ...floor1Routes];
     const usedStarts: { x: number; z: number; floor: number }[] = [];
 
     for (const spec of allSpecs) {
@@ -251,7 +255,7 @@ export class Patrols {
         g.shoveLeft -= step;
         p.x += g.shoveVx * step;
         p.z += g.shoveVz * step;
-        resolveCircle(g.floor === 0 ? this.level.colliders : this.floor1Colliders, p, 0.35);
+        this.collideGuard(g, p);
       }
 
       const wasStunned = g.stumbleLeft > 0 || g.torchLostLeft > 0;
@@ -355,7 +359,7 @@ export class Patrols {
     g.heading = turn(g.heading, want, dt * 4);
     p.x += Math.sin(want) * speed * dt;
     p.z += Math.cos(want) * speed * dt;
-    resolveCircle(g.floor === 0 ? this.level.colliders : this.floor1Colliders, p, 0.35);
+    this.collideGuard(g, p);
     return false;
   }
 
@@ -551,25 +555,30 @@ export class Patrols {
     if (d > sight || d < 0.01) return false;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - g.heading), Math.cos(Math.atan2(dx, dz) - g.heading)));
     if (off > SIGHT_ANGLE) return false;
-    // Walls, pillars, counters and ground crowd block the torch on floor 0.
-    if (g.floor === 0) {
-      const steps = Math.ceil(d / 0.4);
-      for (let i = 1; i < steps; i++) {
-        const x = p.x + (dx * i) / steps;
-        const z = p.z + (dz * i) / steps;
-        for (const c of this.level.colliders) {
-          if (c.enabled && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) return false;
-        }
-        // Dancers block the torch too: hide in the crowd. Not right next to the guard, though.
-        if (i > 2 && this.blocker(x, z)) return false;
+    // Boxes on the guard's own storey, plus the crowd on that storey. Raised pillars do not hide you from a ground torch.
+    const feet = g.floor * FLOOR_HEIGHT;
+    const steps = Math.ceil(d / 0.4);
+    for (let i = 1; i < steps; i++) {
+      const x = p.x + (dx * i) / steps;
+      const z = p.z + (dz * i) / steps;
+      for (const c of this.level.colliders) {
+        if (!c.enabled || !colliderBlocksBody(c, feet)) continue;
+        if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) return false;
       }
-    } else if (g.floor === 1) {
-      // Panorama Bar `#` walls block gallery guard sight (#290).
+      if (i > 2 && this.blocker(x, z)) return false;
+    }
+    if (g.floor >= 1) {
       for (const w of this.floor1Walls) {
         if (w.enabled && segmentHitsBox2D(p.x, p.z, dx, dz, w.minX, w.maxX, w.minZ, w.maxZ)) return false;
       }
     }
     return true;
+  }
+
+  /** Ground feet skip the raised dance floor. Floor 1 also meets the Panorama walls. */
+  private collideGuard(g: Guard, p: THREE.Vector3): void {
+    resolveCircle(this.level.colliders, p, 0.35, g.floor * FLOOR_HEIGHT);
+    if (g.floor >= 1) resolveCircle(this.floor1Colliders, p, 0.35);
   }
 
   private buildFloor1Obstacles(grid: string[], legend: Record<string, string>): void {
@@ -612,7 +621,7 @@ export class Patrols {
     let best: Guard | null = null;
     let bestD = Infinity;
     for (const g of this.guards) {
-      if (g.floor !== 0) continue;
+      if (g.floor !== state.floor) continue;
       const d = Math.hypot(g.obj.position.x - x, g.obj.position.z - z);
       if (d < bestD) {
         best = g;

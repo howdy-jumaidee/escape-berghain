@@ -1,14 +1,19 @@
 {
-  "_owner": "Emma and Dee. Each character is one 4 x 4 m cell. Cell [col, row] centre is at x = col*4+2, z = row*4+2.",
+  "_owner": "Emma and Dee. The engine reads CELL = 6 from src/contracts.ts; cellSize below is unused. Cell [col, row] centre is x = col*6+3, z = row*6+3. danceFloor is the turbine hall at y = 9 (read by world and npc, no new ZoneId). Phase A (#298): front door, Kassa, Garderobe with the Säule, one stair up onto that floor. The darkroom maze sits under the dance floor and is entered from the Garderobe.",
   "cellSize": 4,
+  "danceFloor": [[3, 2], [10, 8]],
   "legend": {
     "#": "hall_wall",
     ".": "hall_floor",
+    "o": "entrance_floor",
     "P": "hall_pillar",
     "S": "hall_speaker",
     "D": "hall_dj_booth",
     "B": "bar_counter",
     "C": "cloakroom_counter",
+    "A": "kassa_booth",
+    "Y": "saule",
+    "N": "concrete_bench",
     "T": "toilet_cubicle",
     "U": "staircase_up",
     "I": "panorama_ice_cream",
@@ -31,16 +36,38 @@
     "back_exit": [[11, 9], [15, 11]]
   },
   "spawns": {
-    "main_hall": [5, 6],
+    "main_hall": [7, 4],
     "bar_cloakroom": [13, 2],
     "toilet_corridor": [13, 7],
     "panorama_bar": [5, 10],
     "back_exit": [13, 10]
   },
-  "npcs": [{"id": "friday_guy", "cell": [2, 6]}, {"id": "tourists", "cell": [8, 2]}, {"id": "herd", "cell": [8, 7]}, {"id": "patrick", "cell": [12, 2]}, {"id": "coat_check", "cell": [15, 2]}, {"id": "philosopher", "cell": [12, 6]}, {"id": "riddle_horse", "cell": [15, 8]}, {"id": "ice_cream_horse", "cell": [4, 10]}, {"id": "bouncer", "cell": [1, 4]}, {"id": "leather_choir", "cell": [9, 5]}, {"id": "cleaner", "cell": [13, 2]}, {"id": "leather_daddy", "cell": [15, 4]}, {"id": "bartender_bear", "cell": [13, 1]}, {"id": "drag_oracle", "cell": [7, 11]}, {"id": "rubber_knight", "cell": [1, 7]}, {"id": "old_raver", "cell": [12, 11]}, {"id": "glitter_boy", "cell": [4, 8]}, {"id": "darkroom_keeper", "cell": [15, 6]}, {"id": "lighting_tech", "cell": [8, 1]}, {"id": "toilet_junkie", "cell": [14, 6]}, {"id": "toilet_dealer", "cell": [15, 7]}, {"id": "pup", "cell": [12, 7]}
+  "npcs": [
+    {"id": "friday_guy", "cell": [5, 2]},
+    {"id": "tourists", "cell": [9, 4]},
+    {"id": "herd", "cell": [9, 7]},
+    {"id": "patrick", "cell": [12, 2]},
+    {"id": "coat_check", "cell": [1, 4]},
+    {"id": "philosopher", "cell": [12, 6]},
+    {"id": "riddle_horse", "cell": [15, 8]},
+    {"id": "ice_cream_horse", "cell": [4, 10]},
+    {"id": "bouncer", "cell": [1, 2]},
+    {"id": "leather_choir", "cell": [9, 5]},
+    {"id": "cleaner", "cell": [13, 2]},
+    {"id": "leather_daddy", "cell": [15, 4]},
+    {"id": "bartender_bear", "cell": [13, 1]},
+    {"id": "drag_oracle", "cell": [7, 11]},
+    {"id": "rubber_knight", "cell": [2, 7]},
+    {"id": "old_raver", "cell": [12, 11]},
+    {"id": "glitter_boy", "cell": [9, 8]},
+    {"id": "darkroom_keeper", "cell": [2, 5]},
+    {"id": "lighting_tech", "cell": [8, 3]},
+    {"id": "toilet_junkie", "cell": [14, 6]},
+    {"id": "toilet_dealer", "cell": [15, 7]},
+    {"id": "pup", "cell": [12, 7]}
   ],
   "markers": {
-    "dj_booth": [5, 1]
+    "dj_booth": [3, 3]
   },
   "crowd": {
     "main_hall": 6,
@@ -51,24 +78,24 @@
   },
   "grid": [
     "#################",
-    "#S1K.DM..KS#B..C#",
-    "#.KPM..P.K.#..M.#",
-    "#.K...M....#M.3.#",
-    "F..P.K.P....K.U.#",
-    "#.M....K...#TT.T#",
-    "#....@..M..#..K.R",
-    "#.KP...P..M#.M..#",
-    "#.K....K..M#.K..#",
-    "######U######G###",
-    "#.MI.K...K.#.K..#",
+    "#oooooooooooB...#",
+    "#oNS.K.P.MS#..M.#",
+    "F@AD1K.P.K.#M.3.#",
+    "#CY.K.M.P..#..U.#",
+    "#oR.K.K.P.M#TT.T#",
+    "#oN.K.M.K.K#..K.#",
+    "#oo.M.P.K..#.M..#",
+    "#oo.K.P.M..#.K..#",
+    "##U##########G###",
+    "#.MI.K.M.K.#.K..#",
     "#..K....M....M.E#",
     "##WWWWWWW########"
   ],
   "patrols": [
-    [[2, 3], [9, 3], [9, 8], [2, 8]],
-    [[12, 2], [14, 2], [14, 7], [12, 7], [14, 7], [14, 2]],
-    [[1, 11], [10, 11], [10, 10], [5, 10], [10, 10], [10, 11]],
-    [[4, 3], [8, 3], [8, 6], [4, 6]],
-    [[12, 4], [10, 4], [10, 8], [6, 8], [6, 10], [10, 10], [6, 10], [6, 8], [10, 8], [10, 4]]
+    [[7, 4], [10, 4], [10, 6], [7, 6]],
+    [[5, 4], [9, 4], [9, 6], [6, 5]],
+    [[12, 2], [14, 2], [14, 7], [12, 7]],
+    [[1, 11], [10, 11], [10, 10], [5, 10]],
+    [[3, 1], [10, 1], [13, 2], [14, 7], [12, 6]]
   ]
 }

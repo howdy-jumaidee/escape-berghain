@@ -13,6 +13,7 @@ const frontDoorMat = new THREE.MeshStandardMaterial({ color: 0x222428, roughness
 const speakerCab = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.35 });
 const speakerCone = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.85, metalness: 0.2 });
 const shutterMat = new THREE.MeshStandardMaterial({ color: 0x262a30, roughness: 0.55, metalness: 0.75 });
+const concrete = new THREE.MeshStandardMaterial({ color: 0x6e6a64, roughness: 0.92, metalness: 0.02 });
 const glassMat = new THREE.MeshStandardMaterial({
   color: 0xb8d8e8,
   roughness: 0.15,
@@ -148,6 +149,12 @@ export function buildFamiliarModule(name: string): THREE.Group | null {
       return buildShutter();
     case 'staircase_up':
       return buildStairThreshold();
+    case 'kassa_booth':
+      return buildKassaBooth();
+    case 'saule':
+      return buildSaule();
+    case 'concrete_bench':
+      return buildConcreteBench();
     default:
       return null;
   }
@@ -488,27 +495,79 @@ function buildStairThreshold(): THREE.Group {
   return g;
 }
 
+/** Kassa booth: a low wooden counter, a glass window, and a stamp pad. */
+function buildKassaBooth(): THREE.Group {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(5.05, 1.05, 1.0), darkWood);
+  base.position.y = 0.525;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.08, 1.15), warmWood);
+  top.position.y = 1.09;
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.48, 0.06), glassMat);
+  glass.position.set(0, 1.4, 0.42);
+  const stamp = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.09, 0.04, 10),
+    new THREE.MeshStandardMaterial({ color: 0x8a1830, roughness: 0.45 }),
+  );
+  stamp.position.set(1.7, 1.15, 0.1);
+  const sign = makeClubSign({ text: 'KASSA', bg: '#1a120c', fg: '#ffd7a8', border: '#e0a060', width: 1.6, height: 0.4 });
+  sign.position.set(-1.6, 1.55, 0.5);
+  g.add(base, top, glass, stamp, sign);
+  return g;
+}
+
+/** The Säule: a concrete pillar with a wooden bar wrapped around it. */
+function buildSaule(): THREE.Group {
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.95, 3.3, 0.95), concrete);
+  shaft.position.y = 1.65;
+  const barY = 1.05;
+  const span = 2.15;
+  const depth = 0.28;
+  const north = new THREE.Mesh(new THREE.BoxGeometry(span, 0.12, depth), warmWood);
+  north.position.set(0, barY, 0.95);
+  const south = north.clone();
+  south.position.z = -0.95;
+  const east = new THREE.Mesh(new THREE.BoxGeometry(depth, 0.12, span), warmWood);
+  east.position.set(0.95, barY, 0);
+  const west = east.clone();
+  west.position.x = -0.95;
+  g.add(shaft, north, south, east, west);
+  return g;
+}
+
+/** A low concrete bench. The seat top sits at 0.48 m. */
+function buildConcreteBench(): THREE.Group {
+  const g = new THREE.Group();
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.16, 2.6), concrete);
+  seat.position.y = 0.4;
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.32, 0.22), concrete);
+  leg.position.set(0, 0.16, -0.85);
+  const leg2 = leg.clone();
+  leg2.position.z = 0.85;
+  g.add(seat, leg, leg2);
+  return g;
+}
+
 /** Wayfinding & zone signs mounted cleanly around the club so players always orient themselves. */
 export function buildClubSignage(): THREE.Group {
   const root = new THREE.Group();
   root.name = 'club_signage';
 
-  // 1. Main hall -> Bar & Toilets east passage ([10, 4] wall opening).
+  // 1. North corridor, east edge of [11, 1], pointing toward the bar and toilets.
   const toBar = makeClubSign({ text: 'BAR / WC ->', bg: '#181c22', fg: '#e6eef8', border: '#8fa4bf', width: 2.6, height: 0.52 });
-  const cBar = cellCenter(10, 4);
+  const cBar = cellCenter(11, 1);
   toBar.rotation.y = -Math.PI / 2;
-  toBar.position.set(cBar.x + CELL / 2 - 0.15, 3.8, cBar.z);
+  toBar.position.set(cBar.x + CELL / 2 - 0.15, 3.2, cBar.z);
   root.add(toBar);
 
-  // 2. Main hall -> Panorama Bar south passage ([6, 9]).
+  // 2. Ground Panorama, clear of the south ramp (ramp x stays under 17.2).
   const toPano = makeClubSign({ text: 'PANORAMA BAR', bg: '#2b1024', fg: '#ff8ad4', border: '#ff52b8', width: 2.8, height: 0.52 });
-  const cPano = cellCenter(6, 9);
-  toPano.position.set(cPano.x, 3.8, cPano.z - CELL / 2 + 0.2);
+  toPano.position.set(32, 3.4, 62);
   root.add(toPano);
 
-  // 3. Monumental staircase foot: UPSTAIRS PANORAMA BAR.
+  // 3. Lobby side of the stair mouth (stair x 8.4–11.8, mouth at z 36.6).
   const stairsSign = makeClubSign({ text: 'UP: PANORAMA BAR', bg: '#2c1708', fg: '#ffbc6b', border: '#ff8a2b', width: 3.1, height: 0.54 });
-  stairsSign.position.set(27.3, 3.9, 33.4);
+  stairsSign.position.set(7.2, 3.2, 34.2);
   root.add(stairsSign);
 
   // 4. Upstairs 9 m Panorama Bar entrance sign.
@@ -550,9 +609,9 @@ export function buildClubSignage(): THREE.Group {
   hallExit.position.set(cExitHall.x, 3.4, cExitHall.z - CELL / 2 + 0.35);
   root.add(hallExit);
 
-  // 8. Darkroom crimson sign over the entrance ([16, 6] facing west into toilet corridor).
+  // 8. Darkroom crimson sign on the west edge of the Garderobe door [2, 5].
   const darkSign = makeClubSign({ text: 'DARKROOM', bg: '#260612', fg: '#ff4275', border: '#cc1e4d', width: 2.3, height: 0.48 });
-  const cDark = cellCenter(16, 6);
+  const cDark = cellCenter(2, 5);
   darkSign.rotation.y = -Math.PI / 2;
   darkSign.position.set(cDark.x - CELL / 2 + 0.15, 3.45, cDark.z);
   root.add(darkSign);
