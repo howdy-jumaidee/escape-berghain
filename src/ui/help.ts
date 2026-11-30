@@ -1,8 +1,8 @@
 // The glass help box: a small frosted-glass panel, top left. Teaches the basics right after
-// the intro lands, then keeps one next-memory hint and the five memories in view, quietly.
+// the intro lands, then keeps one next-memory hint and the memory checklist in view, quietly.
 // All player-facing words come from content/story.json under `help`.
-import { bus, state, type FragmentId } from '../contracts';
-import { t, list } from './text';
+import { bus, state, MEMORIES, MEMORY_ORDER, type FragmentId } from '../contracts';
+import { t, list, lookup } from './text';
 
 const TIP_MS = 6000;
 const FLASH_MS = 4000;
@@ -58,16 +58,23 @@ export function startHelp(root: HTMLElement): void {
 
   const tips = list('story:help.tips');
   // Daily run (?seed=daily, #308): vague hints that name no fixed spot.
-  const hints = list(new URLSearchParams(location.search).get('seed') === 'daily' ? 'story:help.hints_daily' : 'story:help.hints');
+  const daily = new URLSearchParams(location.search).get('seed') === 'daily';
+  const hints = list(daily ? 'story:help.hints_daily' : 'story:help.hints');
   const foundTag = t('story:help.found');
   const recoveredWord = t('story:help.recovered');
-  // Checklist rows in order; row i is fragment i + 1.
-  const rows = list('story:help.memories').map((name) => {
+  // #286: "Ask around" line for memories nobody has told you about yet. The copy lands with #288;
+  // until then fall back to the mission line so a missing key never breaks the build.
+  const helpNode = (lookup('story:help') ?? {}) as Record<string, unknown>;
+  const askText = typeof helpNode.ask === 'string' && helpNode.ask ? helpNode.ask : t('story:help.mission');
+  // Checklist rows follow the chain order (#286); names index help.memories by fragment id - 1.
+  const memoryNames = list('story:help.memories');
+  const rows = MEMORY_ORDER.map((id) => {
     const row = el('div', 'eb-help-item', listEl);
     const mark = el('span', 'tick', row);
     const nameEl = el('span', 'name', row);
+    const name = memoryNames[id - 1] ?? '';
     nameEl.textContent = name;
-    return { row, mark, nameEl, name };
+    return { row, mark, nameEl, name, id };
   });
   // Lost-socks quest (#244): a small count line under the memories, only after the first sock.
   // The quest system reports progress on the bus (quest:progress, contracts #268).
@@ -87,7 +94,7 @@ export function startHelp(root: HTMLElement): void {
   bus.on('quest:done', ({ id }) => {
     if (id === 'lost_socks') socksLine.style.display = 'none';
   });
-  const total = rows.length;
+  const total = MEMORIES;
 
   let open = readStoredOpen();
   let tipsActive = false;
@@ -99,19 +106,26 @@ export function startHelp(root: HTMLElement): void {
 
   const allFound = () => state.finale || (total > 0 && state.fragments.length >= total);
 
-  /** Header count, one hint for the first memory still missing, and a mark on every row. */
+  /** Header count, one line for the first memory still missing, and a mark on every row.
+   * #286: the hint for the next memory shows only once it is revealed (state.reveals); until
+   * someone tells you, the line says to ask around. */
   const paint = () => {
     const found = new Set(state.fragments);
-    let next = -1;
-    rows.forEach((r, i) => {
-      const isFound = found.has((i + 1) as FragmentId);
+    let nextId: FragmentId | null = null;
+    for (const r of rows) {
+      const isFound = found.has(r.id);
       r.row.classList.toggle('done', isFound);
       r.mark.textContent = isFound ? MARK_FOUND : MARK_OPEN;
       r.nameEl.textContent = isFound ? `${r.name} ${foundTag}` : r.name;
-      if (!isFound && next < 0) next = i;
-    });
+      if (!isFound && nextId === null) nextId = r.id;
+    }
     count.textContent = `${Math.min(state.fragments.length, total)} / ${total} ${recoveredWord}`;
-    mission.textContent = next < 0 || allFound() ? t('story:help.mission_done') : (hints[next] || t('story:help.mission'));
+    if (nextId === null || allFound()) {
+      mission.textContent = t('story:help.mission_done');
+    } else {
+      const hint = hints[nextId - 1];
+      mission.textContent = state.reveals[nextId] ? (hint || askText) : askText;
+    }
   };
 
   const setOpen = (v: boolean) => {
@@ -135,6 +149,8 @@ export function startHelp(root: HTMLElement): void {
   bus.on('intro:land', () => {
     if (ended) return;
     wrap.classList.remove('off');
+    // Continue restores state.reveals before landing: repaint so "Find next" is right from frame one.
+    paint();
     lastFoundAt = performance.now();
     label.textContent = t('story:help.label');
     wrap.classList.add('tips', 'live');
@@ -159,6 +175,11 @@ export function startHelp(root: HTMLElement): void {
     flashTimer = window.setTimeout(() => {
       if (!tipsActive) wrap.classList.remove('live');
     }, FLASH_MS);
+  });
+
+  // A reveal (#286) changes the "Find next" line: hint once revealed, "ask around" until then.
+  bus.on('map:revealed', () => {
+    if (!ended) paint();
   });
 
   bus.on('game:finale', () => paint());

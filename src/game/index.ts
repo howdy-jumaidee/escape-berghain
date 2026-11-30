@@ -8,6 +8,7 @@ import {
   BeatCounter,
   PASS_OUTS_TO_HERD,
   HEADS,
+  MEMORIES,
   lock,
   unlock,
   type EndingId,
@@ -15,6 +16,8 @@ import {
 } from '../contracts';
 import { level, debug } from '../data';
 import { startSave } from './save';
+import { startGuide } from './guide';
+import { startReveals } from './reveals';
 
 const DJ_STOMPS = 8;
 const DJ_RANGE = 4.2;
@@ -29,16 +32,22 @@ const SURPRISE_MS = 55000;
 const FIRST_LINE_MS = 4300;
 const CAUGHT_LINES = 3;
 const KHOLE_OUT_LINES = 3;
+const NEXT_RIDDLE_KEY = 'next_riddle';
 let endingPending = false;
 let collapsing = false;
 let collapseTimer = 0;
 let catches = 0;
 let lastFoundAt = -Infinity;
 let metUnicorn = false;
+let nextRiddleSaid = false;
 
 export function startGame(): void {
   // Save & continue (#215): autosave the run on progress, clear it on endings and fresh starts.
   startSave();
+  // Map reveals (#285): sole owner of state.reveals.
+  startReveals();
+  // Guide nudges (#227): per-step stuck timer dispatches nearby regulars to point the way.
+  startGuide();
 
   // Fragments: one owner.
   bus.on('fragment:claim', ({ id }) => found(id));
@@ -46,7 +55,7 @@ export function startGame(): void {
   // Endings: the back exit decides by how much you remember.
   bus.on('exit:reached', () => {
     if (state.ending || endingPending) return;
-    showEnding(state.fragments.length >= 5 ? 'full_memory' : 'partial_memory');
+    showEnding(state.fragments.length >= MEMORIES ? 'full_memory' : 'partial_memory');
   });
   // Secret ending: the crowd turns first, then the card.
   bus.on('secret:dj', () => {
@@ -143,17 +152,33 @@ export function startGame(): void {
     bus.emit('heads:changed', { heads: state.heads, delta: 1 });
   });
 
-  // Spirit guide speaks after each fragment. With all five: closing time.
+  // Spirit guide speaks after each fragment. With all MEMORIES: closing time.
   // Goal gradient: the reaction is keyed by how many you have, so it warms up to "almost there".
   let guideTimer = 0;
+  let riddleNudgeTimer = 0;
+  bus.on('game:start', () => {
+    nextRiddleSaid = false;
+    clearTimeout(guideTimer);
+    clearTimeout(riddleNudgeTimer);
+  });
   bus.on('fragment:found', ({ id }) => {
     lastFoundAt = performance.now();
     bus.emit('ui:say', { key: `story:found.${state.fragments.length}`, seconds: REACTION_S });
     clearTimeout(guideTimer);
+    clearTimeout(riddleNudgeTimer);
     guideTimer = window.setTimeout(() => {
       if (!state.ending && !endingPending) bus.emit('ui:say', { key: `story:spirit_guide.fragment_${id}`, seconds: 4 });
     }, REACTION_S * 1000);
-    if (state.fragments.length === 5 && !state.finale) {
+    // Once both phone (6) and left shoe (7) are recovered, cue the horse to see the riddle horse (#284).
+    if (!nextRiddleSaid && (id === 6 || id === 7) && state.fragments.includes(6) && state.fragments.includes(7) && !state.fragments.includes(5)) {
+      nextRiddleSaid = true;
+      riddleNudgeTimer = window.setTimeout(() => {
+        if (!state.ending && !endingPending && !state.fragments.includes(5)) {
+          bus.emit('ui:say', { key: `story:spirit_guide.${NEXT_RIDDLE_KEY}`, seconds: 5 });
+        }
+      }, REACTION_S * 1000 + 4200);
+    }
+    if (state.fragments.length >= MEMORIES && !state.finale) {
       setTimeout(() => {
         if (state.ending || endingPending) return;
         state.finale = true;
