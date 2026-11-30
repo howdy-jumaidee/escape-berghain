@@ -60,7 +60,7 @@ export class Techno {
   private choirGain: GainNode;
   private crowdGain: GainNode;
   /** #325: the roof wind bed while the player is on the roof terrace, null when silent. */
-  private wind: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+  private windBed: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   /** Called for each quarter note with the audio time it lands on. */
   onBeat: (n: number, audioTime: number) => void = () => {};
 
@@ -947,7 +947,7 @@ export class Techno {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
-    if (on && !this.wind) {
+    if (on && !this.windBed) {
       const src = ctx.createBufferSource();
       src.buffer = this.noise;
       src.loop = true;
@@ -960,10 +960,10 @@ export class Techno {
       g.gain.exponentialRampToValueAtTime(0.15, t + 1.8);
       src.connect(f).connect(g).connect(this.sfx);
       src.start(t, Math.random());
-      this.wind = { src, g };
-    } else if (!on && this.wind) {
-      const w = this.wind;
-      this.wind = null;
+      this.windBed = { src, g };
+    } else if (!on && this.windBed) {
+      const w = this.windBed;
+      this.windBed = null;
       w.g.gain.cancelScheduledValues(t);
       w.g.gain.setValueAtTime(Math.max(0.0001, w.g.gain.value), t);
       w.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
