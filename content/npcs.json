@@ -883,5 +883,21 @@
         "Pack sticks together. Watch the torches."
       ]
     }
+  },
+  "roof_smoker": {
+    "name": "Roof smoker",
+    "lines": [
+      "Shut the door, the music's escaping."
+    ],
+    "talk": [
+      "I've been up here since Friday. The sun keeps coming back. Weird.",
+      "I saw a horse ride a bike past the Spree at six this morning. Was that you? It went towards the toilets downstairs, don't ask me how.",
+      "Mate's in the cooler by the railing. Take one, you look like you need it."
+    ],
+    "barks": [
+      "Nice view, right? That's Friedrichshain. Probably.",
+      "Shut the door!",
+      "Is it Sunday? It feels like Sunday."
+    ]
   }
 }
