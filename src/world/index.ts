@@ -5,10 +5,10 @@ import { bus, state, cellCenter, CELL, FLOOR_HEIGHT, type FragmentId, type ItemI
 import { level as levelData, story, debug } from '../data';
 import { placeModel, loadModel } from '../look/models';
 import { buildPickupProp, buildKeysProp } from './pickup-props';
-import { buildLevel, resolveCircle, type BuiltLevel } from './level';
+import { buildLevel, resolveCircle, cellOnDanceFloor, colliderBlocksSegment, type BuiltLevel } from './level';
 import { buildGalleries, type Galleries } from './galleries';
 import { buildPanorama, type Panorama } from './panorama';
-import { Darkroom, darkroomData } from './darkroom';
+import { Darkroom, darkroomData, darkroomWalkable } from './darkroom';
 import { startLostSocks } from './quests/lost_socks';
 import { isDailySeed, dailyPick, FRAGMENT_1_CANDIDATES, FRAGMENT_3_CANDIDATES } from './seed';
 import { Patrols } from './patrols';
@@ -29,8 +29,8 @@ const FRAGMENT_7_TILE: [number, number] = [15, 13];
 const FLOOR1_PICKUPS: { item: ItemId; x: number; z: number }[] = [
   // West balcony (x: 6.5..12.5, z: 12..53.5)
   { item: 'mate', x: 9.5, z: 17.0 },
-  { item: 'bag', x: 9.5, z: 36.0 },
-  { item: 'mate', x: 9.5, z: 49.5 },
+  { item: 'bag', x: 7.4, z: 32.0 },
+  { item: 'mate', x: 7.2, z: 51.2 },
   // Catwalk bridge (x: 12.5..59.5, z: 26..30.5, clear of pillars at x=21 & x=45)
   { item: 'mate', x: 15.5, z: 29.0 },
   { item: 'bag', x: 33.0, z: 28.5 },
@@ -124,7 +124,7 @@ export class World {
     this.pano = buildPanorama();
     this.root.add(this.pano.root);
 
-    // The darkroom maze behind the toilets, through the door cell [16, 6].
+    // The darkroom maze under the dance floor, through the Garderobe door cell [2, 5].
     this.darkroom = new Darkroom();
     this.root.add(this.darkroom.root);
     startLostSocks(this.root);
@@ -170,6 +170,7 @@ export class World {
     // Collect all open walkable ground-floor cells for randomized Mate / hoof-bag regeneration.
     for (const key of ['hall_floor', 'mate', 'hoof_bag']) {
       for (const [col, row] of this.level.cells.get(key) ?? []) {
+        if (cellOnDanceFloor(this.level.data, col, row)) continue;
         this.openFloor0Spots.push(cellCenter(col, row));
       }
     }
@@ -220,7 +221,8 @@ export class World {
       canvas.height = 160;
       const texture = new THREE.CanvasTexture(canvas);
       const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.8), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
-      screen.position.set(c.x, 2.2, c.z - 0.6);
+      const boothY = cellOnDanceFloor(this.level.data, booth[0], booth[1]) ? FLOOR_HEIGHT : 0;
+      screen.position.set(c.x, boothY + 2.2, c.z - 0.6);
       screen.rotation.x = -0.5;
       this.root.add(screen);
       this.djScreen = { canvas, texture };
@@ -247,9 +249,11 @@ export class World {
     });
     bus.on('player:grab', ({ x, z }) => this.grab(x, z));
     bus.on('player:respawn', ({ zone }) => {
-      if (state.floor !== 0) {
-        state.floor = 0;
-        bus.emit('player:floor', { floor: 0 });
+      const cell = this.level.data.spawns[zone];
+      const floor = cell && cellOnDanceFloor(this.level.data, cell[0], cell[1]) ? 1 : 0;
+      if (state.floor !== floor) {
+        state.floor = floor;
+        bus.emit('player:floor', { floor });
       }
       const p = this.level.spawn(zone);
       bus.emit('player:teleport', p);
@@ -280,18 +284,26 @@ export class World {
 
   /** Collision for the horse on floor 0, the stairs, or the 9 m galleries. Mutates pos. */
   resolve(pos: THREE.Vector3, radius: number, floor = state.floor, y = 0): void {
-    if (floor === 0 && y < 0.5) {
-      resolveCircle(this.level.colliders, pos, radius);
+    if (y < 0.5) {
+      resolveCircle(this.level.colliders, pos, radius, y);
       this.darkroom.resolve(pos, radius);
+    } else if (y >= 8.7) {
+      resolveCircle(this.level.colliders, pos, radius, y);
     }
     this.galleries.resolve(pos, radius, floor, y);
-    // Upstairs room walls (Panorama Bar) only block on floor 1.
-    if (floor >= 1 || y >= 9 - 0.3) resolveCircle(this.pano.colliders, pos, radius);
+    // Upstairs room walls (Panorama Bar) only block once you are up on the deck.
+    if (floor >= 1 || y >= 8.7) resolveCircle(this.pano.colliders, pos, radius);
   }
 
-  /** Smoothly ramps elevation up/down the monumental steel stairs and across the 9 m mezzanine galleries. */
+  /**
+   * Stairs and the ramp win while you are between floors. A horse already inside the maze
+   * stays at y = 0 even though that footprint sits under the dance floor.
+   */
   elevationAt(x: number, z: number, currentFloor: number, currentY: number): { floor: number; y: number } {
-    return this.galleries.elevationAt(x, z, currentFloor, currentY);
+    const g = this.galleries.elevationAt(x, z, currentFloor, currentY);
+    if (g.y > 0.05 && g.y < FLOOR_HEIGHT - 0.05) return g;
+    if (currentY < 3 && darkroomWalkable(x, z)) return { floor: 0, y: 0 };
+    return g;
   }
 
   /**
@@ -305,11 +317,11 @@ export class World {
     let bestT = 1;
     if (dx * dx + dz * dz > 1e-6) {
       for (const c of this.level.colliders) {
-        if (!c.enabled || c.height < minY) continue;
+        if (!c.enabled || !colliderBlocksSegment(c, from.y, to.y)) continue;
         const t = rayBox2D(from.x, from.z, dx, dz, c.minX - margin, c.maxX + margin, c.minZ - margin, c.maxZ + margin);
         if (t !== null && t < bestT) bestT = t;
       }
-      if (this.darkroom.contains(from.x, from.z, 8)) {
+      if (minY < this.darkroom.wallHeight && this.darkroom.contains(from.x, from.z, 8)) {
         for (const c of this.darkroom.colliders) {
           if (!c.enabled || c.height < minY) continue;
           const t = rayBox2D(from.x, from.z, dx, dz, c.minX - margin, c.maxX + margin, c.minZ - margin, c.maxZ + margin);
@@ -322,7 +334,7 @@ export class World {
       to.x = from.x + dx * clamped;
       to.z = from.z + dz * clamped;
     }
-    const tall = this.level.colliders.filter((c) => c.enabled && c.height >= minY);
+    const tall = this.level.colliders.filter((c) => c.enabled && colliderBlocksSegment(c, from.y, to.y));
     resolveCircle(tall, to, margin);
     if (minY < this.darkroom.wallHeight) this.darkroom.resolve(to, margin);
     const floorCap = Math.max(0.45, minFloorY + 0.45);
@@ -474,7 +486,8 @@ export class World {
     row: number,
   ): void {
     const c = cellCenter(col, row);
-    this.addPickupAt(base, model, size, color, c.x, c.z);
+    const floor = cellOnDanceFloor(this.level.data, col, row) ? 1 : 0;
+    this.addPickupAt(base, model, size, color, c.x, c.z, floor);
   }
 
   private addPickupAt(

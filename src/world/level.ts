@@ -1,6 +1,6 @@
 // World: builds a level from grid JSON and answers collision queries. Issue #9.
 import * as THREE from 'three';
-import { CELL, CEILING, cellCenter, type ZoneId } from '../contracts';
+import { CELL, CEILING, FLOOR_HEIGHT, cellCenter, type ZoneId } from '../contracts';
 import { placeModel } from '../look/models';
 import {
   applyWorldUVs,
@@ -15,6 +15,7 @@ import {
   floorConcreteTextures,
 } from './architecture';
 import { buildClubSignage, buildFamiliarModule } from './props';
+import darkroomJson from '../../levels/darkroom.json';
 
 export type { LevelData } from '../data';
 import type { LevelData } from '../data';
@@ -25,8 +26,15 @@ export interface Collider {
   maxX: number;
   minZ: number;
   maxZ: number;
-  /** Height in metres, so cameras above low counters aren't clipped. */
+  /**
+   * Top of the box, metres. Cameras whose whole segment sits above this are not clipped.
+   * Unset minY means the box starts at y = 0, which is every pre-#298 collider.
+   */
   height: number;
+  /** Bottom of the box. Raised dance-floor pillars start here so the maze underneath ignores them. */
+  minY?: number;
+  /** Top, when it differs from `height`. Ground props under the mezzanine set this so y = 9 walks over them. */
+  maxY?: number;
   /** Turned off by gates when they open. */
   enabled: boolean;
 }
@@ -41,6 +49,10 @@ interface ModuleSpec {
   material: THREE.Material;
   /** Tall things fade out when they block the camera's view of the horse. */
   tall?: boolean;
+  /** On a danceFloor cell the mesh and collider move up to y = 9. Pillars also shorten so they still meet the roof. */
+  raises?: boolean;
+  /** Collision top in metres. Ground counters under the mezzanine use this so the dance floor does not hit them. */
+  maxY?: number;
 }
 
 const concrete = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.95 });
@@ -56,11 +68,14 @@ const WALL_HEIGHT = 16;
 
 const MODULES: Record<string, ModuleSpec> = {
   hall_wall: { size: { x: CELL, y: WALL_HEIGHT, z: CELL }, solid: { x: CELL, z: CELL }, material: darkConcrete, tall: true },
-  hall_pillar: { size: { x: 2.2, y: CEILING, z: 2.2 }, solid: { x: 2.2, z: 2.2 }, material: concrete, tall: true },
-  hall_speaker: { size: { x: 2.4, y: 6.5, z: 2.4 }, solid: { x: 2.4, z: 2.4 }, material: steel, tall: true },
-  hall_dj_booth: { size: { x: 3, y: 1.2, z: 2 }, solid: { x: 3, z: 2 }, material: steel },
+  hall_pillar: { size: { x: 2.2, y: CEILING, z: 2.2 }, solid: { x: 2.2, z: 2.2 }, material: concrete, tall: true, raises: true },
+  hall_speaker: { size: { x: 2.4, y: 6.5, z: 2.4 }, solid: { x: 2.4, z: 2.4 }, material: steel, tall: true, raises: true },
+  hall_dj_booth: { size: { x: 3, y: 1.2, z: 2 }, solid: { x: 3, z: 2 }, material: steel, raises: true },
   bar_counter: { size: { x: 4, y: 1.1, z: 1.2 }, solid: { x: 4, z: 1.2 }, material: wood },
-  cloakroom_counter: { size: { x: 4, y: 1.1, z: 1.2 }, solid: { x: 4, z: 1.2 }, material: wood },
+  cloakroom_counter: { size: { x: 4, y: 1.1, z: 1.2 }, solid: { x: 4, z: 1.2 }, offset: { x: 0, z: 1.7 }, material: wood, maxY: 4 },
+  kassa_booth: { size: { x: 5.2, y: 1.7, z: 1.15 }, solid: { x: 5.2, z: 1.15 }, offset: { x: 0, z: -1.75 }, material: wood, maxY: 4 },
+  concrete_bench: { size: { x: 1.3, y: 0.48, z: 2.6 }, solid: { x: 1.3, z: 2.6 }, material: concrete, maxY: 3 },
+  saule: { size: { x: 2.4, y: 3.3, z: 2.4 }, solid: { x: 2.4, z: 2.4 }, offset: { x: 0, z: -0.55 }, material: concrete, maxY: 5.5 },
   toilet_cubicle: { size: { x: 4, y: 2.4, z: 2 }, solid: { x: 4, z: 2 }, offset: { x: 0, z: -1 }, material: tile, tall: true },
   panorama_ice_cream: { size: { x: 3, y: 1.1, z: 1.2 }, solid: { x: 3, z: 1.2 }, material: wood },
   staircase_up: { size: { x: 3, y: 0.25, z: 4 }, material: grate },
@@ -71,7 +86,40 @@ const MODULES: Record<string, ModuleSpec> = {
 };
 
 /** Grid characters that are just markers on an ordinary floor cell. */
-const FLOOR_MARKERS = new Set(['hall_floor', 'player_start', 'fragment_1', 'fragment_3', 'mate', 'hoof_bag']);
+const FLOOR_MARKERS = new Set([
+  'hall_floor', 'entrance_floor', 'player_start', 'fragment_1', 'fragment_3', 'mate', 'hoof_bag', 'darkroom_door',
+]);
+
+type Corner = [number, number];
+
+/** True when [col, row] is inside level1.json `danceFloor`. World and npc each read the same rect. */
+export function cellOnDanceFloor(data: LevelData, col: number, row: number): boolean {
+  const d = (data as { danceFloor?: [Corner, Corner] }).danceFloor;
+  if (!d) return false;
+  return col >= d[0][0] && col <= d[1][0] && row >= d[0][1] && row <= d[1][1];
+}
+
+/** True when the metre position lands in a danceFloor cell. The boundary x/z belongs to the next cell. */
+export function pointOnDanceFloor(data: LevelData, x: number, z: number): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  return cellOnDanceFloor(data, Math.floor(x / CELL), Math.floor(z / CELL));
+}
+
+/** A body standing at `feetY` overlaps this box. Omitted feetY is not used; callers that pass it filter by storey. */
+export function colliderBlocksBody(c: Collider, feetY: number): boolean {
+  const bot = c.minY ?? 0;
+  const top = c.maxY ?? c.height;
+  return feetY + 1.7 > bot && feetY < top;
+}
+
+/** A camera segment from y0 to y1 overlaps this box. Unset minY/maxY keeps the old full-height test. */
+export function colliderBlocksSegment(c: Collider, y0: number, y1: number): boolean {
+  const bot = c.minY ?? 0;
+  const top = c.maxY ?? c.height;
+  const segBot = Math.min(y0, y1);
+  const segTop = Math.max(y0, y1);
+  return top >= segBot && bot <= segTop;
+}
 
 export interface BuiltLevel {
   root: THREE.Group;
@@ -175,9 +223,10 @@ export function buildLevel(data: LevelData): BuiltLevel {
 
       const c = cellCenter(col, row);
       if (name === 'player_start') start = c;
+      const onDance = cellOnDanceFloor(data, col, row);
 
-      // Every non wall cell gets a scuffed dark poured-concrete floor slab.
-      if (name !== 'hall_wall') {
+      // Ground slab. Dance-floor cells skip it: the maze floor already sits at y = -0.02 under that slab.
+      if (name !== 'hall_wall' && !onDance) {
         const floor = placeModel('hall_floor', { x: CELL, y: 0.05, z: CELL }, floorConcreteMat);
         applyWorldUVsToPlaceholder(floor, FLOOR_TILE_SIZE, c.x, 0.025, c.z);
         floor.position.set(c.x, -0.05, c.z);
@@ -187,9 +236,13 @@ export function buildLevel(data: LevelData): BuiltLevel {
 
       const spec = MODULES[name];
       if (!spec) return;
+      const raised = !!spec.raises && onDance;
+      const baseY = raised ? FLOOR_HEIGHT : 0;
+      // A pillar that starts on the dance floor must stop at the same roof. Capitals in architecture.ts still meet it.
+      const drawH = name === 'hall_pillar' && raised ? CEILING - FLOOR_HEIGHT : spec.size.y;
       const mat =
         name === 'hall_wall' ? wallConcreteMat : name === 'hall_pillar' ? pillarConcreteMat : spec.material;
-      const obj = placeModel(name, spec.size, mat);
+      const obj = placeModel(name, { x: spec.size.x, y: drawH, z: spec.size.z }, mat);
       const ox = spec.offset?.x ?? 0;
       const oz = spec.offset?.z ?? 0;
 
@@ -199,31 +252,34 @@ export function buildLevel(data: LevelData): BuiltLevel {
         obj.clear();
         obj.add(familiar);
       } else if (name === 'hall_wall' || name === 'hall_pillar') {
-        applyWorldUVsToPlaceholder(obj, CONCRETE_TILE_SIZE, c.x + ox, spec.size.y / 2, c.z + oz);
+        applyWorldUVsToPlaceholder(obj, CONCRETE_TILE_SIZE, c.x + ox, baseY + drawH / 2, c.z + oz);
       }
 
       // Monumental dark concrete plinth base collar anchoring every 19 m column (non-blocking visual flange).
       if (name === 'hall_pillar') {
         const plinthH = 0.85;
         const plinthGeo = new THREE.BoxGeometry(2.55, plinthH, 2.55);
-        applyWorldUVs(plinthGeo, CONCRETE_TILE_SIZE, c.x + ox, plinthH / 2, c.z + oz);
+        applyWorldUVs(plinthGeo, CONCRETE_TILE_SIZE, c.x + ox, baseY + plinthH / 2, c.z + oz);
         const plinth = new THREE.Mesh(plinthGeo, plinthConcreteMat);
         plinth.name = 'hall_pillar_plinth';
         plinth.position.y = plinthH / 2;
         obj.add(plinth);
       }
 
-      obj.position.set(c.x + ox, 0, c.z + oz);
+      obj.position.set(c.x + ox, baseY, c.z + oz);
       root.add(obj);
       if (spec.tall) tall.push(obj);
 
       if (spec.solid) {
+        const top = spec.maxY ?? baseY + drawH;
         const col: Collider = {
           minX: c.x + ox - spec.solid.x / 2,
           maxX: c.x + ox + spec.solid.x / 2,
           minZ: c.z + oz - spec.solid.z / 2,
           maxZ: c.z + oz + spec.solid.z / 2,
-          height: spec.size.y,
+          height: top,
+          minY: raised ? FLOOR_HEIGHT - 1 : undefined,
+          maxY: spec.maxY,
           enabled: true,
         };
         colliders.push(col);
@@ -231,6 +287,8 @@ export function buildLevel(data: LevelData): BuiltLevel {
       }
     });
   });
+
+  addDanceFloorShell(data, root, colliders, wallConcreteMat);
 
   // Monumental Berghain hall architecture: flared pillar capitals, hanging coal hoppers, beams, 19 m ceiling, tall tiled windows.
   root.add(buildArchitecture(data));
@@ -272,11 +330,67 @@ export function buildLevel(data: LevelData): BuiltLevel {
   return { root, colliders, tall, cells, gates, start, zoneAt, spawn, data };
 }
 
+/**
+ * The vertical face of the raised dance floor, plus the low Kassa ceiling.
+ * Mesh and collider come from the same box. No collider on the ceiling: it is only there so the
+ * search room reads as a low booth under the mezzanine.
+ */
+function addDanceFloorShell(
+  data: LevelData,
+  root: THREE.Group,
+  colliders: Collider[],
+  material: THREE.Material,
+): void {
+  const d = (data as { danceFloor?: [Corner, Corner] }).danceFloor;
+  if (!d) return;
+  const x0 = d[0][0] * CELL;
+  const x1 = (d[1][0] + 1) * CELL;
+  const z0 = d[0][1] * CELL;
+  const z1 = (d[1][1] + 1) * CELL;
+  const cliffH = 8.2;
+
+  const addCliff = (minX: number, maxX: number, minZ: number, maxZ: number) => {
+    if (maxX - minX < 0.05 || maxZ - minZ < 0.05) return;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX, cliffH, maxZ - minZ), material);
+    mesh.name = 'dance_cliff';
+    mesh.position.set((minX + maxX) / 2, cliffH / 2, (minZ + maxZ) / 2);
+    root.add(mesh);
+    colliders.push({
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      height: cliffH,
+      maxY: cliffH,
+      enabled: true,
+    });
+  };
+
+  // Darkroom `<` is the only hole in the west face. The cliff sits 2 cm inside the maze wall
+  // so it shows above the 4 m maze walls and does not pinch the Garderobe.
+  const maze = darkroomJson as { originX: number; originZ: number; tile: number; grid: string[] };
+  const entranceRow = maze.grid.findIndex((line) => line.includes('<'));
+  const holeZ0 = maze.originZ + entranceRow * maze.tile - 0.3;
+  const holeZ1 = maze.originZ + (entranceRow + 1) * maze.tile + 0.3;
+  const edge = maze.originX;
+  addCliff(edge + 0.02, edge + 0.42, z0, Math.min(holeZ0, z1));
+  addCliff(edge + 0.02, edge + 0.42, Math.max(holeZ1, z0), z1);
+  // North face, just inside the maze, so the row-1 corridor to the bar stays open.
+  addCliff(x0, x1, z0 + 0.02, z0 + 0.42);
+
+  // Kassa dropped ceiling over the search-room cells [1, 3] and [2, 3]. Visual only.
+  const ceil = new THREE.Mesh(new THREE.BoxGeometry(CELL * 2, 0.18, CELL), material);
+  ceil.name = 'kassa_ceiling';
+  ceil.position.set(CELL * 2, 3.35, CELL * 3 + CELL / 2);
+  root.add(ceil);
+}
+
 /** Push a circle of `radius` at `pos` out of every enabled collider. Mutates pos. */
-export function resolveCircle(colliders: Collider[], pos: THREE.Vector3, radius: number): void {
+export function resolveCircle(colliders: Collider[], pos: THREE.Vector3, radius: number, feetY?: number): void {
   for (let pass = 0; pass < 2; pass++) {
     for (const c of colliders) {
       if (!c.enabled) continue;
+      if (feetY !== undefined && !colliderBlocksBody(c, feetY)) continue;
       const nx = Math.max(c.minX, Math.min(pos.x, c.maxX));
       const nz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
       const dx = pos.x - nx;

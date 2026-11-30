@@ -10,7 +10,7 @@ import type { Crowd } from '../crowd';
 const ID: QuestId = 'mate_run';
 /** One droopy dancer per zone, marked near each zone's spawn cell. Panorama Bar is upstairs (floor 1). */
 const ZONE_SPOTS: { cell: [number, number]; floor: number }[] = [
-  { cell: level.spawns.main_hall, floor: 0 },
+  { cell: level.spawns.main_hall, floor: 1 },
   { cell: level.spawns.bar_cloakroom, floor: 0 },
   { cell: level.spawns.panorama_bar, floor: 1 },
 ];

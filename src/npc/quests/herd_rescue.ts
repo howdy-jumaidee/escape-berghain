@@ -42,7 +42,7 @@ export function startHerdRescue(root: THREE.Group, herd: HerdTarget | undefined)
   const player = new THREE.Vector3();
   bus.on('player:moved', ({ x, z }) => {
     player.set(x, 0, z);
-    if (armed && !done && state.floor === 0) {
+    if (armed && !done && state.floor === 1) {
       const d = Math.hypot(x - holder.position.x, z - holder.position.z);
       marker.visible = state.started && d < 14;
       if (d < 9) {
@@ -74,7 +74,7 @@ export function startHerdRescue(root: THREE.Group, herd: HerdTarget | undefined)
     const geo = new THREE.RingGeometry(0.35, 0.55, 24);
     const ring = new THREE.Mesh(geo, mat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, 0.08, z);
+    ring.position.set(x, holder.position.y + 0.08, z);
     root.add(ring);
     const t0 = performance.now();
     const tick = () => {
@@ -86,7 +86,7 @@ export function startHerdRescue(root: THREE.Group, herd: HerdTarget | undefined)
         return;
       }
       ring.scale.setScalar(1 + k * 4.2);
-      ring.position.y = 0.08 + k * 0.9;
+      ring.position.y = holder.position.y + 0.08 + k * 0.9;
       mat.opacity = (1 - k) * 0.9;
       requestAnimationFrame(tick);
     };
@@ -94,7 +94,7 @@ export function startHerdRescue(root: THREE.Group, herd: HerdTarget | undefined)
   };
 
   bus.on('player:stomp', ({ x, z, time }) => {
-    if (!armed || done || state.floor !== 0 || state.ending || !state.started) return;
+    if (!armed || done || state.floor !== 1 || state.ending || !state.started) return;
     const d = Math.hypot(x - holder.position.x, z - holder.position.z);
     if (d > RESCUE_RANGE) return;
 

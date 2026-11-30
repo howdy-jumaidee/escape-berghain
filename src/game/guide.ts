@@ -1,6 +1,7 @@
 // Guide nudges (issue #227): per-step stuck timer that dispatches a nearby regular to point the way.
 // Owned by src/game/. Emits `guide:nudge` on the bus; src/npc/ handles walking the regular over.
 import { bus, state, MEMORIES, MEMORY_ORDER, type FragmentId } from '../contracts';
+import darkroomJson from '../../levels/darkroom.json';
 
 /** Step 1 (glasses): quick first nudge so new players get an early win. */
 const STEP_1_FIRST_MS = 60_000;
@@ -14,8 +15,12 @@ const FIND_QUIET_MS = 20_000;
 const FORCED_COOLDOWN_MS = 45_000;
 /** If a guide:nudge gets no npc:focus confirmation within 15 s (refused / stuck / no regular), retry without counting it. */
 const NUDGE_CONFIRM_MS = 15_000;
-/** Darkroom maze begins at x >= 102 (levels/darkroom.json originX). It has its own whisper event. */
-const DARKROOM_MIN_X = 102;
+/** Darkroom footprint from levels/darkroom.json. The maze sits under the dance floor. */
+const maze = darkroomJson as unknown as { originX: number; originZ: number; tile: number; grid: string[] };
+const DARK_MIN_X = maze.originX;
+const DARK_MAX_X = maze.originX + maze.grid[0].length * maze.tile;
+const DARK_MIN_Z = maze.originZ;
+const DARK_MAX_Z = maze.originZ + maze.grid.length * maze.tile;
 const TICK_MS = 1000;
 
 function currentStep(): FragmentId | 'exit' {
@@ -75,8 +80,8 @@ export function startGuide(): void {
   bus.on('player:seen', ({ amount }) => {
     seenAmount = amount;
   });
-  bus.on('player:moved', ({ x }) => {
-    inDarkroom = x >= DARKROOM_MIN_X;
+  bus.on('player:moved', ({ x, z }) => {
+    inDarkroom = state.floor === 0 && x >= DARK_MIN_X && x <= DARK_MAX_X && z >= DARK_MIN_Z && z <= DARK_MAX_Z;
   });
   // Any focused conversation counts against the 45 s global forced-conversation budget,
   // and confirms a pending guide nudge so refused/timed-out nudges are never wasted.

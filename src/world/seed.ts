@@ -2,9 +2,9 @@
 // Deterministic UTC-date hash so every player running ?seed=daily on the same day gets identical pickup spots.
 
 export const FRAGMENT_1_CANDIDATES: readonly [number, number][] = [
-  [2, 1], // default: under left speaker by DJ booth
-  [8, 1], // right speaker side by DJ booth
-  [5, 3], // centre main hall dance floor
+  [4, 3], // default: dance floor, next to the DJ booth
+  [5, 6], // mid dance floor
+  [9, 7], // east dance floor, by the herd
 ];
 
 export const FRAGMENT_3_CANDIDATES: readonly [number, number][] = [
