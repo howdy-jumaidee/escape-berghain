@@ -33,7 +33,9 @@ export type QuestId =
   | 'the_ex'
   | 'herd_rescue'
   | 'guest_list'
-  | 'lost_socks';
+  | 'lost_socks'
+  | 'bear_glasses'
+  | 'raver_lighter';
 
 export type ZoneId = 'main_hall' | 'bar_cloakroom' | 'toilet_corridor' | 'panorama_bar' | 'back_exit' | 'roof_terrace';
 
@@ -246,6 +248,9 @@ export interface GameEvents {
   'secret:dj': Record<string, never>;
   'checkpoint:set': { zone: ZoneId };
   'zone:entered': { zone: ZoneId };
+  /** Player settings changed (settings panel, and once on boot from storage). Sent by ui only. Audio applies the
+   * volumes, ui the caption size; fx should honour reduceFlash (fewer strobes, no full-screen flashes). */
+  'settings:changed': { music: number; sfx: number; captions: 'small' | 'normal' | 'large'; reduceFlash: boolean };
 
   /** Player position, every frame. */
   'player:moved': { x: number; z: number };
