@@ -10,12 +10,23 @@ const VIEW_RADIUS_M = 34;
 const SOLID_WALLS = new Set(['#', 'W', 'F']);
 const SOLID_PROPS = new Set(['P', 'S', 'D', 'B', 'C', 'T', 'I']);
 
-// Floor-1 gallery walkable rectangles (matches src/world/galleries.ts).
+// Floor-1 walkable rectangles in world metres (#301, real layout). Matches levels/level1.json
+// danceFloor [[3,2],[10,8]], src/world/galleries.ts decks/catwalk and src/world/pano-layout.ts
+// Panorama rooms (smoke room, pano WC, lounge, alcoves, garden-stair wings).
 const F1_RECTS = [
-  { x0: 6.5, x1: 12.5, z0: 12.0, z1: 53.5 },
-  { x0: 59.5, x1: 65.5, z0: 12.0, z1: 53.5 },
-  { x0: 6.5, x1: 65.5, z0: 47.5, z1: 53.5 },
-  { x0: 12.5, x1: 59.5, z0: 26.0, z1: 30.5 },
+  { x0: 18, x1: 66, z0: 12, z1: 54 }, // Berghain dance floor (turbine hall)
+  { x0: 6.5, x1: 12.5, z0: 12.0, z1: 53.5 }, // west deck
+  { x0: 59.5, x1: 65.5, z0: 12.0, z1: 53.5 }, // east deck
+  { x0: 6.5, x1: 65.5, z0: 47.5, z1: 53.5 }, // south deck
+  { x0: 6.5, x1: 65.5, z0: 26.0, z1: 30.5 }, // catwalk
+  { x0: 26.4, x1: 66, z0: 47.8, z1: 53.6 }, // Panorama Bar zone
+  { x0: 35.15, x1: 47.45, z0: 48.38, z1: 53.22 }, // smoking room
+  { x0: 26.55, x1: 35.15, z0: 50.22, z1: 53.28 }, // Panorama WC
+  { x0: 47.55, x1: 54.55, z0: 48.38, z1: 53.28 }, // lounge
+  { x0: 54.85, x1: 56.9, z0: 50.32, z1: 53.22 }, // locker alcoves
+  { x0: 57.15, x1: 59.2, z0: 50.32, z1: 53.22 },
+  { x0: 36.0, x1: 36.72, z0: 54.1, z1: 60.0 }, // garden stair wings
+  { x0: 40.88, x1: 42.0, z0: 54.1, z1: 60.0 },
 ];
 
 // Floor-1 weirdo positions (matches src/npc/specials.ts).
@@ -120,7 +131,13 @@ export function startMap(root: HTMLElement): void {
   let raf = 0;
 
   const fragmentSpots = new Map<FragmentId, { x: number; z: number; floor: number }>();
-  const npcDots = level.npcs.map((n) => cellCenter(n.cell[0], n.cell[1]));
+  // NPC dots carry their floor the same way src/npc spawn does: dance-floor cells (and the
+  // mezzanine ice cream horse) are floor 1, everything else floor 0.
+  const npcDots = level.npcs.map((n) => {
+    const c = cellCenter(n.cell[0], n.cell[1]);
+    const onDanceFloor = c.x >= 18 && c.x <= 66 && c.z >= 12 && c.z <= 54;
+    return { x: c.x, z: c.z, floor: onDanceFloor || n.id === 'ice_cream_horse' ? 1 : 0 };
+  });
 
   let exitPos: { x: number; z: number } | null = null;
   let darkDoor: { x: number; z: number } | null = null;
@@ -166,8 +183,23 @@ export function startMap(root: HTMLElement): void {
     const toX = (wx: number) => cx + (wx - px) * scale;
     const toY = (wz: number) => cy + (wz - pz) * scale;
 
+    // Stairs (subtle amber squares) & darkroom door (subtle violet blip), on every floor.
+    ctx.fillStyle = 'rgba(255, 178, 86, 0.55)';
+    for (const s of stairs) {
+      ctx.fillRect(toX(s.x) - 2.5 * dpr, toY(s.z) - 2.5 * dpr, 5 * dpr, 5 * dpr);
+    }
+    if (darkDoor) {
+      ctx.fillStyle = 'rgba(210, 80, 255, 0.7)';
+      ctx.beginPath();
+      ctx.arc(toX(darkDoor.x), toY(darkDoor.z), 3 * dpr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     if (state.floor === 0) {
-      // Floor 0 grid rooms & walls.
+      // Floor 0 grid rooms & walls. Cells under the dance floor are the darkroom maze: draw them plain,
+      // because their glyphs (pillars, speakers, booth) stand upstairs.
+      const df = (level as { danceFloor?: [[number, number], [number, number]] }).danceFloor;
+      const underDeck = (c: number, r: number) => !!df && c >= df[0][0] && c <= df[1][0] && r >= df[0][1] && r <= df[1][1];
       const cellPx = CELL * scale;
       for (let row = 0; row < level.grid.length; row++) {
         const line = level.grid[row];
@@ -182,7 +214,9 @@ export function startMap(root: HTMLElement): void {
           } else {
             ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
             ctx.fillRect(x, y, cellPx + 0.5, cellPx + 0.5);
-            if (SOLID_PROPS.has(ch)) {
+            if (underDeck(col, row)) {
+              // plain floor
+            } else if (SOLID_PROPS.has(ch)) {
               const pad = cellPx * 0.24;
               ctx.fillStyle = 'rgba(200, 210, 224, 0.22)';
               ctx.fillRect(x + pad, y + pad, cellPx - pad * 2, cellPx - pad * 2);
@@ -194,21 +228,10 @@ export function startMap(root: HTMLElement): void {
         }
       }
 
-      // Stairs (subtle amber squares) & darkroom door (subtle violet blip).
-      ctx.fillStyle = 'rgba(255, 178, 86, 0.55)';
-      for (const s of stairs) {
-        ctx.fillRect(toX(s.x) - 2.5 * dpr, toY(s.z) - 2.5 * dpr, 5 * dpr, 5 * dpr);
-      }
-      if (darkDoor) {
-        ctx.fillStyle = 'rgba(210, 80, 255, 0.7)';
-        ctx.beginPath();
-        ctx.arc(toX(darkDoor.x), toY(darkDoor.z), 3 * dpr, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
       // Named NPCs: subtle warm amber dots so players can spot where interactions live.
       ctx.fillStyle = 'rgba(255, 206, 128, 0.65)';
       for (const n of npcDots) {
+        if (n.floor !== state.floor) continue;
         const nx = toX(n.x);
         const ny = toY(n.z);
         if (nx < 0 || nx > w || ny < 0 || ny > h) continue;
@@ -237,11 +260,20 @@ export function startMap(root: HTMLElement): void {
         ctx.fillRect(x, y, rw, rh);
         ctx.strokeRect(x, y, rw, rh);
       }
-      // Floor-1 weirdos.
+      // Floor-1 weirdos + floor-1 NPC dots.
       ctx.fillStyle = 'rgba(255, 206, 128, 0.72)';
       for (const n of F1_WEIRDOS) {
         ctx.beginPath();
         ctx.arc(toX(n.x), toY(n.z), 2.5 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (const n of npcDots) {
+        if (n.floor !== 1) continue;
+        const nx = toX(n.x);
+        const ny = toY(n.z);
+        if (nx < 0 || nx > w || ny < 0 || ny > h) continue;
+        ctx.beginPath();
+        ctx.arc(nx, ny, 2.2 * dpr, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -290,8 +322,19 @@ export function startMap(root: HTMLElement): void {
     ctx.fill();
     ctx.restore();
 
-    const floorTag = t(state.floor >= 1 ? 'story:map.floor_1' : 'story:map.floor_0');
-    const zoneTag = t(`story:map.zones.${state.zone as ZoneId}`);
+    const floorTag = t(state.floor >= 2 ? 'story:map.floor_2' : state.floor === 1 ? 'story:map.floor_1' : 'story:map.floor_0');
+    // #301: real room names. Zones are 2D rects shared by floors, so pick the name by floor too:
+    // main_hall is the Kassa passage / Garderobe hall downstairs and the Berghain dance floor up.
+    const z = state.zone as ZoneId;
+    let zoneTag: string;
+    if (z === 'main_hall') {
+      if (state.floor === 0) zoneTag = t(Math.floor(pz / CELL) <= 3 ? 'story:map.zones.kassa' : 'story:map.zones.garderobe');
+      else zoneTag = t('story:map.zones.berghain');
+    } else if (z === 'panorama_bar' && state.floor >= 1 && px >= 35.15 && px <= 47.45 && pz >= 48.38 && pz <= 53.22) {
+      zoneTag = t('story:map.zones.smoking');
+    } else {
+      zoneTag = t(`story:map.zones.${z}`);
+    }
     badge.textContent = `${floorTag} ${zoneTag}`;
 
     raf = requestAnimationFrame(draw);
