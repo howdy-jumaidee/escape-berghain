@@ -196,7 +196,10 @@ export function startMap(root: HTMLElement): void {
     }
 
     if (state.floor === 0) {
-      // Floor 0 grid rooms & walls.
+      // Floor 0 grid rooms & walls. Cells under the dance floor are the darkroom maze: draw them plain,
+      // because their glyphs (pillars, speakers, booth) stand upstairs.
+      const df = (level as { danceFloor?: [[number, number], [number, number]] }).danceFloor;
+      const underDeck = (c: number, r: number) => !!df && c >= df[0][0] && c <= df[1][0] && r >= df[0][1] && r <= df[1][1];
       const cellPx = CELL * scale;
       for (let row = 0; row < level.grid.length; row++) {
         const line = level.grid[row];
@@ -211,7 +214,9 @@ export function startMap(root: HTMLElement): void {
           } else {
             ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
             ctx.fillRect(x, y, cellPx + 0.5, cellPx + 0.5);
-            if (SOLID_PROPS.has(ch)) {
+            if (underDeck(col, row)) {
+              // plain floor
+            } else if (SOLID_PROPS.has(ch)) {
               const pad = cellPx * 0.24;
               ctx.fillStyle = 'rgba(200, 210, 224, 0.22)';
               ctx.fillRect(x + pad, y + pad, cellPx - pad * 2, cellPx - pad * 2);
@@ -323,7 +328,7 @@ export function startMap(root: HTMLElement): void {
     const z = state.zone as ZoneId;
     let zoneTag: string;
     if (z === 'main_hall') {
-      if (state.floor === 0) zoneTag = t(Math.floor(px / CELL) <= 2 ? 'story:map.zones.kassa' : 'story:map.zones.garderobe');
+      if (state.floor === 0) zoneTag = t(Math.floor(pz / CELL) <= 3 ? 'story:map.zones.kassa' : 'story:map.zones.garderobe');
       else zoneTag = t('story:map.zones.berghain');
     } else if (z === 'panorama_bar' && state.floor >= 1 && px >= 35.15 && px <= 47.45 && pz >= 48.38 && pz <= 53.22) {
       zoneTag = t('story:map.zones.smoking');
