@@ -469,10 +469,9 @@ export function startUi(): void {
     if (pendingContinue) {
       const save = pendingContinue;
       pendingContinue = null;
-      // The checkpoint is a zone: the world's spawn cell for it is where the run resumes.
-      const cell = level.spawns[save.checkpoint] ?? level.spawns.main_hall;
-      const p = cellCenter(cell[0], cell[1]);
-      bus.emit('player:teleport', { x: p.x, z: p.z });
+      // Resume at the checkpoint through the normal respawn: the world picks the spawn cell AND its floor.
+      // A plain teleport kept the saved floor, so a ground checkpoint with floor 1 left the horse in the air.
+      bus.emit('player:respawn', { zone: save.checkpoint });
     }
   };
   let leaving = false;
