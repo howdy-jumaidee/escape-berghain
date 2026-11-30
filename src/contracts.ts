@@ -8,6 +8,11 @@ export type FragmentId = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** How many memories a full run has. Use this, never a literal 5 or 7. */
 export const MEMORIES = 7;
 
+/** Roof terrace (#237): a third level above Panorama Bar. Floor index 2 sits at 2 * FLOOR_HEIGHT.
+ * Its stairs stay roped off until you hold at least ROOF_UNLOCK_MEMORIES memories (the sign in story:roof.locked). */
+export const ROOF_FLOOR = 2;
+export const ROOF_UNLOCK_MEMORIES = 3;
+
 /** The order the chain runs in. The riddle (5) stays last. 6 and 7 can be found in either order after the keys.
  * Guides, hints and the help list follow this order; "the next step" is the first id here not yet found. */
 export const MEMORY_ORDER: readonly FragmentId[] = [1, 2, 3, 4, 6, 7, 5];
@@ -28,9 +33,11 @@ export type QuestId =
   | 'the_ex'
   | 'herd_rescue'
   | 'guest_list'
-  | 'lost_socks';
+  | 'lost_socks'
+  | 'bear_glasses'
+  | 'raver_lighter';
 
-export type ZoneId = 'main_hall' | 'bar_cloakroom' | 'toilet_corridor' | 'panorama_bar' | 'back_exit';
+export type ZoneId = 'main_hall' | 'bar_cloakroom' | 'toilet_corridor' | 'panorama_bar' | 'back_exit' | 'roof_terrace';
 
 export type NpcId =
   | 'spirit_guide'
@@ -58,6 +65,7 @@ export type NpcId =
   | 'calm_horse'  | 'toilet_junkie'
   | 'toilet_dealer'
   | 'pup'
+  | 'roof_smoker'
 ;
 
 /** Things you can pick up or consume that aren't fragments. */
@@ -240,6 +248,9 @@ export interface GameEvents {
   'secret:dj': Record<string, never>;
   'checkpoint:set': { zone: ZoneId };
   'zone:entered': { zone: ZoneId };
+  /** Player settings changed (settings panel, and once on boot from storage). Sent by ui only. Audio applies the
+   * volumes, ui the caption size; fx should honour reduceFlash (fewer strobes, no full-screen flashes). */
+  'settings:changed': { music: number; sfx: number; captions: 'small' | 'normal' | 'large'; reduceFlash: boolean };
 
   /** Player position, every frame. */
   'player:moved': { x: number; z: number };

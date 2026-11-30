@@ -30,7 +30,8 @@ fix/<issue>-<short-name>   bug fixes, e.g. fix/31-horse-stuck-on-pillar
 - Always start from the latest `dev`: `git switch dev && git pull && git switch -c <branch>`
 - One issue, one branch, one pull request into `dev`
 - Never commit or push to `main` or `dev` directly. Branch protection blocks it anyway
-- Rebase on `dev` before opening the PR if `dev` moved: `git pull --rebase origin dev`
+- If `dev` moved, merge it into your branch, don't rebase: `git pull --no-rebase origin dev`, fix any conflicts, commit, then a plain `git push`. Never rebase or force push a branch that's already on GitHub: it rewrites history, and agent tools stop to ask a human every time. PRs are squash merged into `dev`, so the merge commits never show up there
+- Never run `git push --force` or `--force-with-lease`. If a push is rejected, `git pull --no-rebase` first
 - Keep PRs small. One system per PR
 
 ## Before you push
