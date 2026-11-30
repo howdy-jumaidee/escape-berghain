@@ -149,6 +149,8 @@ export function startHelp(root: HTMLElement): void {
   bus.on('intro:land', () => {
     if (ended) return;
     wrap.classList.remove('off');
+    // Continue restores state.reveals before landing: repaint so "Find next" is right from frame one.
+    paint();
     lastFoundAt = performance.now();
     label.textContent = t('story:help.label');
     wrap.classList.add('tips', 'live');
