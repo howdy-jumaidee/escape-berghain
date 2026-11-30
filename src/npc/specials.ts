@@ -257,21 +257,8 @@ function attachProp(model: THREE.Object3D, rig: DanceRig | null, prop: WeirdoPro
     return;
   }
 
-  if (prop === 'hat') {
-    const hat = new THREE.Group();
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.025, 14), accentMat);
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.16, 12), accentMat);
-    crown.position.y = 0.09;
-    hat.add(brim, crown);
-    if (rig?.head) {
-      hat.position.set(0, 0.22, 0);
-      rig.head.add(hat);
-    } else {
-      hat.position.set(0, 1.78, 0);
-      model.add(hat);
-    }
-    return;
-  }
+  // No hats or halo rings on NPCs (Dee, 30 Nov): they read as huge hats.
+  if (prop === 'hat' || prop === 'aura') return;
 
   if (prop === 'shades') {
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.06), accentMat);
@@ -301,17 +288,6 @@ function attachProp(model: THREE.Object3D, rig: DanceRig | null, prop: WeirdoPro
       model.add(eyes);
     }
     return;
-  }
-
-  // Aura ring (techno_monk & strobe_mystic).
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.018, 8, 18), accentMat);
-  ring.rotation.x = Math.PI / 2;
-  if (rig?.head) {
-    ring.position.set(0, 0.3, 0);
-    rig.head.add(ring);
-  } else {
-    ring.position.set(0, 1.9, 0);
-    model.add(ring);
   }
 }
 
