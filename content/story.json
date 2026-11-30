@@ -466,6 +466,16 @@
       "round": "Round {n}. Push on the beat.",
       "win": "The rival horse slides back into the queue. You go first. The queue cheers quietly, because it's a toilet queue.",
       "lose": "You got shoved. Straight onto the wet floor. You slide past three cubicles and a philosophy lecture."
+    },
+    "bear_glasses": {
+      "label": "Glasses",
+      "offer": "Bartender bear: Three glasses on the main floor. Bring them back, next MATE's free.",
+      "found": [
+        "First glass. Two to go.",
+        "Second glass. One left.",
+        "Last one. Back to the bear."
+      ],
+      "done": "Bartender bear: You're a good horse. MATE's on me, by the bar."
     }
   },
   "fight": {
