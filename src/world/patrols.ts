@@ -28,6 +28,8 @@ const STUMBLE_SECONDS = 1.5;
 const SHOVE_COOLDOWN_MS = 5000;
 const FACE_STOMP_PENALTY_S = 0.5;
 const SHOVE_LINES = 3;
+/** Standing in a morning sunlight patch makes guards spot you 1.5x further (#245). */
+const SUN_SIGHT_MULT = 1.5;
 
 interface GuardRig {
   body?: THREE.Object3D;
@@ -77,6 +79,7 @@ export class Patrols {
   private level: BuiltLevel;
   private blocker: (x: number, z: number) => boolean = () => false;
   private finale = false;
+  private playerInSun = false;
   private shoveLine = 0;
   private torches: THREE.SpotLight[] = [];
   private beamMeshes: THREE.Mesh[] = [];
@@ -195,10 +198,11 @@ export class Patrols {
     });
   }
 
-  update(dt: number, player: THREE.Vector3): void {
+  update(dt: number, player: THREE.Vector3, inSun = false): void {
     this.grace = Math.max(0, this.grace - dt);
+    this.playerInSun = inSun;
     const ignore = !state.started || !!state.ending || state.inputLocked || this.grace > 0;
-    const sight = SIGHT * (this.finale ? FINALE_SIGHT : 1);
+    const sight = SIGHT * (this.finale ? FINALE_SIGHT : 1) * (inSun ? SUN_SIGHT_MULT : 1);
     let worst = 0;
 
     for (const g of this.guards) {
@@ -309,7 +313,7 @@ export class Patrols {
   private onStomp(px: number, pz: number): void {
     if (!state.started || state.ending || state.inputLocked) return;
     const now = performance.now();
-    const sight = SIGHT * (this.finale ? FINALE_SIGHT : 1);
+    const sight = SIGHT * (this.finale ? FINALE_SIGHT : 1) * (this.playerInSun ? SUN_SIGHT_MULT : 1);
     let shovedAny = false;
 
     for (const g of this.guards) {
@@ -458,7 +462,7 @@ export class Patrols {
     const dx = player.x - p.x;
     const dz = player.z - p.z;
     const d = Math.hypot(dx, dz);
-    const sight = SIGHT * (this.finale ? FINALE_SIGHT : 1);
+    const sight = SIGHT * (this.finale ? FINALE_SIGHT : 1) * (this.playerInSun ? SUN_SIGHT_MULT : 1);
     if (d > sight || d < 0.01) return false;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - g.heading), Math.cos(Math.atan2(dx, dz) - g.heading)));
     if (off > SIGHT_ANGLE) return false;

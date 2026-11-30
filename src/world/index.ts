@@ -12,6 +12,7 @@ import { Darkroom } from './darkroom';
 import { startLostSocks } from './quests/lost_socks';
 import { isDailySeed, dailyPick, FRAGMENT_1_CANDIDATES, FRAGMENT_3_CANDIDATES } from './seed';
 import { Patrols } from './patrols';
+import { Sunlight } from './sunlight';
 
 /** Panorama Bar shutters open after this much play time. */
 const SHUTTERS_AFTER = 600;
@@ -98,6 +99,7 @@ export class World {
   private wasNear = false;
   private beam: THREE.Mesh | null = null;
   private patrols: Patrols;
+  private sunlight: Sunlight;
   private playTime = debug.time;
   private shuttersOpen = false;
   private morning: THREE.SpotLight;
@@ -164,9 +166,11 @@ export class World {
       this.exitPos = { x: c.x, z: c.z + 1 };
     }
 
-    // Security.
+    // Security and Sunday morning sunlight patches (#245).
     this.patrols = new Patrols(this.level, this.level.data.patrols ?? []);
     this.root.add(this.patrols.root);
+    this.sunlight = new Sunlight();
+    this.root.add(this.sunlight.root);
 
     // Front door: the bouncer never lets you out this way.
     const door = this.level.cells.get('front_door')?.[0];
@@ -401,8 +405,9 @@ export class World {
       }
     }
 
-    // Each guard checks state.floor against its own floor (5 on floor 0, 1 on the 9 m gallery).
-    this.patrols.update(dt, p);
+    // Sunday sunlight patches + patrols (each guard checks state.floor against its own floor).
+    const inSun = this.sunlight.update(dt, p);
+    this.patrols.update(dt, p, inSun);
     this.cutaway(dt, cameraPos, useCutaway);
   }
 
