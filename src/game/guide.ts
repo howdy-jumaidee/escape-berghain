@@ -113,8 +113,9 @@ export function startGuide(): void {
     }
 
     if (nudgesForStep >= MAX_NUDGES_PER_STEP) return;
-    // All five memories and the back exit live on floor 0; never nudge upstairs or in the darkroom.
-    if (state.floor > 0 || inDarkroom || seenAmount > 0) return;
+    // Memory 1 sits upstairs on the dance floor since #332, so nudges work on any floor (#335).
+    // Never nudge inside the darkroom maze, though: the walker is 2D and would clip through walls.
+    if (inDarkroom || seenAmount > 0) return;
     if (now - lastFindAt < FIND_QUIET_MS) return;
     if (now - lastForcedAt < FORCED_COOLDOWN_MS) return;
 
