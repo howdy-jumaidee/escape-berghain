@@ -3,10 +3,15 @@
 // return it to pup for +1 horse head (heads:claim) and a 60 s follower pup that barks when guards look your way.
 import * as THREE from 'three';
 import { bus, cellCenter, state } from '../../contracts';
+import darkroomJson from '../../../levels/darkroom.json';
 
 const PUP_CELL: [number, number] = [12, 7];
-/** Darkroom dead end [13, 3]: originX=102, originZ=16.5, tile=3 -> x=142.5, z=27.0. */
-const LEASH_POS = { x: 102 + 13.5 * 3, z: 16.5 + 3.5 * 3 };
+/** Darkroom dead end [13, 3], derived from levels/darkroom.json so it follows the maze origin. */
+const maze = darkroomJson as unknown as { originX: number; originZ: number; tile: number };
+const LEASH_POS = {
+  x: maze.originX + (13 + 0.5) * maze.tile,
+  z: maze.originZ + (3 + 0.5) * maze.tile,
+};
 const FLASH_EVERY_BEATS = 64;
 /** Window (ms) after each 16-bar darkroom flash during which the leash gleams and can be grabbed. */
 const LEASH_GLOW_MS = 6500;

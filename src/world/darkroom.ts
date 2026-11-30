@@ -1,5 +1,5 @@
 // World: the darkroom maze behind the toilets. ROADMAP "Labyrinth mystery".
-// Grid in levels/darkroom.json (3 m tiles, half a CELL). Entered through the door cell [16, 6] in level1.json.
+// Grid in levels/darkroom.json (3 m tiles, half a CELL). Entered from the Garderobe through door cell [2, 5].
 // No lights in here: every surface glows faintly, and the glow follows state.trip (higher = you see more).
 // Shifter walls swap every 4 beats. Clues are flyers and stamps you read with Space. The far door is a
 // secret way out to the back exit for horses carrying at least three memories.
@@ -87,6 +87,30 @@ export function tileSolid(data: DarkroomData, col: number, row: number, phase: P
   if (name === 'shift_a') return phase === 0;
   if (name === 'shift_b') return phase === 1;
   return false;
+}
+
+const WALKABLE_TILES = new Set([
+  'dark_floor',
+  'dark_entrance',
+  'dark_exit',
+  'clue_1',
+  'clue_2',
+  'clue_3',
+  'clue_4',
+  'shift_a',
+  'shift_b',
+]);
+
+/** A maze tile you can stand on, including a shifter. Walls and the void are false. */
+export function darkroomWalkable(x: number, z: number): boolean {
+  const d = darkroomData;
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  const col = Math.floor((x - d.originX) / d.tile);
+  const row = Math.floor((z - d.originZ) / d.tile);
+  const ch = d.grid[row]?.[col];
+  if (!ch) return false;
+  const name = d.legend[ch];
+  return !!name && WALKABLE_TILES.has(name);
 }
 
 /** Tiles with this legend name. */
@@ -441,7 +465,7 @@ export class Darkroom {
       for (const s of this.stashPoints) bus.emit('item:spawn', { item: s.item, x: s.x, z: s.z });
     }
     const p = this.player;
-    const inside = this.contains(p.x, p.z);
+    const inside = state.floor === 0 && this.contains(p.x, p.z);
     if (inside && !this.entered && state.started && !state.ending) {
       this.entered = true;
       this.say('story:darkroom.enter', 5);
@@ -487,14 +511,14 @@ export class Darkroom {
     for (const s of this.shifters) {
       const want = s.set === this.phase;
       if (want === s.up) continue;
-      if (want && Math.abs(p.x - s.x) < half && Math.abs(p.z - s.z) < half) continue;
+      if (want && state.floor === 0 && Math.abs(p.x - s.x) < half && Math.abs(p.z - s.z) < half) continue;
       s.up = want;
       s.collider.enabled = want;
       changed = true;
     }
     if (!changed) return;
     this.sliding = true;
-    if (!this.shiftSeen && this.contains(p.x, p.z) && state.started && !state.ending) {
+    if (!this.shiftSeen && state.floor === 0 && this.contains(p.x, p.z) && state.started && !state.ending) {
       this.shiftSeen = true;
       this.say('story:darkroom.walls_moved', 4);
     }
@@ -547,7 +571,7 @@ export class Darkroom {
   }
 
   private triggerFlash(): void {
-    if (!state.started || state.ending || !this.contains(this.player.x, this.player.z)) return;
+    if (!state.started || state.ending || state.floor !== 0 || !this.contains(this.player.x, this.player.z)) return;
     this.flashLeft = FLASH_SECONDS;
     if (!this.flashSeen) {
       this.flashSeen = true;
@@ -738,13 +762,15 @@ export class Darkroom {
     }
   }
 
-  /** The way in from the toilets: a lintel over the door cell [16, 6] and a glowing frame. */
+  /** The way in from the Garderobe. The lintel stops under the dance-floor slab (y = 9). */
   private addDoorway(): void {
     const H = this.data.wallHeight;
     const x0 = this.minX - 6;
     const zc = this.entranceZ();
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(6, 16 - H, 6), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 1 }));
-    lintel.position.set(x0 + 3, H + (16 - H) / 2, zc);
+    const soffit = 8.15;
+    const lintelH = Math.max(0.2, soffit - H);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(6, lintelH, 6), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 1 }));
+    lintel.position.set(x0 + 3, H + lintelH / 2, zc);
     this.root.add(lintel);
     // Frame on the toilet side, so you can find it.
     const frameGeo = new THREE.BoxGeometry(0.2, H, 0.2);
