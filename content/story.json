@@ -336,9 +336,13 @@
     },
     "zones": {
       "main_hall": "HALL",
+      "kassa": "KASSA",
+      "garderobe": "GARDEROBE",
+      "berghain": "BERGHAIN",
       "bar_cloakroom": "BAR",
       "toilet_corridor": "WC",
-      "panorama_bar": "PANO",
+      "panorama_bar": "PANORAMA",
+      "smoking": "SMOKING",
       "back_exit": "EXIT",
       "roof_terrace": "ROOF"
     },
