@@ -13,11 +13,16 @@ const ZONE_MIX: Record<ZoneId, Mix> = {
   main_hall: { cutoff: 18000, volume: 1, warm: 0, verb: 0.45, groove: 'four' },
   bar_cloakroom: { cutoff: 2000, volume: 0.75, warm: 0, verb: 0.3, groove: 'half' },
   toilet_corridor: { cutoff: 420, volume: 0.7, warm: 0, verb: 0.8, groove: 'broken' },
-  panorama_bar: { cutoff: 15000, volume: 0.95, warm: 1, verb: 0.5, groove: 'warm' },
+  // #301: house music upstairs in Panorama (smoking area included, same zone).
+  panorama_bar: { cutoff: 12000, volume: 0.9, warm: 1, verb: 0.45, groove: 'warm' },
   back_exit: { cutoff: 600, volume: 0.45, warm: 0, verb: 0.06, groove: 'sparse' },
   // Roof terrace (#237): the club is a muffled thump through the floor, open air, almost no echo.
   roof_terrace: { cutoff: 320, volume: 0.5, warm: 1, verb: 0.04, groove: 'sparse' },
 };
+
+/** #301: the Garderobe hall (main_hall on floor 0) is a muffled-bass pocket behind the wall;
+ * the same 2D zone upstairs is the Berghain dance floor and gets the full mix via ZONE_MIX. */
+const GARDEROBE_MIX: Mix = { cutoff: 750, volume: 0.8, warm: 0, verb: 0.5, groove: 'half' };
 
 const MUFFLED: Mix = { cutoff: 220, volume: 0.9, warm: 0 };
 
@@ -35,7 +40,11 @@ export function startAudio(): void {
   let fallback = 0;
   // True while the K-hole holds you (#231): zone mixes stay the tunnel muffle until khоle:out.
   let inKhole = false;
-  const mixNow = (): Mix => (inKhole ? KHOLE_MIX : ZONE_MIX[state.zone]);
+  const mixNow = (): Mix => {
+    if (inKhole) return KHOLE_MIX;
+    if (state.zone === 'main_hall' && state.floor === 0) return GARDEROBE_MIX;
+    return ZONE_MIX[state.zone];
+  };
   // Ear cues: track fragment spots from the start, so the world's game:start positions aren't missed.
   const cues = new Cues();
   bus.on('fragment:spot', ({ id, x, z, floor }) => cues.spot(id, x, z, floor));
@@ -62,7 +71,7 @@ export function startAudio(): void {
         setTimeout(() => bus.emit('beat', { n, time }), Math.max(0, delayMs));
       };
       // Intro: the kick through a concrete wall until the horse lands.
-      m.setMix(state.started ? ZONE_MIX[state.zone] : MUFFLED);
+      m.setMix(state.started ? mixNow() : MUFFLED);
       m.start();
       cues.attach(m.ctx, m.sfxIn, m.verbIn);
       // If the browser keeps audio suspended, keep a silent beat going and retry on the next real input.
@@ -146,7 +155,11 @@ export function startAudio(): void {
   bus.on('herd:synced', () => music?.sfxGood());
   bus.on('intro:land', () => {
     music?.sfxThud();
-    music?.setMix(ZONE_MIX[state.zone]);
+    music?.setMix(mixNow());
+  });
+  // #301: the mix also follows the floor (Garderobe downstairs vs the dance floor up).
+  bus.on('player:floor', () => {
+    if (!state.ending) music?.setMix(mixNow());
   });
   bus.on('player:caught', () => {
     music?.sfxSiren();
@@ -195,7 +208,7 @@ export function startAudio(): void {
   bus.on('khole:out', () => {
     inKhole = false;
     music?.sfxKholeOut();
-    if (!state.ending) music?.setMix(ZONE_MIX[state.zone]);
+    if (!state.ending) music?.setMix(mixNow());
   });
   bus.on('guide:nudge', () => music?.sfxNudge());
   bus.on('ending:show', ({ ending }) => {
