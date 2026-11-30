@@ -15,6 +15,7 @@ import { startHerdRescue } from './quests/herd_rescue';
 import { startToiletPhone } from './quests/toilet_phone';
 import { startPupLeash } from './quests/pup_leash';
 import { startNpcReveals } from './reveals';
+import { startShoveOff } from './quests/shove_off';
 
 const TALK_RANGE = 4.6;
 /** Room the crowd gives a conversation. The camera sits 2.25 m from the face, so this covers the whole line. */
@@ -426,6 +427,7 @@ export class Npcs {
     startToiletPhone(this.root);
     startPupLeash(this.root, this.npcs.find((n) => n.id === 'pup'));
     startNpcReveals();
+    startShoveOff(this.root);
 
     // The crowd fills everything else. Keep clear of NPCs, pickups, doors and the start.
     const avoid: Spot[] = this.npcs.map((n) => ({ x: n.pos.x, z: n.pos.z, r: n.id === 'herd' ? 3.4 : n.id === 'leather_choir' ? 3 : 1.6 }));

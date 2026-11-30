@@ -63,6 +63,7 @@ interface Guard {
   shoveVx: number;
   shoveVz: number;
   stumbleLeft: number;
+  torchLostLeft: number;
   shoveCooldownUntil: number;
   phase: number;
   lookPhase: number;
@@ -88,6 +89,7 @@ export class Patrols {
   private floor1Walls: Collider[] = [];
   /** Floor-1 Panorama solid colliders (`#` walls and `B` bar counter) so gallery guards never clip them (#290). */
   private floor1Colliders: Collider[] = [];
+  private flyingTorches: { mesh: THREE.Mesh; x: number; y: number; z: number; dirX: number; dirZ: number; age: number }[] = [];
 
   constructor(level: BuiltLevel, routes: [number, number][][]) {
     this.root.userData.painterlyRole = 'character';
@@ -165,6 +167,7 @@ export class Patrols {
         shoveVx: 0,
         shoveVz: 0,
         stumbleLeft: 0,
+        torchLostLeft: 0,
         shoveCooldownUntil: -1e9,
         phase: 0,
         lookPhase: 0,
@@ -177,6 +180,7 @@ export class Patrols {
     this.beams = cone;
     bus.on('selfie:flash', ({ x, z }) => this.alert(x, z));
     bus.on('player:stomp', ({ x, z }) => this.onStomp(x, z));
+    bus.on('player:buck', (d) => this.onBuck(d));
     bus.on('game:finale', () => {
       this.finale = true;
       this.beams.color.set(0xff3030);
@@ -215,6 +219,27 @@ export class Patrols {
     const sight = SIGHT * (this.finale ? FINALE_SIGHT : 1) * (inSun ? SUN_SIGHT_MULT : 1);
     let worst = 0;
 
+    // Update spinning disarmed torches (#239).
+    for (let i = this.flyingTorches.length - 1; i >= 0; i--) {
+      const ft = this.flyingTorches[i];
+      ft.age += dt;
+      const k = ft.age / 0.85;
+      if (k >= 1) {
+        this.root.remove(ft.mesh);
+        ft.mesh.geometry.dispose();
+        (ft.mesh.material as THREE.Material).dispose();
+        this.flyingTorches.splice(i, 1);
+        continue;
+      }
+      ft.mesh.position.set(
+        ft.x + ft.dirX * k * 4.5,
+        Math.max(ft.y - 1.27, ft.y + Math.sin(k * Math.PI) * 1.4 - k * 1.25),
+        ft.z + ft.dirZ * k * 4.5,
+      );
+      ft.mesh.rotation.x += dt * 24;
+      ft.mesh.rotation.z += dt * 18;
+    }
+
     for (const g of this.guards) {
       const p = g.obj.position;
       const prevX = p.x;
@@ -229,23 +254,38 @@ export class Patrols {
         resolveCircle(g.floor === 0 ? this.level.colliders : this.floor1Colliders, p, 0.35);
       }
 
-      if (g.stumbleLeft > 0) {
-        g.stumbleLeft = Math.max(0, g.stumbleLeft - dt);
+      const wasStunned = g.stumbleLeft > 0 || g.torchLostLeft > 0;
+      if (g.stumbleLeft > 0) g.stumbleLeft = Math.max(0, g.stumbleLeft - dt);
+      if (g.torchLostLeft > 0) g.torchLostLeft = Math.max(0, g.torchLostLeft - dt);
+
+      if (g.torchLostLeft > 0 || g.stumbleLeft > 0) {
         g.seen = 0;
         g.spotted = false;
-        g.torch.target.position.set(0, -1.35, 0.7);
-        g.beam.rotation.x = -Math.PI * 0.88;
-        g.beam.position.set(0.25, 0.45, 0.55);
-        g.obj.rotation.y = g.heading + Math.sin(g.stumbleLeft * 14) * 0.16;
-        if (g.stumbleLeft <= 0) {
-          const beamSight = SIGHT * (this.finale ? FINALE_SIGHT : 1);
-          g.torch.target.position.set(0, 0, beamSight);
-          g.beam.rotation.x = -Math.PI / 2 - 0.12;
-          g.beam.position.set(0.25, 1, beamSight / 2 + 0.3);
+        if (g.torchLostLeft > 0) {
+          g.torch.visible = false;
+          g.beam.visible = false;
+          g.heading += dt * 3.4;
+          g.obj.rotation.y = g.heading;
+        } else {
+          g.torch.visible = true;
+          g.beam.visible = true;
+          g.torch.target.position.set(0, -1.35, 0.7);
+          g.beam.rotation.x = -Math.PI * 0.88;
+          g.beam.position.set(0.25, 0.45, 0.55);
+          g.obj.rotation.y = g.heading + Math.sin(g.stumbleLeft * 14) * 0.16;
         }
         const moveSpeed = dt > 1e-4 ? Math.hypot(p.x - prevX, p.z - prevZ) / dt : 0;
         this.animateGuard(g, moveSpeed, dt, true);
         continue;
+      }
+
+      if (wasStunned) {
+        const beamSight = SIGHT * (this.finale ? FINALE_SIGHT : 1);
+        g.torch.visible = true;
+        g.beam.visible = true;
+        g.torch.target.position.set(0, 0, beamSight);
+        g.beam.rotation.x = -Math.PI / 2 - 0.12;
+        g.beam.position.set(0.25, 1, beamSight / 2 + 0.3);
       }
 
       const canSee = !ignore && sameFloor && this.sees(g, player);
@@ -337,7 +377,7 @@ export class Patrols {
 
       const toPlayerAngle = Math.atan2(px - gx, pz - gz);
       const off = Math.abs(Math.atan2(Math.sin(toPlayerAngle - g.heading), Math.cos(toPlayerAngle - g.heading)));
-      const inLight = g.stumbleLeft <= 0 && d <= sight && off <= SIGHT_ANGLE;
+      const inLight = g.stumbleLeft <= 0 && g.torchLostLeft <= 0 && d <= sight && off <= SIGHT_ANGLE;
 
       if (inLight) {
         if (this.grace <= 0) {
@@ -367,6 +407,41 @@ export class Patrols {
     if (shovedAny) {
       bus.emit('ui:say', { key: `story:patrol.shoved.${this.shoveLine++ % SHOVE_LINES}`, seconds: 4 });
     }
+  }
+
+  /** Buck disarm (#239): guards within 2.5 m behind the horse lose their torch for 3 s. */
+  private onBuck(d: { x: number; z: number; heading: number; floor: number }): void {
+    if (!state.started || state.ending) return;
+    const backX = -Math.sin(d.heading);
+    const backZ = -Math.cos(d.heading);
+    let disarmed = false;
+    for (const g of this.guards) {
+      if (g.floor !== d.floor) continue;
+      const dx = g.obj.position.x - d.x;
+      const dz = g.obj.position.z - d.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 2.5 || dist < 1e-4) continue;
+      const behindDot = (dx * backX + dz * backZ) / dist;
+      if (behindDot < 0.05) continue;
+      g.torchLostLeft = 3.0;
+      g.seen = 0;
+      g.spotted = false;
+      g.alert = null;
+      g.torch.visible = false;
+      g.beam.visible = false;
+      this.spawnFlyingTorch(g.obj.position.x, g.floor * FLOOR_HEIGHT + 1.35, g.obj.position.z, dx / dist, dz / dist);
+      disarmed = true;
+    }
+    if (disarmed) bus.emit('ui:say', { key: 'story:fight.torch_lost', seconds: 4 });
+  }
+
+  private spawnFlyingTorch(x: number, y: number, z: number, dirX: number, dirZ: number): void {
+    const geo = new THREE.CylinderGeometry(0.04, 0.05, 0.32, 6);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfff1c8 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    this.root.add(mesh);
+    this.flyingTorches.push({ mesh, x, y, z, dirX, dirZ, age: 0 });
   }
 
   private getRig(g: Guard): GuardRig | null {
