@@ -29,7 +29,7 @@ function sockSpots(): { x: number; z: number; floor: number }[] {
   const d = darkroomJson as unknown as DarkroomJson;
   const dark = { x: d.originX + 2 * d.tile + d.tile / 2, z: d.originZ + 1 * d.tile + d.tile / 2 };
   return [
-    { x: hall.x, z: hall.z, floor: 0 },
+    { x: hall.x, z: hall.z + 1.7, floor: 1 },
     { x: gallery.x, z: gallery.z, floor: 1 },
     { x: dark.x, z: dark.z, floor: 0 },
   ];

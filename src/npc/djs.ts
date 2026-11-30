@@ -4,6 +4,7 @@ import { state, cellCenter, FLOOR_HEIGHT } from '../contracts';
 import { placeModel } from '../look/models';
 import { level } from '../data';
 import { animateCharacter, bindRig, type DanceArchetype } from './motion';
+import { danceFloorY } from './dance-floor';
 
 interface DjActor {
   holder: THREE.Group;
@@ -30,12 +31,13 @@ export class Djs {
 
     const booth = level.markers.dj_booth ?? [5, 1];
     const c = cellCenter(booth[0], booth[1]);
+    const boothY = danceFloorY(booth[0], booth[1]);
 
-    // Grounded steel DJ riser behind the Main Hall booth so both headliner and B2B DJs stand solidly at y = 0.35.
+    // Steel riser on the dance floor so both headliner and B2B DJs stand 0.35 m above the deck.
     const riserMat = new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.65, metalness: 0.6 });
     const riser = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 1.15), riserMat);
     riser.name = 'main_dj_riser';
-    riser.position.set(c.x + 0.05, 0.175, c.z - 0.82);
+    riser.position.set(c.x + 0.05, boothY + 0.175, c.z - 0.82);
     this.root.add(riser);
 
     // 1. Main Hall Headliner DJ (Jezz Torrent shirtless leather) behind the Main Hall booth facing +Z.
@@ -44,7 +46,7 @@ export class Djs {
       size: { x: 0.55, y: 1.8, z: 0.35 },
       fallbackColor: 0x5a1e3a,
       x: c.x - 0.65,
-      y: 0.35,
+      y: boothY + 0.35,
       z: c.z - 0.75,
       yaw: 0,
       archetype: 'techno_pump',
@@ -59,7 +61,7 @@ export class Djs {
       size: { x: 0.62, y: 1.95, z: 0.42 },
       fallbackColor: 0x111418,
       x: c.x + 0.75,
-      y: 0.35,
+      y: boothY + 0.35,
       z: c.z - 0.75,
       yaw: 0,
       archetype: 'leather_groove',
