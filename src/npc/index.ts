@@ -14,6 +14,7 @@ import { startGuestList, grantGuestStamp } from './quests/guest_list';
 import { startHerdRescue } from './quests/herd_rescue';
 import { startToiletPhone } from './quests/toilet_phone';
 import { startPupLeash } from './quests/pup_leash';
+import { startNpcReveals } from './reveals';
 
 const TALK_RANGE = 4.6;
 /** Room the crowd gives a conversation. The camera sits 2.25 m from the face, so this covers the whole line. */
@@ -424,6 +425,7 @@ export class Npcs {
     startHerdRescue(this.root, this.npcs.find((n) => n.id === 'herd'));
     startToiletPhone(this.root);
     startPupLeash(this.root, this.npcs.find((n) => n.id === 'pup'));
+    startNpcReveals();
 
     // The crowd fills everything else. Keep clear of NPCs, pickups, doors and the start.
     const avoid: Spot[] = this.npcs.map((n) => ({ x: n.pos.x, z: n.pos.z, r: n.id === 'herd' ? 3.4 : n.id === 'leather_choir' ? 3 : 1.6 }));
@@ -1173,6 +1175,9 @@ export class Npcs {
       this.lastForcedAt = now;
       const key = String(gw.step);
       this.guideNudgeCounts.set(key, (this.guideNudgeCounts.get(key) ?? 0) + 1);
+      if (gw.step !== 'exit') {
+        bus.emit('map:reveal', { id: gw.step, level: gw.nudgeIndex === 0 ? 'area' : 'exact', by: 'guide' });
+      }
       this.startConvo(npc, i, [`story:guide.${gw.step}.${gw.nudgeIndex}`]);
       return;
     }
