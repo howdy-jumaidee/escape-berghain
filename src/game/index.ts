@@ -16,6 +16,7 @@ import {
 import { level, debug } from '../data';
 import { startSave } from './save';
 import { startGuide } from './guide';
+import { startReveals } from './reveals';
 
 const DJ_STOMPS = 8;
 const DJ_RANGE = 4.2;
@@ -40,6 +41,8 @@ let metUnicorn = false;
 export function startGame(): void {
   // Save & continue (#215): autosave the run on progress, clear it on endings and fresh starts.
   startSave();
+  // Map reveals (#285): sole owner of state.reveals.
+  startReveals();
   // Guide nudges (#227): per-step stuck timer dispatches nearby regulars to point the way.
   startGuide();
 
