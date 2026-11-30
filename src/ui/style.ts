@@ -252,9 +252,11 @@ export const css = /* css */ `
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .eb-touch.off { display: none; }
 .eb-ui.talking .eb-stick, .eb-ui.talking .eb-pad, .eb-ui.talking .eb-top-tools { display: none; }
-.eb-leave { display: none; position: absolute; top: max(var(--s-3), env(safe-area-inset-top));
+/* #313: .eb-tpill { all: unset } would otherwise reset these at equal specificity, so the Leave
+   pill needs the higher-specificity .eb-tpill.eb-leave selector to stay hidden outside conversations. */
+.eb-tpill.eb-leave { display: none; position: absolute; top: max(var(--s-3), env(safe-area-inset-top));
   right: max(var(--s-4), env(safe-area-inset-right)); pointer-events: auto; }
-.eb-ui.talking .eb-leave { display: inline-flex; }
+.eb-ui.talking .eb-tpill.eb-leave { display: inline-flex; }
 
 .eb-stick { position: absolute; left: max(var(--s-5), env(safe-area-inset-left));
   bottom: max(var(--s-4), env(safe-area-inset-bottom));
@@ -288,6 +290,34 @@ export const css = /* css */ `
   -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
   font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-2); text-shadow: var(--legible); }
 .eb-tpill.active, .eb-tpill.down { border-color: var(--text-1); color: #fff; background: rgba(236, 236, 236, 0.18); }
+
+/* #313: the single ⋯ menu button on touch, same 34 px glass as the M map button, with a dropdown list. */
+.eb-menu-btn { all: unset; box-sizing: border-box; pointer-events: auto; cursor: pointer; touch-action: none;
+  width: 34px; height: 34px; border-radius: 6px; display: grid; place-items: center;
+  background: rgba(20, 20, 24, 0.42); border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+  font: 400 var(--t-xs)/1 var(--mono); color: var(--text-2); text-shadow: var(--legible);
+  opacity: 0.65; transition: opacity 0.2s, border-color 0.2s, color 0.2s, background 0.2s; }
+.eb-menu-btn:hover, .eb-menu-btn.active { opacity: 1; border-color: var(--text-1); color: #fff; background: rgba(236, 236, 236, 0.16); }
+.eb-menu { display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 7;
+  flex-direction: column; gap: 2px; padding: 4px; border-radius: 8px; pointer-events: auto;
+  background: rgba(20, 20, 24, 0.72); border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); }
+.eb-menu.open { display: flex; }
+.eb-menu-item { all: unset; box-sizing: border-box; pointer-events: auto; cursor: pointer; touch-action: none;
+  padding: 9px 12px; min-height: 44px; border-radius: 6px; white-space: nowrap;
+  font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-2); text-shadow: var(--legible); }
+.eb-menu-item:hover, .eb-menu-item.active { color: #fff; background: rgba(236, 236, 236, 0.16); }
+html.eb-muted .eb-menu-item.sound { text-decoration: line-through; opacity: 0.6; }
+
+/* #313: short landscape phones — smaller controls, every tap target still at least 44 px. */
+@media (max-height: 500px) {
+  .eb-stick { width: 96px; height: 96px; }
+  .eb-stick-knob { width: 40px; height: 40px; }
+  .eb-tbtn { width: 46px; height: 46px; }
+  .eb-tbtn.primary { width: 58px; height: 58px; }
+  .eb-ui.touch .eb-help { width: 200px; }
+}
 
 /* Discreet GTA-style radar minimap toggled by a single "M" button in the top-right corner. */
 .eb-map { position: absolute; top: max(var(--s-3), env(safe-area-inset-top));

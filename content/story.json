@@ -244,6 +244,11 @@
       "Space next to someone to talk. Space next to something shiny to grab it.",
       "E to stomp on the beat. Q to look at yourself. V to change view."
     ],
+    "tips_touch": [
+      "Tap the stick to walk. Go slow, you are a horse on drugs.",
+      "Act to talk or grab when the button glows.",
+      "Stomp on the beat. ⋯ for view, sound and fullscreen."
+    ],
     "mission": "Find your 7 memories, then get out the back exit.",
     "mission_done": "That's every memory. The back exit is past the toilets.",
     "find_next": "Find next",
@@ -320,7 +325,10 @@
     "mute": "Mute",
     "fullscreen": "Full",
     "exit_full": "Exit",
-    "leave": "Leave"
+    "leave": "Leave",
+    "menu": "⋯",
+    "menu_label": "Menu",
+    "sound": "Sound"
   },
   "map": {
     "button": "M",
