@@ -12,6 +12,7 @@ import {
   concreteBox,
   mergeNonIndexed,
 } from './architecture';
+import { SMOKE_RAMP, SMOKE_WINGS } from './pano-layout';
 
 export interface Galleries {
   root: THREE.Group;
@@ -85,6 +86,22 @@ const RAMP_LOW_BLOCK: Rect = {
   maxZ: RAMP_TOP_Z + RAMP_LEN * 0.85,
 };
 
+// Phase C smoking-room stair. Same z run as the phase A ramp, so rampYAt applies. Do not edit RAMP_*.
+const SMOKE_MIN_X = SMOKE_RAMP.minX;
+const SMOKE_MAX_X = SMOKE_RAMP.maxX;
+const SMOKE_TOP_Z = SMOKE_RAMP.topZ;
+const SMOKE_BOT_Z = SMOKE_RAMP.botZ;
+const SMOKE_LEN = SMOKE_BOT_Z - SMOKE_TOP_Z;
+const SMOKE_WIDTH = SMOKE_MAX_X - SMOKE_MIN_X;
+const SMOKE_MID_X = (SMOKE_MIN_X + SMOKE_MAX_X) / 2;
+const SMOKE_TONGUE: Rect = { minX: SMOKE_MIN_X, maxX: SMOKE_MAX_X, minZ: SMOKE_TOP_Z - 1.6, maxZ: SMOKE_TOP_Z + SMOKE_LEN * 0.2 };
+const SMOKE_LOW_BLOCK: Rect = {
+  minX: SMOKE_MIN_X,
+  maxX: SMOKE_MAX_X,
+  minZ: SMOKE_TOP_Z + SMOKE_LEN * 0.67,
+  maxZ: SMOKE_TOP_Z + SMOKE_LEN * 0.85,
+};
+
 // West deck split around the stair hole. Mezzanine fills x = 12.5..18 so the lobby roof is a floor.
 const WEST_NORTH: Rect = { minX: 6.5, maxX: 12.5, minZ: 12.0, maxZ: STAIR_MIN_Z };
 const WEST_STAIR_W: Rect = { minX: 6.5, maxX: STAIR_MIN_X, minZ: STAIR_MIN_Z, maxZ: SOUTH_DECK.minZ };
@@ -100,7 +117,7 @@ const WALKABLE: Rect[] = [
   WEST_NORTH, WEST_STAIR_W, WEST_STAIR_E, EAST_DECK,
   SOUTH_W, SOUTH_E, SOUTH_LAND,
   MEZZ, DANCE, CATWALK_WALKABLE,
-  STAIR_TOP_WALKABLE, RAMP_TONGUE,
+  STAIR_TOP_WALKABLE, RAMP_TONGUE, SMOKE_TONGUE,
 ];
 
 const PILLAR_HALF = 1.1; // hall_pillar solid footprint is 2.2 x 2.2 m
@@ -451,6 +468,10 @@ export function buildGalleries(data: LevelData): Galleries {
   steelBoxes.push({ x: RAMP_MIN_X - 0.07, y: rampMidY - 0.16, z: rampMidZ, sx: 0.14, sy: 0.56, sz: rampSlope + 0.2, rx: rampPitch });
   steelBoxes.push({ x: RAMP_MAX_X + 0.07, y: rampMidY - 0.16, z: rampMidZ, sx: 0.14, sy: 0.56, sz: rampSlope + 0.2, rx: rampPitch });
   steelBoxes.push({ x: RAMP_MID_X, y: rampMidY - 0.36, z: rampMidZ, sx: 0.24, sy: 0.42, sz: rampSlope, rx: rampPitch });
+  // Smoking-room stair. +pitch, south end low, same check as the phase A ramp.
+  steelBoxes.push({ x: SMOKE_MIN_X - 0.07, y: rampMidY - 0.16, z: rampMidZ, sx: 0.14, sy: 0.56, sz: rampSlope + 0.2, rx: rampPitch });
+  steelBoxes.push({ x: SMOKE_MAX_X + 0.07, y: rampMidY - 0.16, z: rampMidZ, sx: 0.14, sy: 0.56, sz: rampSlope + 0.2, rx: rampPitch });
+  steelBoxes.push({ x: SMOKE_MID_X, y: rampMidY - 0.36, z: rampMidZ, sx: 0.24, sy: 0.42, sz: rampSlope, rx: rampPitch });
 
   root.add(makeInstancedBoxes(steelBoxes, darkSteelMat, 'gallery_steel_structure'));
 
@@ -485,6 +506,19 @@ export function buildGalleries(data: LevelData): Galleries {
       sz: rampRun + 0.05,
     });
   }
+  const smokeRun = (SMOKE_BOT_Z - rampVisualZ) / RAMP_STEPS;
+  for (let i = 0; i < RAMP_STEPS; i++) {
+    const cz = rampVisualZ + (i + 0.5) * smokeRun;
+    const topY = rampYAt(cz);
+    treads.push({
+      x: SMOKE_MID_X,
+      y: topY - 0.035,
+      z: cz,
+      sx: SMOKE_WIDTH - 0.06,
+      sy: 0.07,
+      sz: smokeRun + 0.05,
+    });
+  }
   root.add(makeInstancedBoxes(treads, treadMat, 'gallery_stair_treads'));
 
   // Subtle steel threshold plate at bottom of stairs so the entry mouth reads clearly on the dark dance floor.
@@ -496,6 +530,18 @@ export function buildGalleries(data: LevelData): Galleries {
   rampPlate.name = 'gallery_ramp_entry';
   rampPlate.position.set(RAMP_MID_X, 0.02, RAMP_BOT_Z + 0.2);
   root.add(rampPlate);
+  const smokePlate = new THREE.Mesh(new THREE.BoxGeometry(SMOKE_WIDTH + 0.28, 0.04, 0.65), nosingMat);
+  smokePlate.name = 'gallery_smoke_ramp_entry';
+  smokePlate.position.set(SMOKE_MID_X, 0.02, SMOKE_BOT_Z + 0.2);
+  root.add(smokePlate);
+  for (const wing of SMOKE_WINGS) {
+    const ww = wing.maxX - wing.minX;
+    const wd = wing.maxZ - wing.minZ;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(ww, 3.2, wd), darkSteelMat);
+    wall.name = 'gallery_smoke_wing';
+    wall.position.set((wing.minX + wing.maxX) / 2, 1.6, (wing.minZ + wing.maxZ) / 2);
+    root.add(wall);
+  }
 
   // 6. Dark steel railings (1.15 m tall: top rail, mid rail, kickplate, instanced vertical balusters).
   const railBars: BoxTransform[] = [];
@@ -576,12 +622,28 @@ export function buildGalleries(data: LevelData): Galleries {
     }
   }
 
+  // Smoking-room stair rails. Same pitch and z as the phase A ramp.
+  for (const sideX of [SMOKE_MIN_X - 0.04, SMOKE_MAX_X + 0.04]) {
+    railBars.push({ x: sideX, y: rampMidY + RAIL_H, z: rampMidZ, sx: 0.06, sy: 0.05, sz: rampSlope + 0.1, rx: rampPitch });
+    railBars.push({ x: sideX, y: rampMidY + RAIL_H * 0.5, z: rampMidZ, sx: 0.04, sy: 0.04, sz: rampSlope + 0.1, rx: rampPitch });
+    const postCount = Math.ceil(SMOKE_LEN / 0.95) + 1;
+    for (let i = 0; i < postCount; i++) {
+      const f = i / (postCount - 1);
+      const pz = SMOKE_TOP_Z + f * SMOKE_LEN;
+      const py = (1 - f) * DECK_Y;
+      const isEnd = i === 0 || i === postCount - 1;
+      const thick = isEnd ? 0.06 : 0.04;
+      balusters.push({ x: sideX, y: py + RAIL_H / 2, z: pz, sx: thick, sy: RAIL_H, sz: thick });
+    }
+  }
+
   root.add(makeInstancedBoxes(railBars, railMat, 'gallery_rail_bars'));
   root.add(makeInstancedBoxes(balusters, railMat, 'gallery_balusters'));
 
   // 7. Elevation & Collision API state.
   let onStairs = false;
   let onRamp = false;
+  let onSmoke = false;
   let lastX = NaN;
   let lastZ = NaN;
 
@@ -591,6 +653,8 @@ export function buildGalleries(data: LevelData): Galleries {
     x >= STAIR_MIN_X - 0.05 && x <= STAIR_MAX_X + 0.05 && z >= STAIR_MIN_Z && z <= STAIR_MAX_Z;
   const rampChute = (x: number, z: number) =>
     x >= RAMP_MIN_X - 0.05 && x <= RAMP_MAX_X + 0.05 && z >= RAMP_TOP_Z && z <= RAMP_BOT_Z;
+  const smokeChute = (x: number, z: number) =>
+    x >= SMOKE_MIN_X - 0.05 && x <= SMOKE_MAX_X + 0.05 && z >= SMOKE_TOP_Z && z <= SMOKE_BOT_Z;
 
   function followStair(x: number, z: number): { floor: number; y: number } | null {
     if (!onStairs) return null;
@@ -628,12 +692,30 @@ export function buildGalleries(data: LevelData): Galleries {
     return null;
   }
 
+  function followSmoke(x: number, z: number): { floor: number; y: number } | null {
+    if (!onSmoke) return null;
+    if (z > SMOKE_BOT_Z) {
+      onSmoke = false;
+      return { floor: 0, y: 0 };
+    }
+    if (z < SMOKE_TOP_Z) {
+      onSmoke = false;
+      return { floor: 1, y: DECK_Y };
+    }
+    if (smokeChute(x, z)) {
+      const ry = rampYAt(z);
+      return { floor: ry >= DECK_Y * 0.5 ? 1 : 0, y: ry };
+    }
+    onSmoke = false;
+    return null;
+  }
+
   function tryEnter(
     inChute: boolean,
     surfaceY: number,
     currentFloor: number,
     currentY: number,
-    flag: 'stair' | 'ramp',
+    flag: 'stair' | 'ramp' | 'smoke',
   ): { floor: number; y: number } | null {
     if (!inChute) return null;
     const midFlight = currentY > 0.3 && currentY < DECK_Y - 0.3;
@@ -641,7 +723,8 @@ export function buildGalleries(data: LevelData): Galleries {
     const fromTop = (currentFloor >= 1 || currentY >= DECK_Y - 0.6) && surfaceY >= DECK_Y - 1.8;
     if (midFlight || fromBottom || fromTop) {
       if (flag === 'stair') onStairs = true;
-      else onRamp = true;
+      else if (flag === 'ramp') onRamp = true;
+      else onSmoke = true;
       return { floor: surfaceY >= DECK_Y * 0.5 ? 1 : 0, y: surfaceY };
     }
     // Under the flight on the ground. A horse already up on the deck must not be dropped through the hole.
@@ -653,16 +736,18 @@ export function buildGalleries(data: LevelData): Galleries {
     if (Number.isFinite(lastX) && Math.hypot(x - lastX, z - lastZ) > 3.0) {
       onStairs = false;
       onRamp = false;
+      onSmoke = false;
     }
     lastX = x;
     lastZ = z;
 
-    const climbed = followStair(x, z) ?? followRamp(x, z);
+    const climbed = followStair(x, z) ?? followRamp(x, z) ?? followSmoke(x, z);
     if (climbed) return climbed;
 
     const entered =
       tryEnter(stairChute(x, z), stairYAt(z), currentFloor, currentY, 'stair') ??
-      tryEnter(rampChute(x, z), rampYAt(z), currentFloor, currentY, 'ramp');
+      tryEnter(rampChute(x, z), rampYAt(z), currentFloor, currentY, 'ramp') ??
+      tryEnter(smokeChute(x, z), rampYAt(z), currentFloor, currentY, 'smoke');
     if (entered) return entered;
 
     // Dance floor is y = 9 even when the query starts at y = 0. World keeps maze walkers down.
@@ -677,9 +762,10 @@ export function buildGalleries(data: LevelData): Galleries {
   }
 
   function resolve(pos: THREE.Vector3, radius: number, currentFloor: number, currentY: number): void {
-    if ((onStairs || onRamp) && Number.isFinite(lastX) && Math.hypot(pos.x - lastX, pos.z - lastZ) > 3.0) {
+    if ((onStairs || onRamp || onSmoke) && Number.isFinite(lastX) && Math.hypot(pos.x - lastX, pos.z - lastZ) > 3.0) {
       onStairs = false;
       onRamp = false;
+      onSmoke = false;
     }
 
     const eroded = WALKABLE.map((r) => ({
@@ -702,6 +788,12 @@ export function buildGalleries(data: LevelData): Galleries {
       else if (pos.z <= RAMP_BOT_Z) pos.x = Math.max(RAMP_MIN_X + radius, Math.min(pos.x, RAMP_MAX_X - radius));
       return;
     }
+    const inSmoke = smokeChute(pos.x, pos.z) || (onSmoke && pos.x >= SMOKE_MIN_X - 1.5 && pos.x <= SMOKE_MAX_X + 1.5);
+    if (onSmoke || (mid && inSmoke && pos.z >= SMOKE_TOP_Z - 0.4 && pos.z <= SMOKE_BOT_Z + 0.4)) {
+      if (pos.z < SMOKE_TOP_Z) clampToUnion(pos, eroded);
+      else if (pos.z <= SMOKE_BOT_Z) pos.x = Math.max(SMOKE_MIN_X + radius, Math.min(pos.x, SMOKE_MAX_X - radius));
+      return;
+    }
 
     if (currentY >= DECK_Y - 0.3 || (currentFloor >= 1 && currentY >= DECK_Y * 0.5)) {
       if (pos.x >= hallMinX - 2 && pos.x <= hallMaxX + 2 && pos.z >= 10 && pos.z <= hallMaxZ + 8) {
@@ -716,6 +808,9 @@ export function buildGalleries(data: LevelData): Galleries {
     if (!stairMouth) pushOutOfRect(pos, radius, STAIR_LOW_BLOCK);
     const rampMouth = pos.x > RAMP_MIN_X && pos.x < RAMP_MAX_X && pos.z > RAMP_LOW_BLOCK.maxZ;
     if (!rampMouth) pushOutOfRect(pos, radius, RAMP_LOW_BLOCK);
+    const smokeMouth = pos.x > SMOKE_MIN_X && pos.x < SMOKE_MAX_X && pos.z > SMOKE_LOW_BLOCK.maxZ;
+    if (!smokeMouth) pushOutOfRect(pos, radius, SMOKE_LOW_BLOCK);
+    for (const wing of SMOKE_WINGS) pushOutOfRect(pos, radius, wing);
   }
 
   return { root, elevationAt, resolve };

@@ -7,6 +7,7 @@ import { bus, state, cellCenter, CELL, FLOOR_HEIGHT } from '../contracts';
 import { placeModel } from '../look/models';
 import { resolveCircle, cellOnDanceFloor, colliderBlocksBody, type BuiltLevel, type Collider } from './level';
 import floor1Json from '../../levels/level1_floor1.json';
+import { alcoveSightWalls } from './pano-layout';
 
 const WALK = 2;
 const RUN = 3.1;
@@ -112,6 +113,11 @@ export class Patrols {
       patrols?: [number, number][][];
     };
     this.buildFloor1Obstacles(floor1Data.grid ?? [], floor1Data.legend ?? {});
+    for (const w of alcoveSightWalls()) {
+      const box: Collider = { ...w, height: 3, enabled: true };
+      this.floor1Walls.push(box);
+      this.floor1Colliders.push(box);
+    }
     const floor1Routes = (floor1Data.patrols ?? []).map((cells) => ({
       floor: 1,
       cells,

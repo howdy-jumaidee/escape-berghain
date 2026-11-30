@@ -1,5 +1,5 @@
 {
-  "_owner": "Emma and Dee. The engine reads CELL = 6 from src/contracts.ts; cellSize below is unused. Cell [col, row] centre is x = col*6+3, z = row*6+3. danceFloor is the turbine hall at y = 9 (read by world and npc, no new ZoneId). Phase A (#298): front door, Kassa, Garderobe with the Säule, one stair up onto that floor. The darkroom maze sits under the dance floor and is entered from the Garderobe. Phase B (#299): layoutB is the washroom, the long white bar, and the mezzanine ice cream. toilet_corridor is two cells. No new ZoneId.",
+  "_owner": "Emma and Dee. The engine reads CELL = 6 from src/contracts.ts; cellSize below is unused. Cell [col, row] centre is x = col*6+3, z = row*6+3. danceFloor is the turbine hall at y = 9 (read by world and npc, no new ZoneId). Phase A (#298): front door, Kassa, Garderobe with the Säule, one stair up onto that floor. The darkroom maze sits under the dance floor and is entered from the Garderobe. Phase B (#299): layoutB is the washroom, the long white bar, and the mezzanine ice cream. toilet_corridor is two cells. Phase C (#300): row 9 col 6 is U, the smoking-room stair down to this floor. No new ZoneId.",
   "cellSize": 4,
   "danceFloor": [[3, 2], [10, 8]],
   "legend": {
@@ -59,7 +59,7 @@
     {"id": "drag_oracle", "cell": [7, 11]},
     {"id": "rubber_knight", "cell": [2, 6]},
     {"id": "old_raver", "cell": [12, 11]},
-    {"id": "glitter_boy", "cell": [9, 8]},
+    {"id": "glitter_boy", "cell": [3, 8]},
     {"id": "darkroom_keeper", "cell": [2, 5]},
     {"id": "lighting_tech", "cell": [8, 3]},
     {"id": "toilet_junkie", "cell": [13, 5]},
@@ -86,7 +86,7 @@
     "#oN.K.M.KSK#..K.#",
     "#ooSM.P.K..#.M..#",
     "#oo.K.P.M..#.K..#",
-    "##U##########G###",
+    "##U###U######G###",
     "#.M..K.M.K.#.K..#",
     "#..K....M....M.E#",
     "##WWWWWWW########"
@@ -115,7 +115,7 @@
     [[7, 4], [10, 4], [10, 6], [7, 6]],
     [[5, 4], [9, 4], [9, 6], [6, 5]],
     [[12, 2], [14, 2], [14, 7], [12, 7]],
-    [[1, 11], [10, 11], [10, 10], [5, 10]],
+    [[1, 11], [10, 11], [8, 11], [1, 11]],
     [[3, 1], [10, 1], [13, 2], [14, 7], [12, 6]]
   ]
 }
