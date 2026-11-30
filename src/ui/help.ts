@@ -56,7 +56,8 @@ export function startHelp(root: HTMLElement): void {
   tab.textContent = t(isTouch ? 'story:help.tab_touch' : 'story:help.tab');
   wrap.appendChild(tab);
 
-  const tips = list('story:help.tips');
+  // #313: touch devices get touch-worded tips.
+  const tips = list(isTouch ? 'story:help.tips_touch' : 'story:help.tips');
   // Daily run (?seed=daily, #308): vague hints that name no fixed spot.
   const daily = new URLSearchParams(location.search).get('seed') === 'daily';
   const hints = list(daily ? 'story:help.hints_daily' : 'story:help.hints');
@@ -136,7 +137,7 @@ export function startHelp(root: HTMLElement): void {
   setOpen(open);
   paint();
 
-  /** Tips done: switch the box to the standing mission view. */
+  /** Tips done: switch the box to the standing mission view. On touch, collapse to the tab (#313). */
   const toMission = () => {
     tipsActive = false;
     window.clearTimeout(tipTimer);
@@ -144,6 +145,7 @@ export function startHelp(root: HTMLElement): void {
     label.textContent = t('story:help.label_mission');
     paint();
     wrap.classList.remove('live');
+    if (isTouch) setOpen(false);
   };
 
   bus.on('intro:land', () => {
