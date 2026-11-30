@@ -41,9 +41,10 @@ const FLOOR1_PICKUPS: { item: ItemId; x: number; z: number }[] = [
   { item: 'bag', x: 62.5, z: 49.5 },
   // South balcony & upstairs Panorama Bar (x: 6.5..65.5, z: 47.5..53.5, stairs land at x=25.5..29.1)
   { item: 'bag', x: 20.0, z: 50.5 },
-  { item: 'mate', x: 33.0, z: 50.5 },
-  { item: 'bag', x: 46.0, z: 51.0 },
-  { item: 'mate', x: 56.0, z: 50.5 },
+  // Clear of the phase C washroom (x 26.6–35.2, z 50.2–53.3), smoking room, and alcoves.
+  { item: 'mate', x: 30.4, z: 49.15 },
+  { item: 'bag', x: 44.8, z: 49.15 },
+  { item: 'mate', x: 57.1, z: 49.15 },
 ];
 
 interface Pickup {

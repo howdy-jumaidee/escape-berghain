@@ -562,10 +562,19 @@ export interface ToiletLayout {
   maxX: number;
   minZ: number;
   maxZ: number;
+  /** East door (the ground washroom). Ignored when `door` is `north`. */
   doorZ0: number;
   doorZ1: number;
   stall: Aabb;
   trough: Aabb;
+  /** Default `east`, the ground washroom. `north` opens doorX0–doorX1 in the minZ wall. */
+  door?: 'east' | 'north';
+  doorX0?: number;
+  doorX1?: number;
+  /** Stall bays along the stall rect. Default 6. */
+  stalls?: number;
+  /** Mirror strip over the trough. The ground washroom leaves this off. */
+  mirrors?: boolean;
 }
 
 export interface SolidBox {
@@ -581,8 +590,9 @@ const TOILET_WALL = 0.18;
 const TOILET_WALL_H = 3.5;
 
 /**
- * Narrow unisex washroom: six stall doors on the north side, a steel trough on the south,
- * one east door. The returned boxes are the colliders. Same numbers as the meshes.
+ * Narrow unisex washroom. Ground call: stalls on the north, trough on the south, east door, no mirrors.
+ * `door: 'north'` puts the opening in the minZ wall (doorX0–doorX1) and closes the east wall.
+ * The returned boxes are the colliders. Same numbers as the meshes. Floor is y = 0; the caller lifts the group.
  */
 export function buildToiletWashroom(spec: ToiletLayout): { group: THREE.Group; boxes: SolidBox[] } {
   const g = new THREE.Group();
@@ -600,27 +610,41 @@ export function buildToiletWashroom(spec: ToiletLayout): { group: THREE.Group; b
   };
 
   const { minX, maxX, minZ, maxZ, doorZ0, doorZ1 } = spec;
-  add(minX, maxX, minZ, minZ + TOILET_WALL, TOILET_WALL_H, tile, 'toilet_wall_n');
-  add(minX, maxX, maxZ - TOILET_WALL, maxZ, TOILET_WALL_H, tile, 'toilet_wall_s');
-  add(minX, minX + TOILET_WALL, minZ, maxZ, TOILET_WALL_H, tile, 'toilet_wall_w');
-  add(maxX - TOILET_WALL, maxX, minZ, doorZ0, TOILET_WALL_H, tile, 'toilet_wall_e_n');
-  add(maxX - TOILET_WALL, maxX, doorZ1, maxZ, TOILET_WALL_H, tile, 'toilet_wall_e_s');
+  if (spec.door === 'north') {
+    const x0 = spec.doorX0 ?? minX;
+    const x1 = spec.doorX1 ?? maxX;
+    add(minX, x0, minZ, minZ + TOILET_WALL, TOILET_WALL_H, tile, 'toilet_wall_n_w');
+    add(x1, maxX, minZ, minZ + TOILET_WALL, TOILET_WALL_H, tile, 'toilet_wall_n_e');
+    add(minX, maxX, maxZ - TOILET_WALL, maxZ, TOILET_WALL_H, tile, 'toilet_wall_s');
+    add(minX, minX + TOILET_WALL, minZ, maxZ, TOILET_WALL_H, tile, 'toilet_wall_w');
+    add(maxX - TOILET_WALL, maxX, minZ, maxZ, TOILET_WALL_H, tile, 'toilet_wall_e');
+  } else {
+    add(minX, maxX, minZ, minZ + TOILET_WALL, TOILET_WALL_H, tile, 'toilet_wall_n');
+    add(minX, maxX, maxZ - TOILET_WALL, maxZ, TOILET_WALL_H, tile, 'toilet_wall_s');
+    add(minX, minX + TOILET_WALL, minZ, maxZ, TOILET_WALL_H, tile, 'toilet_wall_w');
+    add(maxX - TOILET_WALL, maxX, minZ, doorZ0, TOILET_WALL_H, tile, 'toilet_wall_e_n');
+    add(maxX - TOILET_WALL, maxX, doorZ1, maxZ, TOILET_WALL_H, tile, 'toilet_wall_e_s');
+  }
 
   const st = spec.stall;
   add(st.minX, st.maxX, st.minZ, st.maxZ, 2.15, tile, 'toilet_stalls');
-  const stalls = 6;
+  const stalls = spec.stalls ?? 6;
   const stallW = (st.maxX - st.minX) / stalls;
+  // Doors sit on the corridor face. A north stall (ground washroom) faces +z. A south stall faces −z.
+  const stallOnSouth = (st.minZ + st.maxZ) / 2 > (minZ + maxZ) / 2;
+  const faceZ = stallOnSouth ? st.minZ + 0.05 : st.maxZ - 0.05;
+  const handleZ = stallOnSouth ? faceZ - 0.06 : faceZ + 0.06;
   for (let i = 0; i <= stalls; i++) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.02, 0.08), darkSteel);
-    post.position.set(st.minX + i * stallW, 1.05, st.maxZ - 0.05);
+    post.position.set(st.minX + i * stallW, 1.05, faceZ);
     g.add(post);
   }
   for (let i = 0; i < stalls; i++) {
     const cx = st.minX + (i + 0.5) * stallW;
     const door = new THREE.Mesh(new THREE.BoxGeometry(stallW - 0.16, 1.88, 0.05), doorPanel);
-    door.position.set(cx, 1.02, st.maxZ - 0.05);
+    door.position.set(cx, 1.02, faceZ);
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.04), chrome);
-    handle.position.set(cx + stallW * 0.28, 1.0, st.maxZ + 0.01);
+    handle.position.set(cx + stallW * 0.28, 1.0, handleZ);
     g.add(door, handle);
   }
 
@@ -632,6 +656,28 @@ export function buildToiletWashroom(spec: ToiletLayout): { group: THREE.Group; b
   );
   water.position.set((tr.minX + tr.maxX) / 2, 0.8, (tr.minZ + tr.maxZ) / 2);
   g.add(water);
+
+  if (spec.mirrors) {
+    // A wide trough sits on the north or south wall. A narrow one sits on the east or west.
+    // The glass faces into the room. Ground washroom trough is wide and south, so it stays put.
+    const spanX = tr.maxX - tr.minX;
+    const spanZ = tr.maxZ - tr.minZ;
+    const glass = new THREE.Mesh(
+      new THREE.PlaneGeometry(Math.max(0.4, (spanX >= spanZ ? spanX : spanZ) - 0.24), 0.62),
+      new THREE.MeshStandardMaterial({ color: 0xd5dde6, metalness: 0.9, roughness: 0.1 }),
+    );
+    glass.name = 'toilet_mirror';
+    if (spanX >= spanZ) {
+      const south = (tr.minZ + tr.maxZ) / 2 > (minZ + maxZ) / 2;
+      glass.position.set((tr.minX + tr.maxX) / 2, 1.58, south ? tr.minZ + 0.02 : tr.maxZ - 0.02);
+      if (south) glass.rotation.y = Math.PI;
+    } else {
+      const east = (tr.minX + tr.maxX) / 2 > (minX + maxX) / 2;
+      glass.position.set(east ? tr.minX + 0.02 : tr.maxX - 0.02, 1.58, (tr.minZ + tr.maxZ) / 2);
+      glass.rotation.y = east ? -Math.PI / 2 : Math.PI / 2;
+    }
+    g.add(glass);
+  }
 
   const ceil = new THREE.Mesh(
     new THREE.BoxGeometry(maxX - minX, 0.08, maxZ - minZ),

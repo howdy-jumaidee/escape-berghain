@@ -1,9 +1,11 @@
 {
   "_owner": "emma",
+  "_note": "Phase C (#300): W windows on the smoking room, O the lounge overlook, # the alcove back. Patrol stops at [3, 8] so it does not walk the washroom.",
   "cellSize": 6,
   "legend": {
     "#": "pano_wall",
     "W": "pano_window",
+    "O": "pano_overlook",
     "B": "pano_bar",
     ".": "open"
   },
@@ -16,13 +18,13 @@
     ".................",
     ".................",
     ".................",
-    "......##W#B......",
+    "......WWO#B......",
     ".................",
     ".................",
     ".................",
     "................."
   ],
   "patrols": [
-    [[1, 8], [5, 8], [1, 8], [1, 4], [10, 4], [10, 7], [10, 4], [1, 4]]
+    [[1, 8], [3, 8], [1, 8], [1, 4], [10, 4], [10, 7], [10, 4], [1, 4]]
   ]
 }
