@@ -327,6 +327,14 @@ export class Techno {
     if (mix.groove) this.groove = mix.groove;
   }
 
+  /** #324: music and sfx volume from the settings panel, 0..1 each. */
+  setVolumes(musicVol: number, sfxVol: number): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.music.gain.setTargetAtTime(Math.min(1, Math.max(0, musicVol)), t, 0.05);
+    this.sfx.gain.setTargetAtTime(0.8 * Math.min(1, Math.max(0, sfxVol)), t, 0.05);
+  }
+
   /** The sound effect bus (dry, past the wall filter) and the reverb send. For the ear cues in cues.ts. */
   get sfxIn(): AudioNode {
     return this.sfx;

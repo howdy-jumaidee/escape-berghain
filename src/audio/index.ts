@@ -130,6 +130,8 @@ export function startAudio(): void {
     if (!state.ending) music?.setMix(mixNow());
     if (state.started && !state.ending) music?.sfxZone();
   });
+  // #324: music and sfx volume sliders from the settings panel.
+  bus.on('settings:changed', ({ music: mv, sfx: sv }) => music?.setVolumes(mv / 100, sv / 100));
   bus.on('trip:changed', ({ trip }) => music?.setTrip(trip / TRIP_MAX, state.brainFreezeActive));
 
   bus.on('player:step', () => music?.sfxStep());

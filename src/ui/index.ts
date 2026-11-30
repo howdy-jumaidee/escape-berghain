@@ -10,6 +10,7 @@ import { startHelp } from './help';
 import { startMap } from './map';
 import { startTouch } from './touch';
 import { startSpeedrun, addDailyButton, runFlags } from './speedrun';
+import { startSettings } from './settings';
 import { headRow } from './hud';
 import { readTitleSave, hasSaveProgress, clearTitleSave, type TitleSave } from './save';
 
@@ -240,6 +241,7 @@ export function startUi(): void {
   startMap(root);
   startTouch(root);
   startSpeedrun(root);
+  startSettings(root);
 
   // Tap to advance face-to-face dialogue on phones (answers have their own click handlers).
   talk.addEventListener('click', (e) => {
