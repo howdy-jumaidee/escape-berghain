@@ -1,5 +1,5 @@
 {
-  "_owner": "Dee. The darkroom maze under the dance floor, entered from the Garderobe through the door cell [2, 5] in level1.json. Each character is a 3 m tile. Tile [col, row] covers x = originX + col*3 .. +3, z = originZ + row*3 .. +3. The west edge lines up with dance-floor column 3 (x = 18). Shifter walls 'a' stand up in phase A, 'b' in phase B; the phase flips every 4 beats.",
+  "_owner": "Dee. The darkroom maze under the dance floor. Each character is a 3 m tile. Tile [col, row] covers x = originX + col*3 .. +3, z = originZ + row*3 .. +3. The west edge lines up with dance-floor column 3 (x = 18). The first '<' (row 7) is the Garderobe door. The second '<' (row 11) is the speaker-stack door beside the stair up toward Panorama. Shifter walls 'a' stand up in phase A, 'b' in phase B; the phase flips every 4 beats.",
   "originX": 18,
   "originZ": 12,
   "tile": 3,
@@ -36,7 +36,7 @@
     "###.#.#.###.###.#",
     "#.#.#.#.#...#...#",
     "#.#.#.#.#######.#",
-    "#.#...#3...4a...#",
+    "<.#...#3...4a...#",
     "#.#.#######.#.###",
     "#....a....#.b...#",
     "#################"

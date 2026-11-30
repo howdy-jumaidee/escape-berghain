@@ -1,14 +1,20 @@
 // Side quest #238 (part 1): dirty toilet phone.
-// Talk to toilet_junkie -> pick up plunger in toilet corridor -> tap Space on the beat 4 times in a row
-// at toilet cubicle [13, 5] (works on keyboard and mobile touch via player:grab + BeatCounter) ->
-// return phone to toilet_junkie for +1 horse head (heads:claim) and shortcut gate opening (quest:done -> world).
+// Talk to toilet_junkie -> pick up the plunger -> tap Space on the beat 4 times in a row
+// at the east stall (works on keyboard and mobile touch via player:grab + BeatCounter) ->
+// return the phone to toilet_junkie for +1 horse head (heads:claim) and the shortcut gate (quest:done -> world).
+// Spots come from layoutB.toilet in levels/level1.json so they stay on the two-cell washroom.
 import * as THREE from 'three';
 import { BeatCounter, bus, cellCenter, state } from '../../contracts';
+import { level } from '../../data';
 
-const PLUNGER_CELL: [number, number] = [12, 8];
-/** Real toilet cubicle T in levels/level1.json (cubicles are [12,5], [13,5], [15,5]). */
-const CUBICLE_CELL: [number, number] = [13, 5];
-const JUNKIE_CELL: [number, number] = [14, 6];
+interface ToiletSpots {
+  plunger?: [number, number];
+  fishing?: [number, number];
+}
+const spots = (level as { layoutB?: { toilet?: ToiletSpots } }).layoutB?.toilet;
+const PLUNGER_AT: [number, number] = spots?.plunger ?? [76.9, 34.45];
+const FISHING_AT: [number, number] = spots?.fishing ?? [82.72, 32.32];
+const JUNKIE_CELL: [number, number] = level.npcs.find((n) => n.id === 'toilet_junkie')?.cell ?? [13, 5];
 const FISHING_BEATS = 4;
 const CUBICLE_RANGE = 2.6;
 
@@ -19,13 +25,17 @@ export function startToiletPhone(root: THREE.Group): void {
   const counter = new BeatCounter(180);
   let streak = 0;
 
-  const plungerPos = cellCenter(PLUNGER_CELL[0], PLUNGER_CELL[1]);
-  const cubiclePos = cellCenter(CUBICLE_CELL[0], CUBICLE_CELL[1]);
+  const cubiclePos = { x: FISHING_AT[0], z: FISHING_AT[1] };
   const junkiePos = cellCenter(JUNKIE_CELL[0], JUNKIE_CELL[1]);
+  const junkieNudge = (level as { layoutB?: { nudges?: Record<string, [number, number]> } }).layoutB?.nudges?.toilet_junkie;
+  if (junkieNudge) {
+    junkiePos.x += junkieNudge[0];
+    junkiePos.z += junkieNudge[1];
+  }
 
-  // Visible plunger leaning against the toilet corridor wall.
+  // Plunger in the corridor, clear of both regulars.
   const plunger = new THREE.Group();
-  plunger.position.set(plungerPos.x - 1.6, 0, plungerPos.z + 1.6);
+  plunger.position.set(PLUNGER_AT[0], 0, PLUNGER_AT[1]);
   const handle = new THREE.Mesh(
     new THREE.CylinderGeometry(0.025, 0.025, 0.85, 6),
     new THREE.MeshStandardMaterial({ color: 0xb88b58, roughness: 0.8 }),
@@ -41,12 +51,12 @@ export function startToiletPhone(root: THREE.Group): void {
   plunger.visible = stage !== 'done';
   root.add(plunger);
 
-  // Faint cyan screen glint at the front of cubicle [13, 5] while the player holds the plunger.
+  // Faint cyan screen glint at the east stall door while the player holds the plunger.
   const phoneGlint = new THREE.Mesh(
     new THREE.BoxGeometry(0.14, 0.03, 0.22),
     new THREE.MeshBasicMaterial({ color: 0x7ceeff, transparent: true, opacity: 0.85 }),
   );
-  phoneGlint.position.set(cubiclePos.x, 0.35, cubiclePos.z + 0.85);
+  phoneGlint.position.set(cubiclePos.x, 0.35, cubiclePos.z);
   phoneGlint.visible = false;
   root.add(phoneGlint);
 
@@ -103,7 +113,7 @@ export function startToiletPhone(root: THREE.Group): void {
       return;
     }
 
-    // Tap Space (player:grab) on the beat 4 times in a row at cubicle [13, 5] — works on desktop & mobile touch.
+    // Tap Space (player:grab) on the beat 4 times in a row at the east stall. Works on desktop and mobile touch.
     if (stage === 'have_plunger' && Math.hypot(x - cubiclePos.x, z - cubiclePos.z) < CUBICLE_RANGE) {
       const count = counter.stomp(performance.now());
       if (count === 0) {

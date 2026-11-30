@@ -198,7 +198,11 @@ export class Crowd {
       // Stair mouth through the landing, and the south ramp. main_hall packs 6 people
       // into a cell, which shoves the horse off the 3.6 m flight and into the west wall.
       (x > 7.6 && x < 12.6 && z > 33.5 && z < 52.5) ||
-      (x > 12.8 && x < 17.6 && z > 52.8 && z < 68.2);
+      (x > 12.8 && x < 17.6 && z > 52.8 && z < 68.2) ||
+      // Two-cell washroom, the long bar, and the speaker in front of the second darkroom door.
+      (x > 72.1 && x < 83.9 && z > 30.1 && z < 35.9) ||
+      (x > 35.8 && x < 48.2 && z > 12.4 && z < 13.9) ||
+      (x > 15.4 && x < 17.9 && z > 46.6 && z < 49.2);
 
     const density = { ...DEFAULT_DENSITY, ...(level.crowd ?? {}) };
     level.grid.forEach((line, row) => {
@@ -223,52 +227,23 @@ export class Crowd {
       });
     });
 
-    // Overcrowded Berghain toilets: a dense, buzzing multi-row staggered queue along the cubicles
-    // plus tight social clusters around toilet_corridor, while keeping squeezable paths clear.
-    const q = level.zones.toilet_corridor;
-    if (q) {
-      const xMin = (q[0][0] + 1) * CELL + 0.85; // col 12 left edge (~72.85)
-      const zCubicleFront = q[0][1] * CELL + CELL - 1.55; // row 5 south edge (~34.45)
-
-      // 3-row staggered queue in front of cubicles [12,5] & [13,5] (~28-32 people), plus right-cubicle queue (~6-7 people).
-      const rows = [
-        { z: zCubicleFront, x0: xMin, x1: xMin + 12.1, step: 0.98 },
-        { z: zCubicleFront + 1.08, x0: xMin + 0.45, x1: xMin + 12.2, step: 1.02 },
-        { z: zCubicleFront + 2.15, x0: xMin + 0.2, x1: xMin + 12.2, step: 1.12 },
-      ];
-      for (const rowSpec of rows) {
-        for (let x = rowSpec.x0; x <= rowSpec.x1; x += rowSpec.step) {
-          const qx = x + (rand() - 0.5) * 0.26;
-          const qz = rowSpec.z + (rand() - 0.5) * 0.28;
+    // Queue for the two-cell washroom. The line starts clear of the east door
+    // (the old bar-doorway gap is x 85.8–88.2) and spills south into the hallway.
+    const toilet = (level as { layoutB?: { toilet?: { maxX: number; maxZ: number; doorZ0: number; doorZ1: number } } }).layoutB?.toilet;
+    if (toilet) {
+      const zDoor = (toilet.doorZ0 + toilet.doorZ1) / 2;
+      for (let x = toilet.maxX + 2.3; x <= toilet.maxX + 6.2; x += 0.95) {
+        const qx = x + (rand() - 0.5) * 0.16;
+        const qz = zDoor + (rand() - 0.5) * 0.18;
+        if (!floorSpotBlocked(qx, qz)) add(qx, qz, true);
+      }
+      for (let i = 0; i < 3; i++) {
+        const z = toilet.maxZ + 0.75 + i * 1.15;
+        for (let x = toilet.maxX + 0.4; x <= toilet.maxX + 6.6; x += 1.05) {
+          if (rand() < 0.12) continue;
+          const qx = x + (rand() - 0.5) * 0.18;
+          const qz = z + (rand() - 0.5) * 0.16;
           if (!floorSpotBlocked(qx, qz)) add(qx, qz, true);
-        }
-      }
-      // Right cubicle [15,5] mini-queue past the bar doorway.
-      for (let x = 89.2; x <= 95.0; x += 1.08) {
-        const qx = x + (rand() - 0.5) * 0.2;
-        const qz = zCubicleFront + (rand() - 0.5) * 0.24;
-        if (!floorSpotBlocked(qx, qz)) add(qx, qz, true);
-      }
-      for (let x = 89.7; x <= 94.6; x += 1.35) {
-        const qx = x + (rand() - 0.5) * 0.22;
-        const qz = zCubicleFront + 1.05 + (rand() - 0.5) * 0.24;
-        if (!floorSpotBlocked(qx, qz)) add(qx, qz, true);
-      }
-
-      // Extra buzzing clusters hanging out & chatting in the green toilet light.
-      const clusters: [number, number, number, number, number][] = [
-        [79.2, 85.0, 39.2, 46.8, 1.45],
-        [89.2, 94.8, 41.5, 49.4, 1.55],
-        [73.2, 77.6, 43.2, 51.0, 1.55],
-      ];
-      for (const [cx0, cx1, cz0, cz1, step] of clusters) {
-        for (let z = cz0; z <= cz1; z += step) {
-          for (let x = cx0; x <= cx1; x += step) {
-            if (rand() < 0.24) continue;
-            const px = x + (rand() - 0.5) * 0.45;
-            const pz = z + (rand() - 0.5) * 0.45;
-            if (!floorSpotBlocked(px, pz)) add(px, pz, false);
-          }
         }
       }
     }
@@ -292,7 +267,9 @@ export class Crowd {
       (x > 8.2 && x < 12.0 && z > 36.4 && z < 50.9) ||
       (x > 13.0 && x < 17.4 && z > 53.2 && z < 67.6) ||
       (x - 33) ** 2 + (z - 51.3) ** 2 < 1.85 ** 2 ||
-      (x > 60.2 && z > 51.9);
+      (x > 60.2 && z > 51.9) ||
+      // Ice cream horse on the catwalk, cell [2, 4].
+      (x > 13.4 && x < 16.6 && z > 25.6 && z < 28.6);
     const column = (x: number, z0: number, z1: number) => {
       for (let z = z0; z <= z1; z += 2.6) if (!deckBlocked(x, z)) add(x, z, false, GALLERY_Y);
     };
