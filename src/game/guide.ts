@@ -1,6 +1,6 @@
 // Guide nudges (issue #227): per-step stuck timer that dispatches a nearby regular to point the way.
 // Owned by src/game/. Emits `guide:nudge` on the bus; src/npc/ handles walking the regular over.
-import { bus, state, type FragmentId } from '../contracts';
+import { bus, state, MEMORIES, MEMORY_ORDER, type FragmentId } from '../contracts';
 
 /** Step 1 (glasses): quick first nudge so new players get an early win. */
 const STEP_1_FIRST_MS = 60_000;
@@ -19,8 +19,8 @@ const DARKROOM_MIN_X = 102;
 const TICK_MS = 1000;
 
 function currentStep(): FragmentId | 'exit' {
-  if (state.finale || state.fragments.length >= 5) return 'exit';
-  for (const id of [1, 2, 3, 4, 5] as const) {
+  if (state.finale || state.fragments.length >= MEMORIES) return 'exit';
+  for (const id of MEMORY_ORDER) {
     if (!state.fragments.includes(id)) return id;
   }
   return 'exit';

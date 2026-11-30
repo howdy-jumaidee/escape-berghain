@@ -1,9 +1,9 @@
 // NPCs: the crowd, the named weirdos, dialogue from content/npcs.json, the riddle horse, the herd, the spirit guide.
 // Issues #14, #15, #16. Model names: npc_<id>.glb in public/models/, e.g. npc_patrick.glb. Missing models are grey boxes.
 import * as THREE from 'three';
-import { bus, state, cellCenter, CELL, FLOOR_HEIGHT, BeatCounter, lock, unlock, type FragmentId, type NpcId, type TextKey, type ZoneId } from '../contracts';
+import { bus, state, cellCenter, CELL, FLOOR_HEIGHT, MEMORY_ORDER, BeatCounter, lock, unlock, type FragmentId, type NpcId, type TextKey, type ZoneId } from '../contracts';
 import { placeModel, loadModel } from '../look/models';
-import { level, npcText } from '../data';
+import { level, npcText, story } from '../data';
 import { Crowd, type Spot } from './crowd';
 import { startMateRun } from './quests/mate_run';
 import { Djs } from './djs';
@@ -309,10 +309,11 @@ type TalkEffect =
   | 'sober' | 'trip_up' | 'mate' | 'brain_freeze' | 'cheer'
   | 'hint' | 'lie' | 'shortcut' | 'wrong_way' | 'snitch' | 'chaos' | 'stamp';
 const CHAOS: TalkEffect[] = ['sober', 'trip_up', 'mate', 'brain_freeze', 'cheer', 'shortcut', 'wrong_way'];
-type NextStep = 1 | 2 | 3 | 4 | 5 | 'done';
+type NextStep = FragmentId | 'done';
 /** Where a shortcut drops you for the next missing memory. */
 const STEP_ZONE: Record<string, ZoneId> = {
-  1: 'main_hall', 2: 'main_hall', 3: 'bar_cloakroom', 4: 'bar_cloakroom', 5: 'toilet_corridor', done: 'back_exit',
+  1: 'main_hall', 2: 'main_hall', 3: 'bar_cloakroom', 4: 'bar_cloakroom',
+  6: 'panorama_bar', 7: 'toilet_corridor', 5: 'toilet_corridor', done: 'back_exit',
 };
 const ALL_ZONES: ZoneId[] = ['main_hall', 'bar_cloakroom', 'toilet_corridor', 'panorama_bar', 'back_exit'];
 
@@ -1300,8 +1301,10 @@ export class Npcs {
     switch (npc.id) {
       case 'riddle_horse':
         if (this.riddleSolved) return { keys: ['riddle.right'] };
-        // The bike riddle needs your keys first.
-        if (!state.fragments.includes(4)) return { keys: ['talk.0', 'not_yet'] };
+        // The bike riddle waits for your keys (4), phone (6) and left shoe (7) (#284).
+        if (!state.fragments.includes(4) || !state.fragments.includes(6) || !state.fragments.includes(7)) {
+          return { keys: ['talk.0', 'not_yet'] };
+        }
         return { keys: once(full), after: () => bus.emit('riddle:show', {}), keepFocus: true };
       case 'coat_check':
         if (!state.fragments.includes(3)) return { keys: ['lines.0'] };
@@ -1393,7 +1396,7 @@ export class Npcs {
   }
 
   private nextStep(): NextStep {
-    return ([1, 2, 3, 4, 5] as const).find((id) => !state.fragments.includes(id)) ?? 'done';
+    return MEMORY_ORDER.find((id) => !state.fragments.includes(id)) ?? 'done';
   }
 
   /** Apply the outcome of the last talk-back pick, once, and tell the player what happened. */
@@ -1422,10 +1425,17 @@ export class Npcs {
       case 'cheer':
         bus.emit('crowd:cheer', {});
         return say('story:talk_outcomes.cheer');
-      case 'hint':
-        return say(`story:talk_hints.${step}`, 5);
-      case 'lie':
-        return say(`story:talk_lies.${step}`, 5);
+      case 'hint': {
+        const k = String(step);
+        if (k in story.talk_hints) return say(`story:talk_hints.${k}`, 5);
+        if (k in story.guide) return say(`story:guide.${k}.0`, 5);
+        return say('story:talk_hints.5', 5);
+      }
+      case 'lie': {
+        const k = String(step);
+        if (k in story.talk_lies) return say(`story:talk_lies.${k}`, 5);
+        return say(step === 6 ? 'story:talk_lies.1' : 'story:talk_lies.3', 5);
+      }
       case 'snitch':
         bus.emit('selfie:flash', { x: this.player.x, z: this.player.z });
         return say('story:talk_outcomes.snitch');
