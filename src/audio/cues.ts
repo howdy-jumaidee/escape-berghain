@@ -1,6 +1,6 @@
 // Follow your ears: a faint shimmering ping near an uncollected memory, and a crystal shimmer when a unicorn
 // passes. Synthesised in the music's AudioContext, quantised to the 132 BPM clock so it sits in the groove.
-import { state, BEAT_SECONDS, type FragmentId } from '../contracts';
+import { state, BEAT_SECONDS, MEMORIES, type FragmentId } from '../contracts';
 
 /** Pings start at this distance, in metres. */
 const RANGE = 12;
@@ -22,11 +22,11 @@ const PING_F = 1396.9; // F6
 const UNICORN = [1396.9, 1661.2, 2093, 2793.8, 3322.4]; // F6 Ab6 C7 F7 Ab7
 
 export class Cues {
-  // Fragment spots by id (1..5). Flat arrays: no allocation per frame.
-  private readonly has = [false, false, false, false, false, false];
-  private readonly sx = [0, 0, 0, 0, 0, 0];
-  private readonly sz = [0, 0, 0, 0, 0, 0];
-  private readonly sf = [0, 0, 0, 0, 0, 0];
+  // Fragment spots by id (1..MEMORIES). Flat arrays: no allocation per frame. (#316)
+  private readonly has = new Array<boolean>(MEMORIES + 1).fill(false);
+  private readonly sx = new Array<number>(MEMORIES + 1).fill(0);
+  private readonly sz = new Array<number>(MEMORIES + 1).fill(0);
+  private readonly sf = new Array<number>(MEMORIES + 1).fill(0);
   private px = 0;
   private pz = 0;
   private moved = false;
@@ -93,7 +93,7 @@ export class Cues {
 
   private nearest(): number {
     let best = Infinity;
-    for (let id = 1; id <= 5; id++) {
+    for (let id = 1; id <= MEMORIES; id++) {
       if (!this.has[id] || this.sf[id] !== state.floor) continue;
       const dx = this.sx[id] - this.px;
       const dz = this.sz[id] - this.pz;
