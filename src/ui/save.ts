@@ -3,12 +3,14 @@
 // directly. Keep the shape and the validation in sync with src/game/save.ts. Every storage
 // access is wrapped in try/catch and parsed JSON is validated defensively, so a corrupt or
 // missing save simply means "no continue", never a crash.
-import type { FragmentId, ZoneId } from '../contracts';
+import { MEMORIES, type FragmentId, type RevealLevel, type ZoneId } from '../contracts';
 
 export const SAVE_KEY = 'eb_save_v1';
 
 export interface TitleSave {
   fragments: FragmentId[];
+  /** Map reveals (#286), restored into state on Continue. */
+  reveals: Partial<Record<FragmentId, RevealLevel>>;
   zone: ZoneId;
   floor: number;
   trip: number;
@@ -24,7 +26,18 @@ function isZone(z: unknown): z is ZoneId {
 }
 
 function isFragment(n: unknown): n is FragmentId {
-  return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 5;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= MEMORIES;
+}
+
+/** Defensive parse of the reveals map (#286): only known ids with a valid level survive. */
+function parseReveals(x: unknown): Partial<Record<FragmentId, RevealLevel>> {
+  const out: Partial<Record<FragmentId, RevealLevel>> = {};
+  if (!x || typeof x !== 'object') return out;
+  for (const [k, v] of Object.entries(x as Record<string, unknown>)) {
+    const id = Number(k);
+    if (isFragment(id) && (v === 'area' || v === 'exact')) out[id] = v;
+  }
+  return out;
 }
 
 const clampInt = (x: unknown, lo: number, hi: number): number =>
@@ -48,6 +61,7 @@ export function readTitleSave(): TitleSave | null {
     const zone = isZone(s.zone) ? s.zone : 'main_hall';
     return {
       fragments,
+      reveals: parseReveals(s.reveals),
       zone,
       floor: clampInt(s.floor, 0, 2),
       trip: clampInt(s.trip, 0, 100),

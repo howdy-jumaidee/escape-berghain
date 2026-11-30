@@ -1,7 +1,7 @@
 // UI: title, intro, captions, dialogue, riddle, clues, endings. Issues #17 and #18.
 // Minimal: no HUD. The blur is your trip meter, the spirit guide's solidity is your memory.
 // Text only appears when you touch something: an object, a clue, a special NPC. Every word comes from content/.
-import { bus, state, cellCenter, lock, unlock, PASS_OUTS_TO_HERD, type EndingId, type NpcId } from '../contracts';
+import { bus, state, cellCenter, lock, unlock, PASS_OUTS_TO_HERD, type EndingId, type FragmentId, type NpcId } from '../contracts';
 import { debug, level } from '../data';
 import { css } from './style';
 import { t, list, lookup } from './text';
@@ -494,9 +494,14 @@ export function startUi(): void {
       state.trip = cont.trip;
       state.passOuts = cont.passOuts;
       state.finale = cont.finale;
+      state.reveals = { ...cont.reveals };
       // Re-announce the found memories on the bus so the checklist, map and DJ screen catch up.
       // Music only starts on game:start (below), so no pickup sound replays here.
       for (const id of cont.fragments) bus.emit('fragment:found', { id });
+      // Re-announce the reveals too (#286), so the map and help box show them after a Continue.
+      for (const [id, level] of Object.entries(cont.reveals)) {
+        bus.emit('map:revealed', { id: Number(id) as FragmentId, level });
+      }
       pendingContinue = cont;
     } else {
       // Play / New Game: a fresh run drops any saved one.
