@@ -1466,14 +1466,16 @@ export class Npcs {
       case 'snitch':
         bus.emit('selfie:flash', { x: this.player.x, z: this.player.z });
         return say('story:talk_outcomes.snitch');
-      case 'shortcut':
-        bus.emit('player:respawn', { zone: STEP_ZONE[step] });
-        return say('story:talk_outcomes.shortcut');
+      // No teleports from conversations (Dee, 30 Nov): they read as a bug. Shortcut = a true hint, wrong way = a lie.
+      case 'shortcut': {
+        const k = String(step);
+        if (k in story.talk_hints) return say(`story:talk_hints.${k}`, 5);
+        return say('story:talk_hints.5', 5);
+      }
       case 'wrong_way': {
-        const right = STEP_ZONE[step];
-        const options = ALL_ZONES.filter((z) => z !== right && z !== state.zone && z !== 'back_exit');
-        bus.emit('player:respawn', { zone: options[Math.floor(Math.random() * options.length)] ?? 'toilet_corridor' });
-        return say('story:talk_outcomes.wrong_way');
+        const k = String(step);
+        if (k in story.talk_lies) return say(`story:talk_lies.${k}`, 5);
+        return say('story:talk_lies.3', 5);
       }
       case 'chaos':
         return say('story:talk_outcomes.nothing');
