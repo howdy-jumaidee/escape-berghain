@@ -16,6 +16,7 @@ import { startToiletPhone } from './quests/toilet_phone';
 import { startPupLeash } from './quests/pup_leash';
 import { startNpcReveals } from './reveals';
 import { startShoveOff } from './quests/shove_off';
+import { startRaverLighter } from './quests/raver_lighter';
 import { cellOnDanceFloor, danceFloorY } from './dance-floor';
 
 const TALK_RANGE = 4.6;
@@ -442,6 +443,7 @@ export class Npcs {
     startPupLeash(this.root, this.npcs.find((n) => n.id === 'pup'));
     startNpcReveals();
     startShoveOff(this.root);
+    startRaverLighter(this.root, this.npcs.find((n) => n.id === 'old_raver'));
 
     // The crowd fills everything else. Keep clear of NPCs, pickups, doors and the start.
     const avoid: Spot[] = this.npcs.map((n) => ({ x: n.pos.x, z: n.pos.z, r: n.id === 'herd' ? 3.4 : n.id === 'leather_choir' ? 3 : 1.6 }));
