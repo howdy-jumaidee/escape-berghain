@@ -910,8 +910,10 @@ export class Npcs {
 
   private spawn(id: NpcId, col: number, row: number): void {
     const c = cellCenter(col, row);
-    const standY = danceFloorY(col, row);
-    const pos = new THREE.Vector3(c.x, standY, c.z);
+    const nudge = (level as { layoutB?: { nudges?: Partial<Record<NpcId, [number, number]>> } }).layoutB?.nudges?.[id];
+    // The ice cream horse stands on the mezzanine. [2, 4] is the Säule cell on the ground, so danceFloorY is 0.
+    const standY = id === 'ice_cream_horse' ? FLOOR_HEIGHT : danceFloorY(col, row);
+    const pos = new THREE.Vector3(c.x + (nudge?.[0] ?? 0), standY, c.z + (nudge?.[1] ?? 0));
     const horse = HORSES.has(id);
     const size = SIZES[id] ?? (horse ? { x: 0.6, y: 2.2, z: 0.45 } : { x: 0.55, y: 1.8, z: 0.35 });
     const mat = new THREE.MeshStandardMaterial({ color: COLOURS[id] ?? 0x555555, roughness: id === 'leather_choir' ? 0.35 : 0.85 });
