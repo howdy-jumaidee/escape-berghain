@@ -640,11 +640,11 @@ export class Npcs {
     this.cheerLeft = Math.max(0, this.cheerLeft - dt);
     this.specials.update(dt, this.beatPulse);
     // While you talk to someone, the crowd gives you room: nobody walks through the conversation camera.
-    // Conversations only happen on the ground floor. Clear around the figure the camera actually frames.
+    // Clear around the figure the camera actually frames, on the floor the conversation is on.
     const talk = this.convo ?? this.focused;
     const figure = talk ? (talk.npc.holders[talk.holderIndex]?.position ?? talk.npc.pos) : this.replyActive ? this.talking?.pos : null;
     if (figure) {
-      this.crowd.clearRing(figure.x, figure.z, CONVO_CLEAR_RADIUS, 0);
+      this.crowd.clearRing(figure.x, figure.z, CONVO_CLEAR_RADIUS, (talk?.npc ?? this.talking)?.floor ? FLOOR_HEIGHT : 0);
       // Named regulars too (the start crown stands right where the camera goes). Pushed, never hidden.
       const own = talk?.npc ?? (this.replyActive ? this.talking : null);
       for (const other of this.npcs) {
@@ -1289,7 +1289,7 @@ export class Npcs {
     }
     // Eye height, so their eyes sit right in the middle of the frame.
     const face = (SIZES[npc.id]?.y ?? (HORSES.has(npc.id) ? 2.2 : 1.8)) - 0.32;
-    bus.emit('npc:focus', { npc: npc.id, x: h.position.x, y: face, z: h.position.z });
+    bus.emit('npc:focus', { npc: npc.id, x: h.position.x, y: npc.floor * FLOOR_HEIGHT + face, z: h.position.z });
     this.sayLine();
     if (immediateChoices) this.endConvo(true);
   }
