@@ -3,9 +3,9 @@
 // you're caught: player:caught, and animal control drives you back to your last checkpoint.
 // A tourist selfie flash (selfie:flash) pulls the nearest guard over to look.
 import * as THREE from 'three';
-import { bus, state, cellCenter, FLOOR_HEIGHT } from '../contracts';
+import { bus, state, cellCenter, CELL, FLOOR_HEIGHT } from '../contracts';
 import { placeModel } from '../look/models';
-import { resolveCircle, type BuiltLevel } from './level';
+import { resolveCircle, type BuiltLevel, type Collider } from './level';
 import floor1Json from '../../levels/level1_floor1.json';
 
 const WALK = 2;
@@ -84,6 +84,10 @@ export class Patrols {
   private torches: THREE.SpotLight[] = [];
   private beamMeshes: THREE.Mesh[] = [];
   private beams: THREE.MeshBasicMaterial;
+  /** Floor-1 Panorama wall boxes (`#` in level1_floor1.json) that block gallery guard sight (#290). */
+  private floor1Walls: Collider[] = [];
+  /** Floor-1 Panorama solid colliders (`#` walls and `B` bar counter) so gallery guards never clip them (#290). */
+  private floor1Colliders: Collider[] = [];
 
   constructor(level: BuiltLevel, routes: [number, number][][]) {
     this.root.userData.painterlyRole = 'character';
@@ -100,7 +104,13 @@ export class Patrols {
 
     // Guards start at route points far from spawn, staggered so two guards never walk in lockstep (#254).
     const spawn = this.level.spawn('main_hall');
-    const floor1Routes = ((floor1Json as unknown as { patrols?: [number, number][][] }).patrols ?? []).map((cells) => ({
+    const floor1Data = floor1Json as unknown as {
+      grid?: string[];
+      legend?: Record<string, string>;
+      patrols?: [number, number][][];
+    };
+    this.buildFloor1Obstacles(floor1Data.grid ?? [], floor1Data.legend ?? {});
+    const floor1Routes = (floor1Data.patrols ?? []).map((cells) => ({
       floor: 1,
       cells,
     }));
@@ -216,7 +226,7 @@ export class Patrols {
         g.shoveLeft -= step;
         p.x += g.shoveVx * step;
         p.z += g.shoveVz * step;
-        if (g.floor === 0) resolveCircle(this.level.colliders, p, 0.35);
+        resolveCircle(g.floor === 0 ? this.level.colliders : this.floor1Colliders, p, 0.35);
       }
 
       if (g.stumbleLeft > 0) {
@@ -305,7 +315,7 @@ export class Patrols {
     g.heading = turn(g.heading, want, dt * 4);
     p.x += Math.sin(want) * speed * dt;
     p.z += Math.cos(want) * speed * dt;
-    if (g.floor === 0) resolveCircle(this.level.colliders, p, 0.35);
+    resolveCircle(g.floor === 0 ? this.level.colliders : this.floor1Colliders, p, 0.35);
     return false;
   }
 
@@ -478,8 +488,45 @@ export class Patrols {
         // Dancers block the torch too: hide in the crowd. Not right next to the guard, though.
         if (i > 2 && this.blocker(x, z)) return false;
       }
+    } else if (g.floor === 1) {
+      // Panorama Bar `#` walls block gallery guard sight (#290).
+      for (const w of this.floor1Walls) {
+        if (w.enabled && segmentHitsBox2D(p.x, p.z, dx, dz, w.minX, w.maxX, w.minZ, w.maxZ)) return false;
+      }
     }
     return true;
+  }
+
+  private buildFloor1Obstacles(grid: string[], legend: Record<string, string>): void {
+    grid.forEach((line, row) => {
+      [...line].forEach((ch, col) => {
+        const name = legend[ch];
+        if (!name || name === 'open') return;
+        const c = cellCenter(col, row);
+        if (name === 'pano_wall') {
+          const box: Collider = {
+            minX: c.x - CELL / 2,
+            maxX: c.x + CELL / 2,
+            minZ: c.z - CELL / 2,
+            maxZ: c.z - CELL / 2 + 0.3,
+            height: 3,
+            enabled: true,
+          };
+          this.floor1Walls.push(box);
+          this.floor1Colliders.push(box);
+        } else if (name === 'pano_bar') {
+          const oz = CELL / 2 - 0.8;
+          this.floor1Colliders.push({
+            minX: c.x - 2,
+            maxX: c.x + 2,
+            minZ: c.z + oz - 0.6,
+            maxZ: c.z + oz + 0.6,
+            height: 1.1,
+            enabled: true,
+          });
+        }
+      });
+    });
   }
 
   setBlocker(blocks: (x: number, z: number) => boolean): void {
@@ -517,4 +564,40 @@ export class Patrols {
 function turn(from: number, to: number, amount: number): number {
   const diff = Math.atan2(Math.sin(to - from), Math.cos(to - from));
   return from + Math.max(-amount, Math.min(amount, diff));
+}
+
+/** 2D slab segment-vs-AABB intersection for t in [0, 1]. Catches thin 0.3 m Panorama walls reliably. */
+function segmentHitsBox2D(
+  ox: number,
+  oz: number,
+  dx: number,
+  dz: number,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number,
+): boolean {
+  let tmin = 0;
+  let tmax = 1;
+  if (Math.abs(dx) < 1e-8) {
+    if (ox < minX || ox > maxX) return false;
+  } else {
+    let t1 = (minX - ox) / dx;
+    let t2 = (maxX - ox) / dx;
+    if (t1 > t2) [t1, t2] = [t2, t1];
+    tmin = Math.max(tmin, t1);
+    tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return false;
+  }
+  if (Math.abs(dz) < 1e-8) {
+    if (oz < minZ || oz > maxZ) return false;
+  } else {
+    let t1 = (minZ - oz) / dz;
+    let t2 = (maxZ - oz) / dz;
+    if (t1 > t2) [t1, t2] = [t2, t1];
+    tmin = Math.max(tmin, t1);
+    tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return false;
+  }
+  return true;
 }
