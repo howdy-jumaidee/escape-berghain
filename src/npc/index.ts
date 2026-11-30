@@ -1135,7 +1135,7 @@ export class Npcs {
 
   /** Pick the nearest eligible FOCUS regular in the player's zone within 25 m and send them walking over (#227). */
   private beginGuideNudge(step: FragmentId | 'exit'): void {
-    if (state.floor !== 0 || !state.started || state.ending || this.convo || this.replyActive || state.inputLocked || this.guideWalk) {
+    if (!state.started || state.ending || this.convo || this.replyActive || state.inputLocked || this.guideWalk) {
       return;
     }
     const now = performance.now();
@@ -1147,6 +1147,8 @@ export class Npcs {
     let bestD = GUIDE_MAX_DIST;
     for (const npc of this.npcs) {
       if (!FOCUS.has(npc.id) || GUIDE_EXCLUDED.has(npc.id)) continue;
+      // #335: zones are 2D rects shared by both floors, so match the floor explicitly.
+      if (npc.floor !== state.floor) continue;
       const idx = this.closestHolder(npc, this.player);
       const h = npc.holders[idx];
       if (!h) continue;
@@ -1177,7 +1179,8 @@ export class Npcs {
     const gw = this.guideWalk;
     if (!gw) return;
     gw.left -= dt;
-    if (gw.left <= 0 || state.floor !== 0 || state.ending || this.convo || this.replyActive || state.inputLocked) {
+    // #335: the walker only moves in x/z on its own floor; give up if the player changed floor.
+    if (gw.left <= 0 || state.floor !== npc.floor || state.ending || this.convo || this.replyActive || state.inputLocked) {
       this.guideWalk = null;
       return;
     }
