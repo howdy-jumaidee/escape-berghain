@@ -473,4 +473,12 @@ html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: v
 /* Speedrun timer line on end cards + the Daily run button on the title (#246). */
 .eb-speedrun { margin-top: var(--s-5); font: 400 var(--t-sm)/var(--lh-body) var(--mono); color: var(--text-2); text-shadow: var(--legible); }
 .eb-daily { margin-left: var(--s-2); }
+
+/* #328: achievement badges under the speedrun line on the end card. Up to three pills, wrap on phones. */
+.eb-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-4); }
+.eb-badge { display: inline-flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-3);
+  border: 1px solid var(--line); border-radius: 999px;
+  font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-2); text-shadow: var(--legible); }
+.eb-badge-new { font-style: normal; color: var(--text-1); letter-spacing: 0.12em; text-transform: uppercase;
+  border-left: 1px solid var(--line); padding-left: var(--s-2); }
 `;
