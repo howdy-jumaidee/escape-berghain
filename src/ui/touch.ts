@@ -25,6 +25,28 @@ function tapKey(code: string): void {
   window.setTimeout(() => emitKey(code, false), 45);
 }
 
+/** Title Play tap on touch (#314): real fullscreen + landscape lock. A refusal must never block the game. */
+export function enterFullscreen(): void {
+  const fsRoot = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+  const req = fsRoot.requestFullscreen?.bind(fsRoot) ?? fsRoot.webkitRequestFullscreen?.bind(fsRoot);
+  if (req) {
+    try {
+      Promise.resolve(req({ navigationUI: 'hide' } as FullscreenOptions)).catch(() => {});
+    } catch {
+      try {
+        req();
+      } catch {
+        /* fullscreen unavailable: play windowed */
+      }
+    }
+  }
+  try {
+    void screen.orientation?.lock('landscape')?.catch(() => {});
+  } catch {
+    /* orientation lock unsupported */
+  }
+}
+
 export function startTouch(root: HTMLElement): void {
   if (!isTouchCapable()) return;
   root.classList.add('touch');
@@ -122,13 +144,24 @@ export function startTouch(root: HTMLElement): void {
     paintAct();
   });
 
-  // Top-right: Fullscreen, View & Mute pills during play, Leave pill during conversations.
+  // Top-right on touch: a single small ⋯ menu button (#313) instead of the Full / View / Mute pills,
+  // opening a short vertical list. The Leave pill shows during conversations only.
   const tools = el('div', 'eb-top-tools', wrap);
-  const fullBtn = mkBtn(tools, 'eb-tpill', t('story:touch.fullscreen'), () => toggleFullscreen());
-  mkBtn(tools, 'eb-tpill', t('story:touch.view'), () => tapKey('KeyV'));
-  const muteBtn = mkBtn(tools, 'eb-tpill', t('story:touch.mute'), () => {
-    muteBtn.classList.toggle('active');
-    tapKey('KeyN');
+  let menuOpen = false;
+  const menu = el('div', 'eb-menu', tools);
+  const setMenu = (v: boolean) => {
+    menuOpen = v;
+    menu.classList.toggle('open', v);
+    menuBtn.classList.toggle('active', v);
+  };
+  const fsItem = mkBtn(menu, 'eb-menu-item', t('story:touch.fullscreen'), () => toggleFullscreen());
+  mkBtn(menu, 'eb-menu-item', t('story:touch.view'), () => tapKey('KeyV'));
+  mkBtn(menu, 'eb-menu-item sound', t('story:touch.sound'), () => tapKey('KeyN'));
+  const menuBtn = mkBtn(tools, 'eb-menu-btn', t('story:touch.menu'), () => setMenu(!menuOpen));
+  menuBtn.setAttribute('aria-label', t('story:touch.menu_label'));
+  // The menu closes on the next tap anywhere outside it.
+  document.addEventListener('pointerdown', (e) => {
+    if (menuOpen && !menu.contains(e.target as Node) && e.target !== menuBtn) setMenu(false);
   });
   mkBtn(wrap, 'eb-tpill eb-leave', t('story:touch.leave'), () => tapKey('Escape'));
 
@@ -141,17 +174,13 @@ export function startTouch(root: HTMLElement): void {
 
   const paintFs = () => {
     const on = isNativeFs() || zenFallback;
-    fullBtn.classList.toggle('active', on);
-    fullBtn.textContent = t(on ? 'story:touch.exit_full' : 'story:touch.fullscreen');
+    fsItem.classList.toggle('active', on);
+    fsItem.textContent = t(on ? 'story:touch.exit_full' : 'story:touch.fullscreen');
     root.classList.toggle('zen', zenFallback);
   };
 
-  const toggleFullscreen = () => {
-    if (isNativeFs()) {
-      const exit = document.exitFullscreen?.bind(document) ?? fsDoc.webkitExitFullscreen?.bind(fsDoc);
-      Promise.resolve(exit?.()).catch(() => {});
-      return;
-    }
+  /** Enter fullscreen, or the zen fallback on iPhone where element fullscreen is blocked. */
+  const enterFs = () => {
     const req = fsRoot.requestFullscreen?.bind(fsRoot) ?? fsRoot.webkitRequestFullscreen?.bind(fsRoot);
     if (req) {
       Promise.resolve(req())
@@ -161,15 +190,24 @@ export function startTouch(root: HTMLElement): void {
         })
         .catch(() => {
           // iOS Safari/Chrome blocks element fullscreen: fall back to clean zen mode + nudge browser bar.
-          zenFallback = !zenFallback;
+          zenFallback = true;
           window.scrollTo(0, 1);
           paintFs();
         });
     } else {
-      zenFallback = !zenFallback;
+      zenFallback = true;
       window.scrollTo(0, 1);
       paintFs();
     }
+  };
+
+  const toggleFullscreen = () => {
+    if (isNativeFs()) {
+      const exit = document.exitFullscreen?.bind(document) ?? fsDoc.webkitExitFullscreen?.bind(fsDoc);
+      Promise.resolve(exit?.()).catch(() => {});
+      return;
+    }
+    enterFs();
   };
   document.addEventListener('fullscreenchange', paintFs);
   document.addEventListener('webkitfullscreenchange', paintFs);
