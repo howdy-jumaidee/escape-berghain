@@ -1,5 +1,5 @@
 // World: the darkroom maze behind the toilets. ROADMAP "Labyrinth mystery".
-// Grid in levels/darkroom.json (3 m tiles, half a CELL). Entered from the Garderobe through door cell [2, 5].
+// Grid in levels/darkroom.json (3 m tiles, half a CELL). Garderobe door on row 7, speaker-stack door on row 11.
 // No lights in here: every surface glows faintly, and the glow follows state.trip (higher = you see more).
 // Shifter walls swap every 4 beats. Clues are flyers and stamps you read with Space. The far door is a
 // secret way out to the back exit for horses carrying at least three memories.
@@ -124,11 +124,15 @@ export function tilesOf(data: DarkroomData, name: string): [number, number][] {
   return out;
 }
 
-/** Breadth-first walk from the entrance to the tile in front of the exit door. Pure. */
+/** Breadth-first walk from every entrance to the tile in front of the exit door. Pure. */
 export function pathExists(data: DarkroomData, phase: Phase): boolean {
-  const start = tilesOf(data, 'dark_entrance')[0];
+  const starts = tilesOf(data, 'dark_entrance');
   const exit = tilesOf(data, 'dark_exit')[0];
-  if (!start || !exit) return false;
+  if (!starts.length || !exit) return false;
+  return starts.every((start) => entranceReaches(data, phase, start, exit));
+}
+
+function entranceReaches(data: DarkroomData, phase: Phase, start: [number, number], exit: [number, number]): boolean {
   const rows = data.grid.length;
   const cols = data.grid[0].length;
   const seen = new Uint8Array(rows * cols);
@@ -375,7 +379,7 @@ export class Darkroom {
     ceiling.position.set((this.minX + this.maxX) / 2, H, (this.minZ + this.maxZ) / 2);
     this.root.add(ceiling);
 
-    this.addDoorway();
+    this.addDoorways();
 
     // Flash strobe light (normally off; fires 0.35 s every 64 beats while inside).
     this.flashLight = new THREE.PointLight(0xeef4ff, 0, 28, 1.4);
@@ -762,17 +766,25 @@ export class Darkroom {
     }
   }
 
+  /** Garderobe door first, then any later `<` as a frame on the maze face. */
+  private addDoorways(): void {
+    const entrances = tilesOf(this.data, 'dark_entrance');
+    entrances.forEach((e, i) => {
+      if (i === 0) this.addGarderobeFrame(e);
+      else this.addSideFrame(e);
+    });
+  }
+
   /** The way in from the Garderobe. The lintel stops under the dance-floor slab (y = 9). */
-  private addDoorway(): void {
+  private addGarderobeFrame(e: [number, number]): void {
     const H = this.data.wallHeight;
     const x0 = this.minX - 6;
-    const zc = this.entranceZ();
+    const zc = this.data.originZ + (e[1] + 0.5) * this.data.tile;
     const soffit = 8.15;
     const lintelH = Math.max(0.2, soffit - H);
     const lintel = new THREE.Mesh(new THREE.BoxGeometry(6, lintelH, 6), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 1 }));
     lintel.position.set(x0 + 3, H + lintelH / 2, zc);
     this.root.add(lintel);
-    // Frame on the toilet side, so you can find it.
     const frameGeo = new THREE.BoxGeometry(0.2, H, 0.2);
     for (const dz of [-2.9, 2.9]) {
       const post = new THREE.Mesh(frameGeo, this.wallMat);
@@ -784,8 +796,23 @@ export class Darkroom {
     this.root.add(top);
   }
 
-  private entranceZ(): number {
-    const e = tilesOf(this.data, 'dark_entrance')[0];
-    return e ? this.data.originZ + (e[1] + 0.5) * this.data.tile : this.minZ;
+  /** Frame on a later west-edge entrance. The speaker stack in front of it is built with the cliff. */
+  private addSideFrame(e: [number, number]): void {
+    const H = this.data.wallHeight;
+    const T = this.data.tile;
+    const zc = this.data.originZ + (e[1] + 0.5) * T;
+    const x = this.minX + 0.08;
+    for (const dz of [-T / 2, T / 2]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, H, 0.16), this.wallMat);
+      post.position.set(x, H / 2, zc + dz);
+      this.root.add(post);
+    }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, T), this.wallMat);
+    top.position.set(x, H - 0.08, zc);
+    this.root.add(top);
+    const sign = makeClubSign({ text: 'DARKROOM', bg: '#260612', fg: '#ff4275', border: '#cc1e4d', width: 1.8, height: 0.4 });
+    sign.position.set(x - 0.02, H + 0.35, zc);
+    sign.rotation.y = -Math.PI / 2;
+    this.root.add(sign);
   }
 }
