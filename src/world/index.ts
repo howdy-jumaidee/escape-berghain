@@ -8,7 +8,7 @@ import { buildPickupProp, buildKeysProp } from './pickup-props';
 import { buildLevel, resolveCircle, type BuiltLevel } from './level';
 import { buildGalleries, type Galleries } from './galleries';
 import { buildPanorama, type Panorama } from './panorama';
-import { Darkroom } from './darkroom';
+import { Darkroom, darkroomData } from './darkroom';
 import { startLostSocks } from './quests/lost_socks';
 import { isDailySeed, dailyPick, FRAGMENT_1_CANDIDATES, FRAGMENT_3_CANDIDATES } from './seed';
 import { Patrols } from './patrols';
@@ -20,6 +20,10 @@ const DOOR_RANGE = 1.5;
 
 const GRAB_RANGE = 2.2;
 const EXIT_RANGE = 2.4;
+/** Memory 6 (phone, #284): upstairs on the Panorama Bar south gallery (floor 1, in front of the lit window, clear of stairs). */
+const FRAGMENT_6_SPOT = { x: 51.5, z: 51.2, floor: 1 };
+/** Memory 7 (left shoe, #284): deep unused dead-end tile [15, 13] in levels/darkroom.json (past shifter wall b). */
+const FRAGMENT_7_TILE: [number, number] = [15, 13];
 
 /** Second-floor (9 m galleries, catwalk, upstairs Panorama Bar) collectibles: verified inside walkable deck bounds. */
 const FLOOR1_PICKUPS: { item: ItemId; x: number; z: number }[] = [
@@ -134,6 +138,28 @@ export class World {
     for (const [col, row] of frag3Cells) {
       this.addPickup({ kind: 'fragment', fragment: 3, slips: 0 }, 'prop_ticket', { x: 0.3, y: 0.45, z: 0.05 }, 0xffe08a, col, row);
     }
+    // Memory 6: your phone on the Panorama Bar gallery (floor 1, #284).
+    this.addPickupAt(
+      { kind: 'fragment', fragment: 6, slips: 0 },
+      'prop_phone',
+      { x: 0.28, y: 0.08, z: 0.5 },
+      0x6ce8ff,
+      FRAGMENT_6_SPOT.x,
+      FRAGMENT_6_SPOT.z,
+      FRAGMENT_6_SPOT.floor,
+    );
+    // Memory 7: your left shoe in a deep dead end of the darkroom labyrinth (floor 0, #284).
+    const shoeX = darkroomData.originX + FRAGMENT_7_TILE[0] * darkroomData.tile + darkroomData.tile / 2;
+    const shoeZ = darkroomData.originZ + FRAGMENT_7_TILE[1] * darkroomData.tile + darkroomData.tile / 2;
+    this.addPickupAt(
+      { kind: 'fragment', fragment: 7, slips: 0 },
+      'prop_shoe',
+      { x: 0.24, y: 0.3, z: 0.56 },
+      0xffc6a8,
+      shoeX,
+      shoeZ,
+      0,
+    );
     for (const [col, row] of this.level.cells.get('mate') ?? []) {
       this.addPickup({ kind: 'item', item: 'mate', slips: 0 }, 'prop_mate', { x: 0.14, y: 0.45, z: 0.14 }, 0xffb300, col, row);
     }
@@ -205,9 +231,19 @@ export class World {
     });
 
     bus.on('player:moved', ({ x, z }) => this.player.set(x, 0, z));
-    // Fragment pickups all lie on the ground floor (floor 0).
+    // Announce every mapped memory spot on start: pickups (1, 3, 6, 7) plus NPC-held spots (4 coat check, 5 riddle horse).
     bus.on('game:start', () => {
       for (const pu of this.pickups) this.announceSpot(pu);
+      const coatNpc = this.level.data.npcs.find((n) => n.id === 'coat_check');
+      if (coatNpc) {
+        const c = cellCenter(coatNpc.cell[0], coatNpc.cell[1]);
+        bus.emit('fragment:spot', { id: 4, x: c.x, z: c.z, floor: 0 });
+      }
+      const riddleNpc = this.level.data.npcs.find((n) => n.id === 'riddle_horse');
+      if (riddleNpc) {
+        const c = cellCenter(riddleNpc.cell[0], riddleNpc.cell[1]);
+        bus.emit('fragment:spot', { id: 5, x: c.x, z: c.z, floor: 0 });
+      }
     });
     bus.on('player:grab', ({ x, z }) => this.grab(x, z));
     bus.on('player:respawn', ({ zone }) => {
