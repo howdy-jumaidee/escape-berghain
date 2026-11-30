@@ -1,6 +1,7 @@
 // World: familiar architectural shapes & backlit club signage so no prop reads as an obscure rectangle.
 import * as THREE from 'three';
 import { CELL, CEILING, FLOOR_HEIGHT, cellCenter } from '../contracts';
+import { level } from '../data';
 
 const darkSteel = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.45, metalness: 0.78 });
 const brushedSteel = new THREE.MeshStandardMaterial({ color: 0x7b838e, roughness: 0.32, metalness: 0.88 });
@@ -10,7 +11,7 @@ const warmWood = new THREE.MeshStandardMaterial({ color: 0x4b3322, roughness: 0.
 const doorSteel = new THREE.MeshStandardMaterial({ color: 0x2f3b34, roughness: 0.55, metalness: 0.65 });
 const doorPanel = new THREE.MeshStandardMaterial({ color: 0x232d27, roughness: 0.65, metalness: 0.55 });
 const frontDoorMat = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.52, metalness: 0.72 });
-const speakerCab = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.35 });
+const speakerCab = new THREE.MeshStandardMaterial({ color: 0xe6e6ea, roughness: 0.55, metalness: 0.08 });
 const speakerCone = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.85, metalness: 0.2 });
 const shutterMat = new THREE.MeshStandardMaterial({ color: 0x262a30, roughness: 0.55, metalness: 0.75 });
 const concrete = new THREE.MeshStandardMaterial({ color: 0x6e6a64, roughness: 0.92, metalness: 0.02 });
@@ -269,8 +270,8 @@ function buildSecurityGate(): THREE.Group {
   return g;
 }
 
-/** Club speaker tower stack with recessed circular bass/mid woofer cones and power LED. */
-function buildSpeakerStack(): THREE.Group {
+/** Club speaker tower stack. White cabinet, black cones. Local +z is the cone face. */
+export function buildSpeakerStack(): THREE.Group {
   const g = new THREE.Group();
   // Bottom double-sub cabinet + mid cabinet + top horn cabinet.
   const sub = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.6, 2.25), speakerCab);
@@ -404,8 +405,8 @@ function buildCloakroomCounter(): THREE.Group {
   return g;
 }
 
-/** Panorama ice-cream counter with angled glass sneeze-guard, glowing pastel gelato tubs, and EIS sign. */
-function buildIceCreamCounter(): THREE.Group {
+/** Panorama ice-cream counter. Glass and sign sit on local +z. */
+export function buildIceCreamCounter(): THREE.Group {
   const g = new THREE.Group();
   const base = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.92, 1.15), darkSteel);
   base.position.y = 0.46;
@@ -548,6 +549,126 @@ function buildConcreteBench(): THREE.Group {
   return g;
 }
 
+export interface Aabb {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** The two-cell washroom. Mesh and boxes share these rects. */
+export interface ToiletLayout {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  doorZ0: number;
+  doorZ1: number;
+  stall: Aabb;
+  trough: Aabb;
+}
+
+export interface SolidBox {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  /** Top of the box, metres. The box starts at y = 0. */
+  height: number;
+}
+
+const TOILET_WALL = 0.18;
+const TOILET_WALL_H = 3.5;
+
+/**
+ * Narrow unisex washroom: six stall doors on the north side, a steel trough on the south,
+ * one east door. The returned boxes are the colliders. Same numbers as the meshes.
+ */
+export function buildToiletWashroom(spec: ToiletLayout): { group: THREE.Group; boxes: SolidBox[] } {
+  const g = new THREE.Group();
+  g.name = 'toilet_washroom';
+  const boxes: SolidBox[] = [];
+  const tile = toiletTileMat();
+
+  const add = (minX: number, maxX: number, minZ: number, maxZ: number, height: number, mat: THREE.Material, name: string) => {
+    if (maxX - minX < 0.04 || maxZ - minZ < 0.04) return;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX, height, maxZ - minZ), mat);
+    mesh.name = name;
+    mesh.position.set((minX + maxX) / 2, height / 2, (minZ + maxZ) / 2);
+    g.add(mesh);
+    boxes.push({ minX, maxX, minZ, maxZ, height });
+  };
+
+  const { minX, maxX, minZ, maxZ, doorZ0, doorZ1 } = spec;
+  add(minX, maxX, minZ, minZ + TOILET_WALL, TOILET_WALL_H, tile, 'toilet_wall_n');
+  add(minX, maxX, maxZ - TOILET_WALL, maxZ, TOILET_WALL_H, tile, 'toilet_wall_s');
+  add(minX, minX + TOILET_WALL, minZ, maxZ, TOILET_WALL_H, tile, 'toilet_wall_w');
+  add(maxX - TOILET_WALL, maxX, minZ, doorZ0, TOILET_WALL_H, tile, 'toilet_wall_e_n');
+  add(maxX - TOILET_WALL, maxX, doorZ1, maxZ, TOILET_WALL_H, tile, 'toilet_wall_e_s');
+
+  const st = spec.stall;
+  add(st.minX, st.maxX, st.minZ, st.maxZ, 2.15, tile, 'toilet_stalls');
+  const stalls = 6;
+  const stallW = (st.maxX - st.minX) / stalls;
+  for (let i = 0; i <= stalls; i++) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.02, 0.08), darkSteel);
+    post.position.set(st.minX + i * stallW, 1.05, st.maxZ - 0.05);
+    g.add(post);
+  }
+  for (let i = 0; i < stalls; i++) {
+    const cx = st.minX + (i + 0.5) * stallW;
+    const door = new THREE.Mesh(new THREE.BoxGeometry(stallW - 0.16, 1.88, 0.05), doorPanel);
+    door.position.set(cx, 1.02, st.maxZ - 0.05);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.04), chrome);
+    handle.position.set(cx + stallW * 0.28, 1.0, st.maxZ + 0.01);
+    g.add(door, handle);
+  }
+
+  const tr = spec.trough;
+  add(tr.minX, tr.maxX, tr.minZ, tr.maxZ, 0.82, brushedSteel, 'toilet_trough');
+  const water = new THREE.Mesh(
+    new THREE.BoxGeometry(Math.max(0.2, tr.maxX - tr.minX - 0.16), 0.035, Math.max(0.08, tr.maxZ - tr.minZ - 0.14)),
+    new THREE.MeshBasicMaterial({ color: 0x245868 }),
+  );
+  water.position.set((tr.minX + tr.maxX) / 2, 0.8, (tr.minZ + tr.maxZ) / 2);
+  g.add(water);
+
+  const ceil = new THREE.Mesh(
+    new THREE.BoxGeometry(maxX - minX, 0.08, maxZ - minZ),
+    new THREE.MeshStandardMaterial({ color: 0x2a2c2a, roughness: 1 }),
+  );
+  ceil.name = 'toilet_ceiling';
+  ceil.position.set((minX + maxX) / 2, 3.54, (minZ + maxZ) / 2);
+  g.add(ceil);
+  return { group: g, boxes };
+}
+
+/**
+ * Long white bar. Slots and the BAR sign sit on local +z, which is world +z when rotation.y is 0.
+ * length runs along local x. The group origin is the floor centre of the counter.
+ */
+export function buildLongWhiteBar(length: number, depth: number): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'turbine_bar';
+  const white = new THREE.MeshStandardMaterial({ color: 0xf4f4f1, roughness: 0.38, metalness: 0.04 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(length, 1.02, depth), white);
+  body.position.y = 0.51;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(length, 0.06, depth), brushedSteel);
+  top.position.y = 1.05;
+  g.add(body, top);
+  const slots = Math.max(4, Math.round(length / 1.6));
+  for (let i = 0; i < slots; i++) {
+    const x = -length / 2 + (i + 0.5) * (length / slots);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.03), new THREE.MeshBasicMaterial({ color: 0xffb060 }));
+    slot.position.set(x, 0.52, depth / 2);
+    g.add(slot);
+  }
+  const sign = makeClubSign({ text: 'BAR', bg: '#2c1708', fg: '#ffb357', border: '#ff8a2b', width: 1.6, height: 0.42 });
+  sign.position.set(0, 1.55, depth / 2);
+  g.add(sign);
+  return g;
+}
+
 /** Wayfinding & zone signs mounted cleanly around the club so players always orient themselves. */
 export function buildClubSignage(): THREE.Group {
   const root = new THREE.Group();
@@ -575,11 +696,14 @@ export function buildClubSignage(): THREE.Group {
   upstairsSign.position.set(42, FLOOR_HEIGHT + 3.15, 48.3);
   root.add(upstairsSign);
 
-  // 5. Toilet corridor entry sign ([13, 5]).
+  // 5. East door of the two-cell washroom (layoutB.toilet). Front (+z) turned to face +x, the hallway.
   const wcSign = makeClubSign({ text: 'WC / TOILETS', bg: '#0f221b', fg: '#a8ffd0', border: '#5de09e', width: 2.5, height: 0.5 });
-  const cWc = cellCenter(13, 5);
-  wcSign.position.set(cWc.x, 3.6, cWc.z - CELL / 2 + 0.3);
-  root.add(wcSign);
+  const toilet = (level as { layoutB?: { toilet?: { maxX: number; doorZ0: number; doorZ1: number } } }).layoutB?.toilet;
+  if (toilet) {
+    wcSign.rotation.y = Math.PI / 2;
+    wcSign.position.set(toilet.maxX + 0.2, 2.85, (toilet.doorZ0 + toilet.doorZ1) / 2);
+    root.add(wcSign);
+  }
 
   // 6. Green directional EXIT sign above the shortcut gate ([13, 9]) pointing south toward the back exit.
   const gateExit = makeClubSign({

@@ -5,7 +5,7 @@ import { bus, state, cellCenter, CELL, FLOOR_HEIGHT, type FragmentId, type ItemI
 import { level as levelData, story, debug } from '../data';
 import { placeModel, loadModel } from '../look/models';
 import { buildPickupProp, buildKeysProp } from './pickup-props';
-import { buildLevel, resolveCircle, cellOnDanceFloor, colliderBlocksSegment, type BuiltLevel } from './level';
+import { buildLevel, resolveCircle, cellOnDanceFloor, colliderBlocksSegment, iceCreamSpot, type BuiltLevel } from './level';
 import { buildGalleries, type Galleries } from './galleries';
 import { buildPanorama, type Panorama } from './panorama';
 import { Darkroom, darkroomData, darkroomWalkable } from './darkroom';
@@ -598,15 +598,10 @@ export class World {
   private announceNear(): void {
     let near = false;
     if (state.started && !state.ending) {
-      if (state.floor === 0) {
-        near = this.darkroom.near(this.player.x, this.player.z);
-        if (!near) {
-          const ice = this.level.cells.get('panorama_ice_cream')?.[0];
-          if (ice && this.t - this.iceCreamAt > 15) {
-            const c = cellCenter(ice[0], ice[1]);
-            if (Math.hypot(c.x - this.player.x, c.z - this.player.z) < 2.6) near = true;
-          }
-        }
+      if (state.floor === 0) near = this.darkroom.near(this.player.x, this.player.z);
+      if (!near && state.floor === 1 && this.t - this.iceCreamAt > 15) {
+        const ice = iceCreamSpot(this.level.data);
+        if (ice && Math.hypot(ice.x - this.player.x, ice.z - this.player.z) < 2.6) near = true;
       }
       if (!near) {
         for (const pu of this.pickups) {
@@ -631,17 +626,14 @@ export class World {
     if (state.floor === 0 && this.darkroom.grab(x, z)) return;
     const here = new THREE.Vector3(x, 0, z);
 
-    // Ice cream counter (ground floor).
-    if (state.floor === 0) {
-      const ice = this.level.cells.get('panorama_ice_cream')?.[0];
-      if (ice) {
-        const c = cellCenter(ice[0], ice[1]);
-        if (dist(new THREE.Vector3(c.x, 0, c.z), here) < 2.6 && this.t - this.iceCreamAt > 15) {
-          this.iceCreamAt = this.t;
-          bus.emit('item:consumed', { item: 'ice_cream' });
-          bus.emit('ui:say', { key: 'story:items.ice_cream', seconds: 3 });
-          return;
-        }
+    // Ice cream counter on the mezzanine (layoutB.iceCream).
+    if (state.floor === 1) {
+      const ice = iceCreamSpot(this.level.data);
+      if (ice && dist(new THREE.Vector3(ice.x, 0, ice.z), here) < 2.6 && this.t - this.iceCreamAt > 15) {
+        this.iceCreamAt = this.t;
+        bus.emit('item:consumed', { item: 'ice_cream' });
+        bus.emit('ui:say', { key: 'story:items.ice_cream', seconds: 3 });
+        return;
       }
     }
 

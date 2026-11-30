@@ -14,7 +14,7 @@ import {
   FLOOR_TILE_SIZE,
   floorConcreteTextures,
 } from './architecture';
-import { buildClubSignage, buildFamiliarModule } from './props';
+import { buildClubSignage, buildFamiliarModule, buildIceCreamCounter, buildLongWhiteBar, buildSpeakerStack, buildToiletWashroom, type ToiletLayout } from './props';
 import darkroomJson from '../../levels/darkroom.json';
 
 export type { LevelData } from '../data';
@@ -289,6 +289,7 @@ export function buildLevel(data: LevelData): BuiltLevel {
   });
 
   addDanceFloorShell(data, root, colliders, wallConcreteMat);
+  addPhaseB(data, root, colliders);
 
   // Monumental Berghain hall architecture: flared pillar capitals, hanging coal hoppers, beams, 19 m ceiling, tall tiled windows.
   root.add(buildArchitecture(data));
@@ -366,15 +367,43 @@ function addDanceFloorShell(
     });
   };
 
-  // Darkroom `<` is the only hole in the west face. The cliff sits 2 cm inside the maze wall
-  // so it shows above the 4 m maze walls and does not pinch the Garderobe.
+  // Every west-edge `<` is a hole. The cliff sits 2 cm inside the maze wall so it shows
+  // above the 4 m maze walls and does not pinch the Garderobe or the speaker door.
   const maze = darkroomJson as { originX: number; originZ: number; tile: number; grid: string[] };
-  const entranceRow = maze.grid.findIndex((line) => line.includes('<'));
-  const holeZ0 = maze.originZ + entranceRow * maze.tile - 0.3;
-  const holeZ1 = maze.originZ + (entranceRow + 1) * maze.tile + 0.3;
+  const holes = maze.grid.map((line, row) => (line[0] === '<' ? row : -1)).filter((row) => row >= 0);
   const edge = maze.originX;
-  addCliff(edge + 0.02, edge + 0.42, z0, Math.min(holeZ0, z1));
-  addCliff(edge + 0.02, edge + 0.42, Math.max(holeZ1, z0), z1);
+  let zCursor = z0;
+  for (const row of holes) {
+    const hz0 = maze.originZ + row * maze.tile - 0.3;
+    const hz1 = maze.originZ + (row + 1) * maze.tile + 0.3;
+    addCliff(edge + 0.02, edge + 0.42, zCursor, Math.min(hz0, z1));
+    zCursor = Math.max(hz1, zCursor);
+  }
+  addCliff(edge + 0.02, edge + 0.42, Math.max(zCursor, z0), z1);
+
+  // Second door: a white stack 1.35 m west of the maze face and 1.4 m south of that tile's centre.
+  // The north side of the 3 m tile stays open. Cones face west (local +z → world −x).
+  const sideRow = holes[1];
+  if (sideRow !== undefined) {
+    const zc = maze.originZ + (sideRow + 0.5) * maze.tile;
+    const x = maze.originX - 1.35;
+    const z = zc + 1.4;
+    const speaker = buildSpeakerStack();
+    speaker.name = 'darkroom_speaker_door';
+    speaker.position.set(x, 0, z);
+    speaker.rotation.y = -Math.PI / 2;
+    root.add(speaker);
+    const half = 1.2;
+    colliders.push({
+      minX: x - half,
+      maxX: x + half,
+      minZ: z - half,
+      maxZ: z + half,
+      height: 6.5,
+      maxY: 6.5,
+      enabled: true,
+    });
+  }
   // North face, just inside the maze, so the row-1 corridor to the bar stays open.
   addCliff(x0, x1, z0 + 0.02, z0 + 0.42);
 
@@ -383,6 +412,68 @@ function addDanceFloorShell(
   ceil.name = 'kassa_ceiling';
   ceil.position.set(CELL * 2, 3.35, CELL * 3 + CELL / 2);
   root.add(ceil);
+}
+
+interface LayoutB {
+  toilet?: ToiletLayout;
+  bar?: { minX: number; maxX: number; minZ: number; maxZ: number };
+  iceCream?: { x: number; z: number };
+}
+
+function layoutOf(data: LevelData): LayoutB | null {
+  return (data as { layoutB?: LayoutB }).layoutB ?? null;
+}
+
+/** Mezzanine ice cream counter, metres. Null when layoutB has no counter. */
+export function iceCreamSpot(data: LevelData): { x: number; z: number } | null {
+  const ice = layoutOf(data)?.iceCream;
+  if (!ice || !Number.isFinite(ice.x) || !Number.isFinite(ice.z)) return null;
+  return { x: ice.x, z: ice.z };
+}
+
+/** Phase B rooms that are not grid glyphs: the washroom, the long bar, the mezzanine counter. */
+function addPhaseB(data: LevelData, root: THREE.Group, colliders: Collider[]): void {
+  const layout = layoutOf(data);
+  if (!layout) return;
+  if (layout.toilet) {
+    const built = buildToiletWashroom(layout.toilet);
+    root.add(built.group);
+    for (const box of built.boxes) colliders.push({ ...box, maxY: box.height, enabled: true });
+  }
+  if (layout.bar) {
+    const b = layout.bar;
+    const bar = buildLongWhiteBar(b.maxX - b.minX, b.maxZ - b.minZ);
+    bar.position.set((b.minX + b.maxX) / 2, FLOOR_HEIGHT, (b.minZ + b.maxZ) / 2);
+    root.add(bar);
+    colliders.push({
+      minX: b.minX,
+      maxX: b.maxX,
+      minZ: b.minZ,
+      maxZ: b.maxZ,
+      height: FLOOR_HEIGHT + 1.08,
+      minY: FLOOR_HEIGHT - 0.2,
+      maxY: FLOOR_HEIGHT + 1.08,
+      enabled: true,
+    });
+  }
+  const ice = iceCreamSpot(data);
+  if (!ice) return;
+  const counter = buildIceCreamCounter();
+  counter.name = 'ice_cream_mezz';
+  counter.position.set(ice.x, FLOOR_HEIGHT, ice.z);
+  // Glass sits on local +z. PI turns that face toward world −z, the catwalk.
+  counter.rotation.y = Math.PI;
+  root.add(counter);
+  colliders.push({
+    minX: ice.x - 1.5,
+    maxX: ice.x + 1.5,
+    minZ: ice.z - 0.6,
+    maxZ: ice.z + 0.6,
+    height: FLOOR_HEIGHT + 1.15,
+    minY: FLOOR_HEIGHT - 0.2,
+    maxY: FLOOR_HEIGHT + 1.15,
+    enabled: true,
+  });
 }
 
 /** Push a circle of `radius` at `pos` out of every enabled collider. Mutates pos. */
