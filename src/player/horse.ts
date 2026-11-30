@@ -5,15 +5,34 @@ import { CentaurRig } from './centaur';
 
 const keys = new Set<string>();
 const pressed = new Set<string>();
+let eDownAt = 0;
+let ePressTime = 0;
+let buckQueued = false;
 addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.repeat) return;
-  if (state.started && !state.inputLocked && !state.ending) pressed.add(e.code);
+  if (state.started && !state.inputLocked && !state.ending) {
+    pressed.add(e.code);
+    if (e.code === 'KeyE') {
+      const now = performance.now();
+      eDownAt = now;
+      ePressTime = now;
+    }
+  }
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (e.code === 'KeyE' && eDownAt > 0) {
+    if (performance.now() - eDownAt >= BUCK_HOLD_MS) buckQueued = true;
+    eDownAt = 0;
+  }
+});
 addEventListener('blur', () => {
   keys.clear();
   pressed.clear();
+  eDownAt = 0;
+  ePressTime = 0;
+  buckQueued = false;
 });
 
 const RADIUS = 0.45;
@@ -35,6 +54,10 @@ const LURCH_FROM = 0.4;
 /** A stomp within this many ms of a beat counts as clean. Same window as BeatCounter's default. */
 const ON_BEAT_MS = 150;
 const BEAT_MS = BEAT_SECONDS * 1000;
+/** Hold E >= 0.6 s and release to buck guards behind you (#239). Press E still stomps immediately. */
+const BUCK_HOLD_MS = 600;
+const BUCK_COOLDOWN_MS = 10_000;
+const BUCK_TRIP_COST = 8;
 
 // VRLabs-inspired constrained multi-body ragdoll constants.
 const RAGDOLL_GRAVITY = -18;
@@ -111,6 +134,8 @@ export class Horse {
   private pitchVel = 0;
   private t = 0;
   private stomp = 0;
+  private buck = 0;
+  private lastBuckAt = -1e9;
   private stompRing: THREE.Mesh;
   private stompRingMat: THREE.MeshBasicMaterial;
   private stompPulse = 0;
@@ -797,12 +822,33 @@ export class Horse {
       this.pitchVel -= 3;
     }
     if (free && pressed.has('KeyE')) {
-      const now = performance.now();
+      const now = ePressTime || performance.now();
+      ePressTime = 0;
       bus.emit('player:stomp', { x: this.root.position.x, z: this.root.position.z, time: now });
       bus.emit('player:step', {});
       this.stomp = 1;
       this.stompPulse = 1;
       this.stompOnBeat = this.isOnBeat(now) ? 1 : 0;
+    }
+    if (free && buckQueued) {
+      buckQueued = false;
+      const now = performance.now();
+      if (now - this.lastBuckAt >= BUCK_COOLDOWN_MS) {
+        this.lastBuckAt = now;
+        this.buck = 1;
+        this.stompPulse = 1;
+        this.stompOnBeat = 1;
+        this.pitchVel += 4.5;
+        const prevTrip = state.trip;
+        state.trip = Math.min(TRIP_MAX, state.trip + BUCK_TRIP_COST);
+        bus.emit('trip:changed', { trip: state.trip });
+        if (state.trip >= TRIP_MAX && prevTrip < TRIP_MAX) bus.emit('trip:max', {});
+        bus.emit('player:step', {});
+        bus.emit('ui:say', { key: 'story:fight.buck', seconds: 2.6 });
+        bus.emit('player:buck', { x: this.root.position.x, z: this.root.position.z, heading: this.heading, floor: state.floor });
+      }
+    } else if (!free) {
+      buckQueued = false;
     }
     if (free && pressed.has('KeyQ')) {
       bus.emit('player:look', {});
@@ -828,6 +874,7 @@ export class Horse {
     this.pitch += this.pitchVel * dt;
 
     this.stomp = Math.max(0, this.stomp - dt * 5);
+    this.buck = Math.max(0, this.buck - dt * 3.2);
     // Start ritual: lie down for ~1.1 s, then stand back up over ~1.5 s.
     let wakePitch = 0;
     let wakeDrop = 0;
@@ -862,7 +909,7 @@ export class Horse {
     this.rig.scale.set(1 + this.stomp * 0.07, 1 - this.stomp * 0.14, 1 + this.stomp * 0.07);
     this.look = Math.max(0, this.look - dt * 0.8);
     this.rig.rotation.z = this.sway;
-    this.rig.rotation.x = this.pitch * 0.2 - this.stomp * 0.15 + wakePitch;
+    this.rig.rotation.x = this.pitch * 0.2 - this.stomp * 0.15 + this.buck * 0.36 + wakePitch;
     this.rig.position.y = -this.stomp * 0.08 + wakeDrop;
     this.neck.rotation.z = this.sway * 1.2;
     this.neck.rotation.x = 0.5 + Math.sin(this.t * 2) * 0.08 * (v + k) + this.pitch * 0.4 + Math.sin(this.look * Math.PI) * 1.1;

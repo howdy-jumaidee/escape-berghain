@@ -328,6 +328,7 @@
     "mute_label": "mute",
     "floor_0": "1F",
     "floor_1": "2F",
+    "floor_2": "ROOF",
     "legend": {
       "memory": "MEMORY",
       "npc": "NPC",
@@ -338,7 +339,8 @@
       "bar_cloakroom": "BAR",
       "toilet_corridor": "WC",
       "panorama_bar": "PANO",
-      "back_exit": "EXIT"
+      "back_exit": "EXIT",
+      "roof_terrace": "ROOF"
     },
     "area": "Somewhere around here. Press M.",
     "exact": "Marked on your map. Press M."
@@ -469,7 +471,9 @@
   },
   "roof": {
     "locked": "Roped off. A sign says: TERRACE. MEMBERS WITH AT LEAST THREE MEMORIES.",
-    "enter": "The roof. Sunrise. Wind. Smokers who've been out here since Friday. Someone says the view is better on a horse."
+    "enter": "The roof. Sunrise. Wind. Smokers who've been out here since Friday. Someone says the view is better on a horse.",
+    "unlocked": "The rope on the roof stairs is down. Three memories and suddenly you're a member.",
+    "calm": "Fresh air. The trip slows down up here. Your head, briefly, belongs to you."
   },
   "patrol": {
     "shoved": [

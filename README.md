@@ -2,7 +2,7 @@
 
 You horsed around a little too hard. Now you're a horse. Trot home before you forget who you were.
 
-**Play it:** https://escape-berghain.vercel.app (production, from `main`)
+**Play it:** https://escapeberghain.dev (production, from `main`)
 
 Team Five, 24 hour game hackathon. Dee (code), Emma (3D), Robin (strategy).
 

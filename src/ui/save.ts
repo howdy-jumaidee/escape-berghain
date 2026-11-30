@@ -19,7 +19,7 @@ export interface TitleSave {
   finale: boolean;
 }
 
-const ZONES: readonly string[] = ['main_hall', 'bar_cloakroom', 'toilet_corridor', 'panorama_bar', 'back_exit'];
+const ZONES: readonly string[] = ['main_hall', 'bar_cloakroom', 'toilet_corridor', 'panorama_bar', 'back_exit', 'roof_terrace'];
 
 function isZone(z: unknown): z is ZoneId {
   return typeof z === 'string' && ZONES.includes(z);

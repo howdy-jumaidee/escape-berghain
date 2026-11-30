@@ -15,6 +15,8 @@ const ZONE_MIX: Record<ZoneId, Mix> = {
   toilet_corridor: { cutoff: 420, volume: 0.7, warm: 0, verb: 0.8, groove: 'broken' },
   panorama_bar: { cutoff: 15000, volume: 0.95, warm: 1, verb: 0.5, groove: 'warm' },
   back_exit: { cutoff: 600, volume: 0.45, warm: 0, verb: 0.06, groove: 'sparse' },
+  // Roof terrace (#237): the club is a muffled thump through the floor, open air, almost no echo.
+  roof_terrace: { cutoff: 320, volume: 0.5, warm: 1, verb: 0.04, groove: 'sparse' },
 };
 
 const MUFFLED: Mix = { cutoff: 220, volume: 0.9, warm: 0 };
