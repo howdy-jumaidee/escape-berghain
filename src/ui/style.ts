@@ -76,6 +76,8 @@ export const css = /* css */ `
 .eb-view-hint { position: absolute; right: var(--s-5); bottom: var(--s-5); font: 400 var(--t-xs)/var(--lh-tight) var(--mono);
   color: var(--text-3); text-shadow: var(--legible); opacity: 0; transition: opacity 2.2s ease; }
 .eb-view-hint.on { opacity: 1; }
+/* #69: in a face-to-face conversation the talk box spans the full width at the bottom. */
+.eb-ui.talking .eb-view-hint { display: none; }
 
 /* Interact prompt: a small frosted-glass keycap row, bottom centre. Fade in fast, out slow. */
 .eb-prompt { position: absolute; left: 50%; bottom: var(--s-6); transform: translateX(-50%); display: flex; align-items: center; gap: var(--s-2);
