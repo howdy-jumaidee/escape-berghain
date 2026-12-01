@@ -4,6 +4,7 @@
 // MATE spawned by the bar (item:spawn). Text keys live in content/story.json under story:quests.bear_glasses.*.
 import * as THREE from 'three';
 import { bus, state, cellCenter } from '../../contracts';
+import { danceFloorY } from '../dance-floor';
 
 const ID = 'bear_glasses' as const;
 const RANGE = 2.2;
@@ -47,7 +48,8 @@ export function startBearGlasses(root: THREE.Group, bear: BearTarget | undefined
   const glasses: Glass[] = GLASS_CELLS.map(([c, r]) => {
     const p = cellCenter(c, r);
     const mesh = makeGlass();
-    mesh.position.set(p.x, 0.03, p.z);
+    // All three cells are on the raised dance floor: sit on it, not under it (#356 review).
+    mesh.position.set(p.x, danceFloorY(c, r) + 0.03, p.z);
     mesh.visible = false;
     root.add(mesh);
     return { x: p.x, z: p.z, mesh, found: false };
