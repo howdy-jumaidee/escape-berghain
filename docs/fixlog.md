@@ -1,0 +1,8 @@
+# Fixlog
+
+One line per worked item. Format: item, branch, PR, result, owner.
+
+- Mate run quest (#264): carry mechanic, 0-based thanks index, 5 m callout — no new branch needed; already implemented and merged (PR #264, fix 1d1bfb5, merged 2026-11-29 21:27 UTC); verified in code on this branch and on origin/main (files identical), `npm run build` green. Result: no changes required, already live. Mistral
+- The ex quest (#266): offer only starts on first npc:talk, 20 s fail window, grabs ignored while talk lock held — no new branch needed; already implemented and merged (PR #266, fix 34133e0, merged 2026-11-29 21:32 UTC); verified in code on this branch and on origin/main, `npm run build` green. Result: no changes required, already live. Mistral
+- Lost socks quest (#267): 0-based found index, quest:progress on the bus instead of localStorage, Continue keeps socks — no new branch needed; already implemented and merged (PR #267, fix aa51e0c, merged 2026-11-29 21:28 UTC); verified in code on this branch and on origin/main (only a stale header comment about localStorage remains in src/world/quests/lost_socks.ts), `npm run build` green. Result: no changes required, already live. Mistral
+- Speedrun timer (#270): best time only for real escape endings (full_memory/secret_dj/guest_list), continued runs never save or compare a best — no new branch needed; already implemented and merged (PR #270, fix 6ee133f, merged 2026-11-29 21:28 UTC); verified in code on this branch and on origin/main, `npm run build` green. Note: ROADMAP's "no Daily button yet" is stale — #309 later made the Daily button always-on and that is live on main, so the button was left as is. Result: no changes required, already live. Mistral
