@@ -10,6 +10,7 @@ import { startHelp } from './help';
 import { startMap } from './map';
 import { startTouch, enterFullscreen, isTouchCapable, isIOSBrowser, isStandaloneApp } from './touch';
 import { startSpeedrun, addDailyButton, runFlags } from './speedrun';
+import { startSettings } from './settings';
 import { startBadges } from './badges';
 import { headRow } from './hud';
 import { readTitleSave, hasSaveProgress, clearTitleSave, type TitleSave } from './save';
@@ -241,6 +242,7 @@ export function startUi(): void {
   startMap(root);
   startTouch(root);
   startSpeedrun(root);
+  startSettings(root);
   startBadges(root);
 
   // Tap to advance face-to-face dialogue on phones (answers have their own click handlers).
