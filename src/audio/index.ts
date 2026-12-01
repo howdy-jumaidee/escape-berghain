@@ -73,6 +73,8 @@ export function startAudio(): void {
       // Intro: the kick through a concrete wall until the horse lands.
       m.setMix(state.started ? mixNow() : MUFFLED);
       m.start();
+      // Saved slider positions apply from the first note (#324).
+      m.setVolumes(musicVol, sfxVol);
       cues.attach(m.ctx, m.sfxIn, m.verbIn);
       // If the browser keeps audio suspended, keep a silent beat going and retry on the next real input.
       const retry = () => void m.ctx.resume();
@@ -132,8 +134,15 @@ export function startAudio(): void {
     // #325: the roof terrace gets a wind bed until you leave it.
     music?.wind(zone === 'roof_terrace');
   });
-  // #324: music and sfx volume sliders from the settings panel.
-  bus.on('settings:changed', ({ music: mv, sfx: sv }) => music?.setVolumes(mv / 100, sv / 100));
+  // #324: music and sfx volume sliders from the settings panel. The panel emits before the Techno
+  // exists (startUi runs first), so keep the last values and apply them right after `new Techno()`.
+  let musicVol = 1;
+  let sfxVol = 1;
+  bus.on('settings:changed', ({ music: mv, sfx: sv }) => {
+    musicVol = mv / 100;
+    sfxVol = sv / 100;
+    music?.setVolumes(musicVol, sfxVol);
+  });
   bus.on('trip:changed', ({ trip }) => music?.setTrip(trip / TRIP_MAX, state.brainFreezeActive));
 
   bus.on('player:step', () => music?.sfxStep());

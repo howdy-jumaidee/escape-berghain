@@ -18,7 +18,8 @@ export interface Settings {
 const KEY = 'eb-settings-v1';
 const CAPTION_SCALE: Record<CaptionSize, number> = { small: 0.85, normal: 1, large: 1.25 };
 
-export const DEFAULT_SETTINGS: Settings = { music: 80, sfx: 90, captions: 'normal', reduceFlash: false };
+// 100/100 is the untouched mix, so players who never open the panel hear exactly what they heard before.
+export const DEFAULT_SETTINGS: Settings = { music: 100, sfx: 100, captions: 'normal', reduceFlash: false };
 
 const clamp01 = (x: unknown): number => (typeof x === 'number' && Number.isFinite(x) ? Math.min(100, Math.max(0, Math.round(x))) : 100);
 
