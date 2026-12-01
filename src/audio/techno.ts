@@ -59,6 +59,8 @@ export class Techno {
   private groove: Groove = 'four';
   private choirGain: GainNode;
   private crowdGain: GainNode;
+  /** #325: the roof wind bed while the player is on the roof terrace, null when silent. */
+  private windBed: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   /** Called for each quarter note with the audio time it lands on. */
   onBeat: (n: number, audioTime: number) => void = () => {};
 
@@ -904,6 +906,69 @@ export class Techno {
     o.connect(lp).connect(g).connect(this.sfx);
     o.start(t);
     o.stop(t + 0.75);
+  }
+
+  // ---------- #325: event sounds. Everything routes through this.sfx, so the Sounds slider scales it (#324). ----------
+
+  /** map:revealed: a soft two-note sting; an 'exact' reveal rises a third note higher. */
+  sfxReveal(exact: boolean): void {
+    const t = this.ctx.currentTime;
+    const a = 698.5;
+    const b = exact ? 1174.7 : 880;
+    this.tone(t, a, a, 0.35, 0.1, 'sine', 0.5);
+    this.tone(t + 0.09, b, b, 0.55, 0.1, 'sine', 0.5);
+    if (exact) this.tone(t + 0.2, b * 1.335, b * 1.335, 0.7, 0.07, 'sine', 0.5);
+  }
+
+  /** player:buck: a thump plus a whoosh, and the torch lands in a metallic clatter shortly after. */
+  sfxBuck(): void {
+    const t = this.ctx.currentTime;
+    this.tone(t, 120, 45, 0.35, 0.4, 'sine');
+    this.noiseHit(t, 0.3, 'bandpass', 900, 0.22, this.sfx, 0.3);
+    this.noiseHit(t + 0.5, 0.16, 'highpass', 5200, 0.14, this.sfx, 0.3);
+    this.tone(t + 0.45, 2300 + Math.random() * 500, 1700, 0.06, 0.1, 'square', 0.4);
+    this.tone(t + 0.53, 3200, 2400, 0.05, 0.08, 'square', 0.4);
+  }
+
+  /** shutters:open: a warm, slow chime that sits under the music. */
+  sfxChime(): void {
+    const t = this.ctx.currentTime;
+    [523.3, 659.3, 784, 1046.5].forEach((f, i) => this.tone(t + i * 0.22, f, f, 1.6, 0.07, 'sine', 0.8));
+  }
+
+  /** quest:done: a short happy arpeggio. */
+  sfxQuest(): void {
+    const t = this.ctx.currentTime;
+    [523.3, 659.3, 784, 1046.5].forEach((f, i) => this.tone(t + i * 0.08, f, f, 0.35, 0.1, 'triangle', 0.4));
+  }
+
+  /** Roof terrace wind (#325): a filtered-noise bed that swells in on entry and fades out on leaving. */
+  wind(on: boolean): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (on && !this.windBed) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 400;
+      f.Q.value = 0.6;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.15, t + 1.8);
+      src.connect(f).connect(g).connect(this.sfx);
+      src.start(t, Math.random());
+      this.windBed = { src, g };
+    } else if (!on && this.windBed) {
+      const w = this.windBed;
+      this.windBed = null;
+      w.g.gain.cancelScheduledValues(t);
+      w.g.gain.setValueAtTime(Math.max(0.0001, w.g.gain.value), t);
+      w.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+      w.src.stop(t + 0.9);
+    }
   }
 
   private tone(t: number, f0: number, f1: number, len: number, vol: number, type: OscillatorType, verb = 0): void {
