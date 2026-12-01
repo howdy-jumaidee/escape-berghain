@@ -235,7 +235,9 @@ renderer.setAnimationLoop(() => {
   flicker.intensity = Math.random() < 0.04 ? 10 : 120 + Math.sin(t * 50) * 15;
 
   // Lasers sweep on the beat.
-  lasers.rotation.y = Math.sin(t * 0.9) * 0.5 + flash * 0.05;
+  // Keep the sweep small: with the 20 m beams in scene.ts this keeps every beam over the dance
+  // floor and off the west deck (#370).
+  lasers.rotation.y = Math.sin(t * 0.9) * 0.18 + flash * 0.05;
   lasers.children.forEach((b, i) => (b.rotation.x = 0.08 + Math.sin(t * 1.3 + i) * 0.06));
 
   // Closing time: the house lights flicker on.
