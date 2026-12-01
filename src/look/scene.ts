@@ -368,8 +368,9 @@ export function buildScene(): Look {
   scene.add(dustPoints);
 
   // Lasers fanning out from the DJ booth (swept by game-boot). The booth sits on the raised dance
-  // floor, so the fan starts at FLOOR_HEIGHT + 4.2; beams are 30 m so the steepest sweep tilt
-  // (0.14 rad in game-boot) ends them at y ~ 9, never below the dance floor or the ground floor (#361).
+  // floor, so the fan starts at FLOOR_HEIGHT + 4.2; beams are 20 m with a +/-0.6 rad spread and the
+  // fan sweeps +/-0.18 rad (game-boot), so even the steepest beam ends over the dance floor
+  // (x >= 18, y >= 10) and never crosses the west deck or drops below it (#361, #370).
   const lasers = new THREE.Group();
   lasers.position.set(22 * S, FLOOR_HEIGHT + 4.2, 7 * S);
   const laserMats = [new THREE.Color(0.25, 1.35, 0.5), new THREE.Color(1.4, 0.14, 0.32)].map(
@@ -384,9 +385,9 @@ export function buildScene(): Look {
       }),
   );
   for (let i = 0; i < 8; i++) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 30), laserMats[i % 2]);
-    beam.geometry.translate(0, 0, 15);
-    beam.rotation.y = (i / 7 - 0.5) * 1.6;
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 20), laserMats[i % 2]);
+    beam.geometry.translate(0, 0, 10);
+    beam.rotation.y = (i / 7 - 0.5) * 1.2;
     beam.rotation.x = 0.1;
     lasers.add(beam);
   }
