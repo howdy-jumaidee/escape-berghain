@@ -1,7 +1,7 @@
 // Look: lights, fog, volumetric daylight shafts and industrial dust haze. Owned by Emma.
 // World coordinates: CELL = 6, CEILING = 19, FLOOR_HEIGHT = 9. Main hall spans x = 6..66, z = 6..54.
 import * as THREE from 'three';
-import { CELL, CEILING } from '../contracts';
+import { CELL, CEILING, FLOOR_HEIGHT } from '../contracts';
 import { painterlyFromUrl } from './painterly';
 import { buildSmokeShader } from './smoke';
 
@@ -355,9 +355,11 @@ export function buildScene(): Look {
   dustPoints.renderOrder = 3;
   scene.add(dustPoints);
 
-  // Lasers fanning out from the DJ booth (swept by game-boot).
+  // Lasers fanning out from the DJ booth (swept by game-boot). The booth sits on the raised dance
+  // floor, so the fan starts at FLOOR_HEIGHT + 4.2; beams are 30 m so the steepest sweep tilt
+  // (0.14 rad in game-boot) ends them at y ~ 9, never below the dance floor or the ground floor (#361).
   const lasers = new THREE.Group();
-  lasers.position.set(22 * S, 4.2, 7 * S);
+  lasers.position.set(22 * S, FLOOR_HEIGHT + 4.2, 7 * S);
   const laserMats = [new THREE.Color(0.25, 1.35, 0.5), new THREE.Color(1.4, 0.14, 0.32)].map(
     (c) =>
       new THREE.MeshBasicMaterial({
@@ -370,8 +372,8 @@ export function buildScene(): Look {
       }),
   );
   for (let i = 0; i < 8; i++) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 62), laserMats[i % 2]);
-    beam.geometry.translate(0, 0, 31);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 30), laserMats[i % 2]);
+    beam.geometry.translate(0, 0, 15);
     beam.rotation.y = (i / 7 - 0.5) * 1.6;
     beam.rotation.x = 0.1;
     lasers.add(beam);

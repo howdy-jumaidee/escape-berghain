@@ -73,6 +73,8 @@ export function startAudio(): void {
       // Intro: the kick through a concrete wall until the horse lands.
       m.setMix(state.started ? mixNow() : MUFFLED);
       m.start();
+      // Saved slider positions apply from the first note (#324).
+      m.setVolumes(musicVol, sfxVol);
       cues.attach(m.ctx, m.sfxIn, m.verbIn);
       // If the browser keeps audio suspended, keep a silent beat going and retry on the next real input.
       const retry = () => void m.ctx.resume();
@@ -126,9 +128,20 @@ export function startAudio(): void {
     else void music.ctx.resume();
   });
 
-  bus.on('zone:entered', () => {
+  bus.on('zone:entered', ({ zone }) => {
     if (!state.ending) music?.setMix(mixNow());
     if (state.started && !state.ending) music?.sfxZone();
+    // #325: the roof terrace gets a wind bed until you leave it.
+    music?.wind(zone === 'roof_terrace');
+  });
+  // #324: music and sfx volume sliders from the settings panel. The panel emits before the Techno
+  // exists (startUi runs first), so keep the last values and apply them right after `new Techno()`.
+  let musicVol = 1;
+  let sfxVol = 1;
+  bus.on('settings:changed', ({ music: mv, sfx: sv }) => {
+    musicVol = mv / 100;
+    sfxVol = sv / 100;
+    music?.setVolumes(musicVol, sfxVol);
   });
   bus.on('trip:changed', ({ trip }) => music?.setTrip(trip / TRIP_MAX, state.brainFreezeActive));
 
@@ -170,7 +183,15 @@ export function startAudio(): void {
     if (id === 4) music?.sfxKeys();
   });
   bus.on('door:refused', () => music?.sfxBad());
-  bus.on('shutters:open', () => music?.sfxGate());
+  // #325: the shutter gate plus a warm slow chime under the music (the event fires once per run).
+  bus.on('shutters:open', () => {
+    music?.sfxGate();
+    music?.sfxChime();
+  });
+  // #325: event sounds.
+  bus.on('map:revealed', ({ level }) => music?.sfxReveal(level === 'exact'));
+  bus.on('player:buck', () => music?.sfxBuck());
+  bus.on('quest:done', () => music?.sfxQuest());
   bus.on('secret:dj', () => music?.sfxCrowd());
   bus.on('crowd:cheer', () => music?.cheer());
   bus.on('crowd:bump', () => music?.sfxBump());
@@ -213,6 +234,7 @@ export function startAudio(): void {
   bus.on('guide:nudge', () => music?.sfxNudge());
   bus.on('ending:show', ({ ending }) => {
     if (!music) return;
+    music.wind(false);
     if (ending === 'partial_memory') music.setMix({ cutoff: 300, volume: 0.6, warm: 0 });
     // The resident horse DJ keeps the music going.
     else if (ending === 'full_memory') music.fadeOut(6);

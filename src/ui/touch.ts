@@ -2,17 +2,34 @@
 // Talks to existing systems by emitting standard KeyboardEvent keydown/keyup codes on window.
 import { bus, state } from '../contracts';
 import { t } from './text';
+import { toggleSettings } from './settings';
 
 const DEADZONE = 0.22;
 const STICK_MAX_PX = 38;
 
-function isTouchCapable(): boolean {
+export function isTouchCapable(): boolean {
   const params = new URLSearchParams(location.search);
   if (params.has('touch')) return true;
   if (params.has('desktop')) return false;
   return (
     /iPhone|iPod|Android.*Mobile|Windows Phone|webOS|BlackBerry|Opera Mini|IEMobile/i.test(navigator.userAgent) ||
     window.matchMedia('(hover: none) and (pointer: coarse)').matches
+  );
+}
+
+/** iOS Safari in a browser tab: element fullscreen is blocked there, only home-screen apps go full screen. */
+export function isIOSBrowser(): boolean {
+  return (
+    /iPhone|iPod|iPad/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+/** Running as an installed home-screen / fullscreen app (#314): no browser bar to hide. */
+export function isStandaloneApp(): boolean {
+  return (
+    (navigator as { standalone?: boolean }).standalone === true ||
+    window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
   );
 }
 
@@ -154,9 +171,25 @@ export function startTouch(root: HTMLElement): void {
     menu.classList.toggle('open', v);
     menuBtn.classList.toggle('active', v);
   };
-  const fsItem = mkBtn(menu, 'eb-menu-item', t('story:touch.fullscreen'), () => toggleFullscreen());
+  // #314: when running as an installed app there is no browser bar, so the Fullscreen row is pointless.
+  const fsItem = mkBtn(menu, 'eb-menu-item', t('story:touch.fullscreen'), () => {
+    if (isIOSBrowser() && !isStandaloneApp()) {
+      // iPhone Safari blocks element fullscreen: tell the player how to install instead of doing nothing.
+      bus.emit('ui:say', { key: 'story:touch.install_hint', seconds: 8 });
+      setMenu(false);
+      return;
+    }
+    toggleFullscreen();
+    setMenu(false);
+  });
+  if (isStandaloneApp()) fsItem.style.display = 'none';
   mkBtn(menu, 'eb-menu-item', t('story:touch.view'), () => tapKey('KeyV'));
   mkBtn(menu, 'eb-menu-item sound', t('story:touch.sound'), () => tapKey('KeyN'));
+  // #324: settings row in the same menu.
+  mkBtn(menu, 'eb-menu-item', t('story:settings.title'), () => {
+    setMenu(false);
+    toggleSettings();
+  });
   const menuBtn = mkBtn(tools, 'eb-menu-btn', t('story:touch.menu'), () => setMenu(!menuOpen));
   menuBtn.setAttribute('aria-label', t('story:touch.menu_label'));
   // The menu closes on the next tap anywhere outside it.

@@ -52,6 +52,9 @@ export const css = /* css */ `
   --track-label: 0.18em;
   --measure: 62ch;
 
+  /* #324: caption/dialogue size from the settings panel (small 0.85, normal 1, large 1.25). Set on <html> by settings.ts. */
+  --eb-caption-scale: 1;
+
   /* Text over the moving, blurred scene. */
   --legible: 0 0 2px #000, 0 0 8px #000, 0 0 18px rgba(0, 0, 0, 0.85);
   --scrim: rgba(0, 0, 0, 0.62);
@@ -65,17 +68,20 @@ export const css = /* css */ `
   max-width: min(var(--measure), calc(100vw - 2 * var(--s-4))); padding: var(--s-2) var(--s-4);
   background: var(--scrim); border-radius: 2px; text-align: center; text-wrap: balance;
   font: 400 var(--t-sm)/var(--lh-body) var(--mono); color: var(--text-1); text-shadow: var(--legible);
+  font-size: calc(var(--t-sm) * var(--eb-caption-scale));
   opacity: 0; transition: opacity 0.4s; }
 .eb-say.on { opacity: 1; }
 .eb-say:empty { display: none; }
 .eb-ui.touch .eb-say { top: max(var(--s-2), env(safe-area-inset-top)); bottom: auto;
   max-width: min(44ch, calc(100vw - 260px)); padding: var(--s-1) var(--s-3);
-  font-size: var(--t-xs); line-height: 1.35; }
+  font-size: calc(var(--t-xs) * var(--eb-caption-scale)); line-height: 1.35; }
 
 /* View toggle reminder: quiet, bottom right, still readable. */
 .eb-view-hint { position: absolute; right: var(--s-5); bottom: var(--s-5); font: 400 var(--t-xs)/var(--lh-tight) var(--mono);
   color: var(--text-3); text-shadow: var(--legible); opacity: 0; transition: opacity 2.2s ease; }
 .eb-view-hint.on { opacity: 1; }
+/* #69: in a face-to-face conversation the talk box spans the full width at the bottom. */
+.eb-ui.talking .eb-view-hint { display: none; }
 
 /* Interact prompt: a small frosted-glass keycap row, bottom centre. Fade in fast, out slow. */
 .eb-prompt { position: absolute; left: 50%; bottom: var(--s-6); transform: translateX(-50%); display: flex; align-items: center; gap: var(--s-2);
@@ -131,13 +137,38 @@ export const css = /* css */ `
 .eb-help.closed .eb-help-tab { display: inline-block; }
 .eb-help.live .eb-help-tab { opacity: 1; }
 
+/* Settings panel (#324): Esc on desktop (game pauses while open), a row in the touch ⋯ menu on phones.
+   A centred frosted-glass card on a dim backdrop, above help/map/touch (z 3-7), below title and endings (z 10). */
+.eb-settings { display: none; position: absolute; inset: 0; z-index: 8; place-items: center;
+  padding: var(--s-4); background: rgba(0, 0, 0, 0.55); pointer-events: auto; }
+.eb-settings.on { display: grid; }
+.eb-settings-panel { width: min(340px, 100%); max-height: calc(100% - 2 * var(--s-4)); overflow-y: auto;
+  padding: var(--s-4); border-radius: 8px;
+  background: rgba(20, 20, 24, 0.72); border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); }
+.eb-settings-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); }
+.eb-settings-title { font: 400 var(--t-sm)/var(--lh-tight) var(--mono); letter-spacing: var(--track-label);
+  text-transform: uppercase; color: var(--text-1); }
+.eb-settings-row { display: grid; gap: var(--s-2); margin-top: var(--s-4); }
+.eb-settings-label { font: 400 var(--t-xs)/var(--lh-tight) var(--mono); letter-spacing: 0.08em; color: var(--text-2); }
+.eb-settings-slider { width: 100%; accent-color: var(--text-1); cursor: pointer; }
+.eb-settings-choices { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.eb-settings-choice, .eb-settings-toggle { all: unset; box-sizing: border-box; pointer-events: auto; cursor: pointer;
+  padding: var(--s-1) var(--s-3); border: 1px solid var(--line); border-radius: 6px;
+  font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-2); }
+.eb-settings-choice:hover, .eb-settings-choice:focus-visible,
+.eb-settings-toggle:hover, .eb-settings-toggle:focus-visible { border-color: var(--text-1); color: #fff; outline: none; }
+.eb-settings-choice.active, .eb-settings-toggle.active { background: var(--text-1); border-color: var(--text-1); color: #000; }
+.eb-settings-toggle { justify-self: start; min-width: 4.5em; text-align: center; }
+
 /* Dialogue in passing: a name and a line, bottom left. */
 .eb-talk { position: absolute; left: var(--s-6); bottom: var(--s-6); max-width: min(520px, calc(100vw - 2 * var(--s-4)));
   opacity: 0; transition: opacity 0.2s; text-shadow: var(--legible); }
 .eb-talk.on { opacity: 1; }
 .eb-talk b { display: block; margin-bottom: var(--s-2); font: 400 var(--t-xs)/var(--lh-tight) var(--mono);
   letter-spacing: var(--track-label); text-transform: uppercase; color: var(--text-3); }
-.eb-talk p { margin: 0; font: 400 var(--t-md)/var(--lh-body) var(--mono); text-wrap: pretty; }
+.eb-talk p { margin: 0; font: 400 var(--t-md)/var(--lh-body) var(--mono); text-wrap: pretty;
+  font-size: calc(var(--t-md) * var(--eb-caption-scale)); }
 .eb-answers { margin-top: var(--s-3); display: grid; gap: var(--s-1); pointer-events: auto; }
 .eb-answers:empty { display: none; }
 .eb-answers button { all: unset; cursor: pointer; display: flex; gap: var(--s-3); align-items: baseline;
@@ -162,7 +193,7 @@ export const css = /* css */ `
 /* In a face to face conversation they sit just under the letterbox bar. While talking, they move to the top. */
 .eb-ui.talking .eb-say { bottom: auto; top: 12vh; }
 .eb-talk.focus b { margin-bottom: var(--s-3); }
-.eb-talk.focus p { max-width: var(--measure); margin: 0 auto; font-size: var(--t-lg); line-height: var(--lh-body); text-wrap: balance; }
+.eb-talk.focus p { max-width: var(--measure); margin: 0 auto; font-size: calc(var(--t-lg) * var(--eb-caption-scale)); line-height: var(--lh-body); text-wrap: balance; }
 .eb-talk-hint { display: none; margin-top: var(--s-4); font: 400 var(--t-xs)/var(--lh-body) var(--mono); color: var(--text-3); }
 .eb-talk.focus .eb-talk-hint { display: block; }
 .eb-talk.focus.choosing .eb-talk-hint { display: none; }
@@ -206,6 +237,9 @@ export const css = /* css */ `
 .eb-reset-save:hover, .eb-reset-save:focus-visible { color: var(--text-1); }
 .eb-reset-save[hidden] { display: none; }
 .eb-sub { margin-top: var(--s-5); font: 400 var(--t-xs)/var(--lh-body) var(--mono); color: var(--text-3); }
+/* #314: one-time iPhone install hint on the title screen. */
+.eb-install-hint { margin-top: var(--s-3); max-width: min(46ch, 84vw); font: 400 var(--t-xs)/1.45 var(--mono);
+  color: var(--text-2); text-wrap: balance; }
 .eb-intro { font: 400 clamp(var(--t-md), 2.2vw, var(--t-xl))/1.6 var(--mono); color: var(--text-2); max-width: min(var(--measure), 80vw);
   text-wrap: balance; transition: opacity 0.25s; position: relative; }
 .eb-swirl { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -441,6 +475,9 @@ html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: v
   .eb-intro { font-size: var(--t-sm); max-width: 48ch; }
   .eb-help { left: max(var(--s-3), env(safe-area-inset-left)); top: max(var(--s-3), env(safe-area-inset-top)); width: 248px; }
   .eb-help-panel { padding: var(--s-2); }
+  /* #324: the settings card stays inside short landscape phones and scrolls if needed. */
+  .eb-settings { padding: var(--s-3); }
+  .eb-settings-panel { padding: var(--s-3); }
   .eb-map-panel { width: 120px; }
   .eb-map-canvas { width: 120px; height: 120px; }
   /* HUD widget stays compact next to the touch controls: smaller heads, thinner bar. The
@@ -451,13 +488,13 @@ html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: v
   /* Captions sit tucked at the top centre instead of the middle of the screen. */
   .eb-say { top: max(var(--s-2), env(safe-area-inset-top)); bottom: auto;
     max-width: min(44ch, calc(100vw - 260px)); padding: var(--s-1) var(--s-3);
-    font-size: var(--t-xs); line-height: 1.35; }
+    font-size: calc(var(--t-xs) * var(--eb-caption-scale)); line-height: 1.35; }
   /* Passing NPC one-liners sit neatly at bottom-centre between stick and buttons, never blocking the horse. */
   .eb-talk:not(.focus) { left: 50%; right: auto; bottom: max(var(--s-3), env(safe-area-inset-bottom));
     transform: translateX(-50%); max-width: min(42ch, calc(100vw - 290px));
     padding: var(--s-1) var(--s-3); background: var(--scrim); border-radius: 4px; text-align: center; }
   .eb-talk:not(.focus) b { margin-bottom: var(--s-1); }
-  .eb-talk:not(.focus) p { font-size: var(--t-xs); line-height: 1.35; }
+  .eb-talk:not(.focus) p { font-size: calc(var(--t-xs) * var(--eb-caption-scale)); line-height: 1.35; }
   .eb-bar-top, .eb-bar-bottom { height: 6vh; }
   .eb-talk.focus { padding: var(--s-5) max(var(--s-4), env(safe-area-inset-right)) var(--s-3) max(var(--s-4), env(safe-area-inset-left)); }
   .eb-talk.focus p { font-size: var(--t-md); }
@@ -473,4 +510,12 @@ html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: v
 /* Speedrun timer line on end cards + the Daily run button on the title (#246). */
 .eb-speedrun { margin-top: var(--s-5); font: 400 var(--t-sm)/var(--lh-body) var(--mono); color: var(--text-2); text-shadow: var(--legible); }
 .eb-daily { margin-left: var(--s-2); }
+
+/* #328: achievement badges under the speedrun line on the end card. Up to three pills, wrap on phones. */
+.eb-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-4); }
+.eb-badge { display: inline-flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-3);
+  border: 1px solid var(--line); border-radius: 999px;
+  font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-2); text-shadow: var(--legible); }
+.eb-badge-new { font-style: normal; color: var(--text-1); letter-spacing: 0.12em; text-transform: uppercase;
+  border-left: 1px solid var(--line); padding-left: var(--s-2); }
 `;
