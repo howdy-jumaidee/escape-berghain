@@ -503,6 +503,19 @@
     "6": "Lighting tech: Your phone lit up the Panorama gallery all night. Forty messages. It's up there somewhere.",
     "7": "Darkroom keeper: A shoe? The darkroom keeps one from everybody. Yours is in there. Deep in."
   },
+  "settings": {
+    "title": "Settings",
+    "music": "Music",
+    "sounds": "Sounds",
+    "captions": "Captions",
+    "captions_small": "Small",
+    "captions_normal": "Normal",
+    "captions_large": "Large",
+    "reduce_flash": "Reduce flashing",
+    "on": "On",
+    "off": "Off",
+    "close": "Close"
+  },
   "badges": {
     "new": "new",
     "all_seven": "All seven",

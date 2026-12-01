@@ -40,6 +40,9 @@ export class Techno {
   readonly meter: AnalyserNode;
   private wall: BiquadFilterNode;
   private stingDuck: GainNode;
+  /** #324: user volume from the settings panel, on its own node so setMix/fadeOut never fight the slider. */
+  private musicUser: GainNode;
+  private sfxUser: GainNode;
   private tripFilter: BiquadFilterNode;
   private tripLfoGain: GainNode;
   private reverb: GainNode;
@@ -98,7 +101,10 @@ export class Techno {
     // Stings (a lost horse head, #231) duck the whole music bus through here, past the wall filter,
     // so they never fight setMix's volume automation.
     this.stingDuck = gain(ctx, 1);
-    this.music.connect(this.tripFilter).connect(this.wall).connect(this.stingDuck).connect(this.master);
+    // The settings Music slider drives musicUser only; setMix/fadeOut keep automating this.music.
+    // Reverb return, duck and delay all feed into this.music, so they follow the slider too.
+    this.musicUser = gain(ctx, 1);
+    this.music.connect(this.tripFilter).connect(this.wall).connect(this.stingDuck).connect(this.musicUser).connect(this.master);
 
     // Trip LFO swings the filter. Depth grows with the trip.
     const lfo = ctx.createOscillator();
@@ -108,7 +114,9 @@ export class Techno {
     lfo.start();
 
     this.sfx = gain(ctx, 0.8);
-    this.sfx.connect(this.master);
+    // The settings Sounds slider drives sfxUser only, on top of the fixed 0.8 sfx bus level.
+    this.sfxUser = gain(ctx, 1);
+    this.sfx.connect(this.sfxUser).connect(this.master);
 
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
@@ -327,6 +335,14 @@ export class Techno {
     this.warm = mix.warm;
     // Only zone mixes carry a groove; one-off mixes (focus muffle, endings) keep the floor's beat.
     if (mix.groove) this.groove = mix.groove;
+  }
+
+  /** #324: music and sfx volume from the settings panel, 0..1 each. */
+  setVolumes(musicVol: number, sfxVol: number): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.musicUser.gain.setTargetAtTime(Math.min(1, Math.max(0, musicVol)), t, 0.05);
+    this.sfxUser.gain.setTargetAtTime(Math.min(1, Math.max(0, sfxVol)), t, 0.05);
   }
 
   /** The sound effect bus (dry, past the wall filter) and the reverb send. For the ear cues in cues.ts. */
