@@ -8,8 +8,9 @@ import { t, list, lookup } from './text';
 import { playIntro } from './intro';
 import { startHelp } from './help';
 import { startMap } from './map';
-import { startTouch } from './touch';
+import { startTouch, enterFullscreen, isTouchCapable, isIOSBrowser, isStandaloneApp } from './touch';
 import { startSpeedrun, addDailyButton, runFlags } from './speedrun';
+import { startBadges } from './badges';
 import { headRow } from './hud';
 import { readTitleSave, hasSaveProgress, clearTitleSave, type TitleSave } from './save';
 
@@ -240,6 +241,7 @@ export function startUi(): void {
   startMap(root);
   startTouch(root);
   startSpeedrun(root);
+  startBadges(root);
 
   // Tap to advance face-to-face dialogue on phones (answers have their own click handlers).
   talk.addEventListener('click', (e) => {
@@ -441,6 +443,21 @@ export function startUi(): void {
   playBtn.textContent = t('story:start.button');
   addDailyButton(actions);
   el('div', 'eb-sub', box).textContent = t('story:start.sub');
+  // #314: on iPhone Safari (not installed as a home-screen app) fullscreen is impossible in a tab,
+  // so say so once on the title screen. The flag lives in localStorage, wrapped in try/catch.
+  const installHint = el('div', 'eb-install-hint', box);
+  installHint.textContent = t('story:touch.install_hint');
+  installHint.hidden = true;
+  if (isTouchCapable() && isIOSBrowser() && !isStandaloneApp()) {
+    try {
+      if (window.localStorage.getItem('eb-install-hint-seen') !== '1') {
+        installHint.hidden = false;
+        window.localStorage.setItem('eb-install-hint-seen', '1');
+      }
+    } catch {
+      installHint.hidden = false;
+    }
+  }
   const resetSaveBtn = el('button', 'eb-reset-save', box);
   resetSaveBtn.type = 'button';
   resetSaveBtn.textContent = t('story:title_ui.reset_save');
@@ -478,6 +495,8 @@ export function startUi(): void {
   const go = (cont: TitleSave | null) => {
     if (leaving) return;
     leaving = true;
+    // #314: on touch, Play/Continue also asks for real fullscreen + landscape; a refusal never blocks the game.
+    if (isTouchCapable()) enterFullscreen();
     removeEventListener('keydown', onKey);
     toggleBtn.removeEventListener('click', onToggle);
     playBtn.removeEventListener('click', onPlay);
