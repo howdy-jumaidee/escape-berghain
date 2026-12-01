@@ -1,7 +1,8 @@
 // Look: lights, fog, volumetric daylight shafts and industrial dust haze. Owned by Emma.
 // World coordinates: CELL = 6, CEILING = 19, FLOOR_HEIGHT = 9. Main hall spans x = 6..66, z = 6..54.
 import * as THREE from 'three';
-import { CELL, CEILING } from '../contracts';
+import { CELL, CEILING, FLOOR_HEIGHT } from '../contracts';
+import { level } from '../data';
 import { painterlyFromUrl } from './painterly';
 import { buildSmokeShader } from './smoke';
 
@@ -127,6 +128,17 @@ function createLightShaft(
   return mesh;
 }
 
+
+/** #360: the y a light shaft lands on. Shafts used to run to y = 0 and passed straight through
+ * the raised dance floor (y = FLOOR_HEIGHT); now they end on the floor surface they hit. */
+function shaftFloorY(x: number, z: number): number {
+  const d = (level as unknown as { danceFloor?: [[number, number], [number, number]] }).danceFloor;
+  if (!d) return 0;
+  const [c0, r0] = d[0];
+  const [c1, r1] = d[1];
+  return x >= c0 * CELL && x <= (c1 + 1) * CELL && z >= r0 * CELL && z <= (r1 + 1) * CELL ? FLOOR_HEIGHT : 0;
+}
+
 export function buildScene(): Look {
   const scene = new THREE.Scene();
   const painterly = painterlyFromUrl();
@@ -215,7 +227,7 @@ export function buildScene(): Look {
   morning.position.set(62 * S, 0.02, 47.4 * S);
   scene.add(morning);
 
-  // Volumetric daylight shafts pouring at an angle from tall north & west windows (y = 14 m -> floor y = 0).
+  // Volumetric daylight shafts pouring at an angle from tall north & west windows (y = 14 m -> the floor they land on, #360).
   const shaftTex = makeShaftTexture();
   const northShaftMat = new THREE.MeshBasicMaterial({
     map: shaftTex,
@@ -247,7 +259,7 @@ export function buildScene(): Look {
     scene.add(
       createLightShaft(
         new THREE.Vector3(topX, 14, 6.3),
-        new THREE.Vector3(botX, 0, 21.5),
+        new THREE.Vector3(botX, shaftFloorY(botX, 21.5), 21.5),
         topR,
         botR,
         northShaftMat,
@@ -265,7 +277,7 @@ export function buildScene(): Look {
     scene.add(
       createLightShaft(
         new THREE.Vector3(6.3, 14, topZ),
-        new THREE.Vector3(23.0, 0, botZ),
+        new THREE.Vector3(23.0, shaftFloorY(23.0, botZ), botZ),
         topR,
         botR,
         westShaftMat,
@@ -293,9 +305,9 @@ export function buildScene(): Look {
     side: THREE.DoubleSide,
   });
   scene.add(
-    createLightShaft(new THREE.Vector3(24, 13.5, 11), new THREE.Vector3(18, 0, 30), 0.7, 5.2, clubBeamRed),
-    createLightShaft(new THREE.Vector3(42, 13.5, 11), new THREE.Vector3(48, 0, 32), 0.7, 5.4, clubBeamViolet),
-    createLightShaft(new THREE.Vector3(33, 14.5, 10), new THREE.Vector3(33, 0, 38), 0.85, 6.2, clubBeamRed),
+    createLightShaft(new THREE.Vector3(24, 13.5, 11), new THREE.Vector3(18, shaftFloorY(18, 30), 30), 0.7, 5.2, clubBeamRed),
+    createLightShaft(new THREE.Vector3(42, 13.5, 11), new THREE.Vector3(48, shaftFloorY(48, 32), 32), 0.7, 5.4, clubBeamViolet),
+    createLightShaft(new THREE.Vector3(33, 14.5, 10), new THREE.Vector3(33, shaftFloorY(33, 38), 38), 0.85, 6.2, clubBeamRed),
   );
 
   // Volumetric smoke-machine GLSL shader (~20% thickness on dancefloors, ~5% in uncommon areas).
