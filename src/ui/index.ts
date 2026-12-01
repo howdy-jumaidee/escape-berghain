@@ -242,7 +242,6 @@ export function startUi(): void {
   startMap(root);
   startTouch(root);
   startSpeedrun(root);
-<<<<<<< HEAD
   startSettings(root);
   startBadges(root);
 
