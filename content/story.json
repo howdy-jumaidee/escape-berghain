@@ -502,5 +502,14 @@
     "5": "Pup: Woof. The riddle horse in the toilets asked about you. That's what woof means, trust me.",
     "6": "Lighting tech: Your phone lit up the Panorama gallery all night. Forty messages. It's up there somewhere.",
     "7": "Darkroom keeper: A shoe? The darkroom keeps one from everybody. Yours is in there. Deep in."
+  },
+  "badges": {
+    "new": "new",
+    "all_seven": "All seven",
+    "ghost": "Ghost",
+    "stomper": "Stomper",
+    "sober": "Sober-ish",
+    "quest_horse": "Quest horse",
+    "daily": "Daily"
   }
 }
