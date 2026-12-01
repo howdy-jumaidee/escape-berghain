@@ -76,6 +76,8 @@ export const css = /* css */ `
 .eb-view-hint { position: absolute; right: var(--s-5); bottom: var(--s-5); font: 400 var(--t-xs)/var(--lh-tight) var(--mono);
   color: var(--text-3); text-shadow: var(--legible); opacity: 0; transition: opacity 2.2s ease; }
 .eb-view-hint.on { opacity: 1; }
+/* #69: in a face-to-face conversation the talk box spans the full width at the bottom. */
+.eb-ui.talking .eb-view-hint { display: none; }
 
 /* Interact prompt: a small frosted-glass keycap row, bottom centre. Fade in fast, out slow. */
 .eb-prompt { position: absolute; left: 50%; bottom: var(--s-6); transform: translateX(-50%); display: flex; align-items: center; gap: var(--s-2);
@@ -206,6 +208,9 @@ export const css = /* css */ `
 .eb-reset-save:hover, .eb-reset-save:focus-visible { color: var(--text-1); }
 .eb-reset-save[hidden] { display: none; }
 .eb-sub { margin-top: var(--s-5); font: 400 var(--t-xs)/var(--lh-body) var(--mono); color: var(--text-3); }
+/* #314: one-time iPhone install hint on the title screen. */
+.eb-install-hint { margin-top: var(--s-3); max-width: min(46ch, 84vw); font: 400 var(--t-xs)/1.45 var(--mono);
+  color: var(--text-2); text-wrap: balance; }
 .eb-intro { font: 400 clamp(var(--t-md), 2.2vw, var(--t-xl))/1.6 var(--mono); color: var(--text-2); max-width: min(var(--measure), 80vw);
   text-wrap: balance; transition: opacity 0.25s; position: relative; }
 .eb-swirl { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -473,4 +478,12 @@ html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: v
 /* Speedrun timer line on end cards + the Daily run button on the title (#246). */
 .eb-speedrun { margin-top: var(--s-5); font: 400 var(--t-sm)/var(--lh-body) var(--mono); color: var(--text-2); text-shadow: var(--legible); }
 .eb-daily { margin-left: var(--s-2); }
+
+/* #328: achievement badges under the speedrun line on the end card. Up to three pills, wrap on phones. */
+.eb-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-4); }
+.eb-badge { display: inline-flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-3);
+  border: 1px solid var(--line); border-radius: 999px;
+  font: 400 var(--t-xs)/var(--lh-tight) var(--mono); color: var(--text-2); text-shadow: var(--legible); }
+.eb-badge-new { font-style: normal; color: var(--text-1); letter-spacing: 0.12em; text-transform: uppercase;
+  border-left: 1px solid var(--line); padding-left: var(--s-2); }
 `;
