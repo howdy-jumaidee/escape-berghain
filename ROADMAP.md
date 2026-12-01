@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status Tuesday 1 Dec, 10:20 CET.** Live on https://escapeberghain.dev. `main` was released at 10:17 with the caption fix (#349), installable web app (#351), sound pass (#355) and end badges (#358). **SuperGrok orchestrates until Saturday 5 Dec** (see `AGENTS.md`). **The project freezes Wednesday 2 Dec in the evening**: one last release, then no more work.
+**Status Tuesday 1 Dec, 10:20 CET.** Live on https://escapeberghain.dev. `main` was released at 10:17 with the caption fix (#349), installable web app (#351), sound pass (#355) and end badges (#358). **SuperGrok orchestrates until Saturday 5 Dec** (see `AGENTS.md`). **The project freezes Wednesday 2 Dec in the evening**: one last release, then no more work. **Frozen for a couple of days. #360, #361 and #370 are the last changes.**
 
 ## Now (read this first)
 
@@ -17,7 +17,7 @@ Start nothing that isn't on this list. Check the issue and PR before acting, thi
 | stretch | SuperGrok | #237 roof terrace, only if everything above is done by Wednesday noon |
 | last | SuperGrok | Wednesday evening: final release to `main`, short status here, stop |
 
-**Not this week:** #67, #152, #218, #220, #221. Gemini Neon is out (quota until Friday evening, and stays off this project). `reduceFlash` from #324 is stored but not wired into `src/fx/`; leave it.
+**Not this week:** #67, #152, #218, #220, #221, #371, #372. Parked idea from Dee (after the freeze): more benches like in Panorama Bar on the other dancefloors in the big turbine-hall room with the WC/smoking area, reusing the same assets, plus proper toilets there instead of the old shitty toilet. Gemini Neon is out (quota until Friday evening, and stays off this project). `reduceFlash` from #324 is stored but not wired into `src/fx/`; leave it.
 
 **Check on a real phone (Dee):** install to home screen on iPhone (#351). On iPad the Fullscreen menu row shows the install hint instead of going fullscreen.
 

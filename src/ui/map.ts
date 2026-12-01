@@ -38,9 +38,20 @@ const F1_WEIRDOS = [
 ];
 
 // Run seed for the 'area' reveal rings (#286): fixed for the whole run, re-rolled on every game:start.
-let runSeed = (Math.random() * 2 ** 32) >>> 0;
+// ?seed=... (daily runs) stays deterministic; anything else gets a random seed per run.
+let runSeed = 0;
+const seedParam = new URLSearchParams(location.search).get('seed');
 const reseed = (): void => {
-  runSeed = (Math.random() * 2 ** 32) >>> 0;
+  if (seedParam) {
+    let h = 2166136261;
+    for (let i = 0; i < seedParam.length; i++) {
+      h ^= seedParam.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    runSeed = h >>> 0;
+  } else {
+    runSeed = (Math.random() * 2 ** 32) >>> 0;
+  }
 };
 reseed();
 

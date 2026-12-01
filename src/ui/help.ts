@@ -58,7 +58,9 @@ export function startHelp(root: HTMLElement): void {
 
   // #313: touch devices get touch-worded tips.
   const tips = list(isTouch ? 'story:help.tips_touch' : 'story:help.tips');
-  const hints = list('story:help.hints');
+  // Daily run (?seed=daily, #308): vague hints that name no fixed spot.
+  const daily = new URLSearchParams(location.search).get('seed') === 'daily';
+  const hints = list(daily ? 'story:help.hints_daily' : 'story:help.hints');
   const foundTag = t('story:help.found');
   const recoveredWord = t('story:help.recovered');
   // #286: "Ask around" line for memories nobody has told you about yet. The copy lands with #288;
