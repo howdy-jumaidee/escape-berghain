@@ -68,6 +68,15 @@ export interface Spot {
   r: number;
 }
 
+export interface CrowdCollider {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  enabled: boolean;
+  floor: number;
+}
+
 export class Crowd {
   readonly root = new THREE.Group();
   private n = 0;
@@ -121,8 +130,10 @@ export class Crowd {
   private t = 0;
   private cheer = 0;
   private faceTarget: { x: number; z: number } | null;
+  private colliders: readonly CrowdCollider[];
 
-  constructor(level: LevelData, avoid: Spot[]) {
+  constructor(level: LevelData, avoid: Spot[], colliders: readonly CrowdCollider[] = []) {
+    this.colliders = colliders;
     const rand = mulberry(47);
     const zoneOf = (col: number, row: number): ZoneId | null => {
       for (const [zone, [[c0, r0], [c1, r1]]] of Object.entries(level.zones) as [ZoneId, [[number, number], [number, number]]][]) {
@@ -133,8 +144,17 @@ export class Crowd {
     const booth = level.markers.dj_booth;
     this.faceTarget = booth ? cellCenter(booth[0], booth[1]) : null;
 
+    const hitsWall = (x: number, z: number, floor: number, pad: number): boolean => {
+      for (const b of this.colliders) {
+        if (!b.enabled || (b.floor !== -1 && b.floor !== floor)) continue;
+        if (x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad) return true;
+      }
+      return false;
+    };
+
     const add = (x: number, z: number, queue = false, y = 0) => {
       if (avoid.some((a) => (a.x - x) ** 2 + (a.z - z) ** 2 < a.r * a.r)) return;
+      if (hitsWall(x, z, y > 4.5 ? 1 : 0, RADIUS + 0.25)) return;
       this.home.push(x, z);
       this.origin.push(x, z);
       this.drift.push(x, z);
@@ -683,6 +703,7 @@ export class Crowd {
           this.pos[ix + 1] = this.origin[ix + 1] + (dz / dist) * 0.7;
         }
       }
+      this.resolveWall(ix, onGallery ? 1 : 0, RADIUS + 0.16);
       const x = this.pos[ix];
       const z = this.pos[ix + 1];
 
@@ -791,6 +812,40 @@ export class Crowd {
     for (const m of this.vcMeshes) {
       if (m) m.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  /** Push a dancer out of enabled wall/prop colliders on their floor so limbs never clip through walls. */
+  private resolveWall(ix: number, floor: number, margin: number): void {
+    const r2 = margin * margin;
+    let x = this.pos[ix];
+    let z = this.pos[ix + 1];
+    for (const b of this.colliders) {
+      if (!b.enabled || (b.floor !== -1 && b.floor !== floor)) continue;
+      const cx = Math.max(b.minX, Math.min(x, b.maxX));
+      const cz = Math.max(b.minZ, Math.min(z, b.maxZ));
+      const dx = x - cx;
+      const dz = z - cz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= r2) continue;
+      if (d2 > 1e-8) {
+        const d = Math.sqrt(d2);
+        const push = margin - d;
+        x += (dx / d) * push;
+        z += (dz / d) * push;
+      } else {
+        const left = x - b.minX;
+        const right = b.maxX - x;
+        const top = z - b.minZ;
+        const bottom = b.maxZ - z;
+        const m = Math.min(left, right, top, bottom);
+        if (m === left) x = b.minX - margin;
+        else if (m === right) x = b.maxX + margin;
+        else if (m === top) z = b.minZ - margin;
+        else z = b.maxZ + margin;
+      }
+    }
+    this.pos[ix] = x;
+    this.pos[ix + 1] = z;
   }
 
   /** Push the horse out of dancers and shove them a little. Returns true on a real bump. Mutates pos. */
