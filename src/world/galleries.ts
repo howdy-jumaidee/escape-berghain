@@ -109,9 +109,9 @@ const WEST_STAIR_E: Rect = { minX: STAIR_MAX_X, maxX: 12.5, minZ: STAIR_MIN_Z, m
 const MEZZ: Rect = { minX: 12.5, maxX: 18, minZ: 12.0, maxZ: SOUTH_DECK.minZ };
 // Walkable-only overlap across the west deck -> mezz -> dance floor junctions. Flush seams erode
 // into a 1.4 m gap the horse can't cross, and the west light shafts land right at x ~ 12.3 (#360).
-const MEZZ_WALKABLE: Rect = { minX: 10.9, maxX: 19.6, minZ: 12.0, maxZ: SOUTH_DECK.minZ };
+const MEZZ_WALKABLE: Rect = { minX: 10.9, maxX: 19.6, minZ: 12.0, maxZ: SOUTH_DECK.minZ + 1.6 };
 const DANCE: Rect = { minX: 18, maxX: 66, minZ: 12.0, maxZ: 54 };
-const SOUTH_W: Rect = { minX: 6.5, maxX: 8.2, minZ: SOUTH_DECK.minZ, maxZ: SOUTH_DECK.maxZ };
+const SOUTH_W: Rect = { minX: 6.5, maxX: 8.2, minZ: SOUTH_DECK.minZ - 1.6, maxZ: SOUTH_DECK.maxZ };
 const SOUTH_E: Rect = { minX: 12, maxX: 65.5, minZ: SOUTH_DECK.minZ, maxZ: SOUTH_DECK.maxZ };
 // Overlaps SOUTH_W and SOUTH_E by 1.6 m. A flush join at x = 12 stalls a horse walking off the landing.
 const SOUTH_LAND: Rect = { minX: 6.6, maxX: 13.6, minZ: 50.8, maxZ: SOUTH_DECK.maxZ };
