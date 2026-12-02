@@ -68,6 +68,15 @@ export interface Spot {
   r: number;
 }
 
+export interface CrowdCollider {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  enabled: boolean;
+  floor: number;
+}
+
 export class Crowd {
   readonly root = new THREE.Group();
   private n = 0;
@@ -121,8 +130,10 @@ export class Crowd {
   private t = 0;
   private cheer = 0;
   private faceTarget: { x: number; z: number } | null;
+  private colliders: readonly CrowdCollider[];
 
-  constructor(level: LevelData, avoid: Spot[]) {
+  constructor(level: LevelData, avoid: Spot[], colliders: readonly CrowdCollider[] = []) {
+    this.colliders = colliders;
     const rand = mulberry(47);
     const zoneOf = (col: number, row: number): ZoneId | null => {
       for (const [zone, [[c0, r0], [c1, r1]]] of Object.entries(level.zones) as [ZoneId, [[number, number], [number, number]]][]) {
@@ -133,8 +144,17 @@ export class Crowd {
     const booth = level.markers.dj_booth;
     this.faceTarget = booth ? cellCenter(booth[0], booth[1]) : null;
 
+    const hitsWall = (x: number, z: number, floor: number, pad: number): boolean => {
+      for (const b of this.colliders) {
+        if (!b.enabled || (b.floor !== -1 && b.floor !== floor)) continue;
+        if (x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad) return true;
+      }
+      return false;
+    };
+
     const add = (x: number, z: number, queue = false, y = 0) => {
       if (avoid.some((a) => (a.x - x) ** 2 + (a.z - z) ** 2 < a.r * a.r)) return;
+      if (hitsWall(x, z, y > 4.5 ? 1 : 0, RADIUS + 0.25)) return;
       this.home.push(x, z);
       this.origin.push(x, z);
       this.drift.push(x, z);
@@ -189,6 +209,19 @@ export class Crowd {
       this.n++;
     };
 
+    // Phase C Panorama rooms on the south gallery (y = 9). Mirror src/world/pano-layout.ts.
+    // Keeps PANO_WC, SMOKE_ROOM (plus its narrow 1.74 m north gallery), lounge furniture,
+    // alcoves, DJ console, and bar counter clear of dancers so the horse never wedges.
+    const panoRoomBlocked = (x: number, z: number) =>
+      (x > 26.2 && x < 35.3 && z > 48.25 && z < 53.35) ||
+      (x > 35.1 && x < 47.5 && z > 48.25 && z < 53.35) ||
+      (x > 48.2 && x < 54.4 && z > 52.3 && z < 53.25) ||
+      (x > 48.2 && x < 50.1 && z > 51.2 && z < 51.95) ||
+      (x > 52.9 && x < 54.8 && z > 51.2 && z < 51.95) ||
+      (x > 54.8 && x < 59.3 && z > 50.25 && z < 53.35) ||
+      (x - 33) ** 2 + (z - 51.3) ** 2 < 1.85 ** 2 ||
+      (x > 60.2 && z > 51.9);
+
     // Keep clear of the ground-floor Panorama Bar Selector stand ([8, 10]), bar doorway, gate_shortcut ([13, 9]), and rare ghoul ([15, 7]).
     const floorSpotBlocked = (x: number, z: number) =>
       (x - 51.7) ** 2 + (z - 63.7) ** 2 < 1.55 ** 2 ||
@@ -222,7 +255,9 @@ export class Crowd {
             const z = c.z + (rand() - 0.5) * (CELL - 0.8);
             if (clear && Math.hypot(x - c.x, z - c.z) < clear) continue;
             if (floorSpotBlocked(x, z)) continue;
-            add(x, z, false, danceFloorY(col, row));
+            const fy = danceFloorY(col, row);
+            if (fy > 0 && panoRoomBlocked(x, z)) continue;
+            add(x, z, false, fy);
             break;
           }
         }
@@ -270,14 +305,7 @@ export class Crowd {
       (x > 13.0 && x < 17.4 && z > 53.2 && z < 67.6) ||
       (x > 36.0 && x < 42.0 && z > 52.6 && z < 68.0) ||
       // Phase C rooms on the south gallery. Keep in step with src/world/pano-layout.ts.
-      (x > 26.2 && x < 35.3 && z > 48.25 && z < 53.35) ||
-      (x > 35.1 && x < 47.5 && z > 50.05 && z < 53.3) ||
-      (x > 48.2 && x < 54.4 && z > 52.3 && z < 53.25) ||
-      (x > 48.2 && x < 50.1 && z > 51.2 && z < 51.95) ||
-      (x > 52.9 && x < 54.8 && z > 51.2 && z < 51.95) ||
-      (x > 54.8 && x < 59.3 && z > 50.25 && z < 53.35) ||
-      (x - 33) ** 2 + (z - 51.3) ** 2 < 1.85 ** 2 ||
-      (x > 60.2 && z > 51.9) ||
+      panoRoomBlocked(x, z) ||
       // Ice cream horse on the catwalk, cell [2, 4].
       (x > 13.4 && x < 16.6 && z > 25.6 && z < 28.6);
     const column = (x: number, z0: number, z1: number) => {
@@ -683,6 +711,7 @@ export class Crowd {
           this.pos[ix + 1] = this.origin[ix + 1] + (dz / dist) * 0.7;
         }
       }
+      this.resolveWall(ix, onGallery ? 1 : 0, RADIUS + 0.16);
       const x = this.pos[ix];
       const z = this.pos[ix + 1];
 
@@ -791,6 +820,40 @@ export class Crowd {
     for (const m of this.vcMeshes) {
       if (m) m.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  /** Push a dancer out of enabled wall/prop colliders on their floor so limbs never clip through walls. */
+  private resolveWall(ix: number, floor: number, margin: number): void {
+    const r2 = margin * margin;
+    let x = this.pos[ix];
+    let z = this.pos[ix + 1];
+    for (const b of this.colliders) {
+      if (!b.enabled || (b.floor !== -1 && b.floor !== floor)) continue;
+      const cx = Math.max(b.minX, Math.min(x, b.maxX));
+      const cz = Math.max(b.minZ, Math.min(z, b.maxZ));
+      const dx = x - cx;
+      const dz = z - cz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= r2) continue;
+      if (d2 > 1e-8) {
+        const d = Math.sqrt(d2);
+        const push = margin - d;
+        x += (dx / d) * push;
+        z += (dz / d) * push;
+      } else {
+        const left = x - b.minX;
+        const right = b.maxX - x;
+        const top = z - b.minZ;
+        const bottom = b.maxZ - z;
+        const m = Math.min(left, right, top, bottom);
+        if (m === left) x = b.minX - margin;
+        else if (m === right) x = b.maxX + margin;
+        else if (m === top) z = b.minZ - margin;
+        else z = b.maxZ + margin;
+      }
+    }
+    this.pos[ix] = x;
+    this.pos[ix + 1] = z;
   }
 
   /** Push the horse out of dancers and shove them a little. Returns true on a real bump. Mutates pos. */
