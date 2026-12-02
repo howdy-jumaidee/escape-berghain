@@ -601,6 +601,12 @@
         "reply": "Horses ran the old club. One of them was the booker. Here, old school trick.",
         "effect": "chaos",
         "reply_used": "That horse booked Ricardo three times. Legend."
+      },
+      {
+        "id": "lighter",
+        "text": "You dropped your lighter, grandpa.",
+        "reply": "Up on the Panorama gallery. Bring it back and I'll point at your next memory.",
+        "reply_used": "Still up there, horse. Gallery. Panorama. Look."
       }
     ]
   },

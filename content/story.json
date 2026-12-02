@@ -467,6 +467,12 @@
       "round": "Round {n}. Push on the beat.",
       "win": "The rival horse slides back into the queue. You go first. The queue cheers quietly, because it's a toilet queue.",
       "lose": "You got shoved. Straight onto the wet floor. You slide past three cubicles and a philosophy lecture."
+    },
+    "raver_lighter": {
+      "label": "Lighter",
+      "offer": "Old raver: My lighter, up on the Panorama gallery. Bring it back.",
+      "found": "Got it. Downstairs to the raver.",
+      "done": "Old raver: Good horse. Your next memory is on the map now."
     }
   },
   "fight": {
