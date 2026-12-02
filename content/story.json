@@ -22,7 +22,6 @@
     "all": "We remember. The street, the bike, the river. Go.",
     "herd_warning_1": "That's once. The herd were people too, you know. They passed out three times.",
     "herd_warning_2": "Twice. One more blackout and we legally belong to the Panorama Bar herd.",
-    "first_daily": "First memory: your glasses. Somewhere by the DJ booth. Follow the shimmer. Try not to step on anyone's leather.",
     "fragment_6": "Our phone. 1 percent, 40 messages, and a selfie with a horse. The horse is us. Moving on.",
     "fragment_7": "A shoe. A human shoe. Our size, from before. Keep it, we might need feet again.",
     "next_riddle": "That's everything but the riddle. The riddle horse in the toilets has been asking for us. Bring the keys."
@@ -272,15 +271,6 @@
       "Your phone. Somewhere up on the Panorama Bar gallery.",
       "Your left shoe. Somewhere deep in the darkroom."
     ],
-    "hints_daily": [
-      "Your glasses. Somewhere by the DJ booth.",
-      "",
-      "Your ticket 47. Somewhere in the bar.",
-      "",
-      "",
-      "Your phone. Somewhere up on the Panorama Bar gallery.",
-      "Your left shoe. Somewhere deep in the darkroom."
-    ],
     "ask": "Nobody's told you where yet. Ask around."
   },
   "darkroom": {
@@ -479,7 +469,6 @@
   "speedrun": {
     "time": "Time",
     "best": "Best",
-    "daily": "Daily run",
     "new_best": "New best. Tell nobody, it's embarrassing how fast that was."
   },
   "roof": {
@@ -522,7 +511,6 @@
     "ghost": "Ghost",
     "stomper": "Stomper",
     "sober": "Sober-ish",
-    "quest_horse": "Quest horse",
-    "daily": "Daily"
+    "quest_horse": "Quest horse"
   }
 }

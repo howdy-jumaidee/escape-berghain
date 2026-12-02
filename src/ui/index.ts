@@ -9,7 +9,7 @@ import { playIntro } from './intro';
 import { startHelp } from './help';
 import { startMap } from './map';
 import { startTouch, enterFullscreen, isTouchCapable, isIOSBrowser, isStandaloneApp } from './touch';
-import { startSpeedrun, addDailyButton, runFlags } from './speedrun';
+import { startSpeedrun, runFlags } from './speedrun';
 import { startSettings } from './settings';
 import { startBadges } from './badges';
 import { headRow } from './hud';
@@ -443,7 +443,6 @@ export function startUi(): void {
   const playBtn = el('button', 'eb-play', actions);
   playBtn.type = 'button';
   playBtn.textContent = t('story:start.button');
-  addDailyButton(actions);
   el('div', 'eb-sub', box).textContent = t('story:start.sub');
   // #314: on iPhone Safari (not installed as a home-screen app) fullscreen is impossible in a tab,
   // so say so once on the title screen. The flag lives in localStorage, wrapped in try/catch.
