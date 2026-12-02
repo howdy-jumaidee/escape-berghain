@@ -189,6 +189,19 @@ export class Crowd {
       this.n++;
     };
 
+    // Phase C Panorama rooms on the south gallery (y = 9). Mirror src/world/pano-layout.ts.
+    // Keeps PANO_WC, SMOKE_ROOM (plus its narrow 1.74 m north gallery), lounge furniture,
+    // alcoves, DJ console, and bar counter clear of dancers so the horse never wedges.
+    const panoRoomBlocked = (x: number, z: number) =>
+      (x > 26.2 && x < 35.3 && z > 48.25 && z < 53.35) ||
+      (x > 35.1 && x < 47.5 && z > 48.25 && z < 53.35) ||
+      (x > 48.2 && x < 54.4 && z > 52.3 && z < 53.25) ||
+      (x > 48.2 && x < 50.1 && z > 51.2 && z < 51.95) ||
+      (x > 52.9 && x < 54.8 && z > 51.2 && z < 51.95) ||
+      (x > 54.8 && x < 59.3 && z > 50.25 && z < 53.35) ||
+      (x - 33) ** 2 + (z - 51.3) ** 2 < 1.85 ** 2 ||
+      (x > 60.2 && z > 51.9);
+
     // Keep clear of the ground-floor Panorama Bar Selector stand ([8, 10]), bar doorway, gate_shortcut ([13, 9]), and rare ghoul ([15, 7]).
     const floorSpotBlocked = (x: number, z: number) =>
       (x - 51.7) ** 2 + (z - 63.7) ** 2 < 1.55 ** 2 ||
@@ -222,7 +235,9 @@ export class Crowd {
             const z = c.z + (rand() - 0.5) * (CELL - 0.8);
             if (clear && Math.hypot(x - c.x, z - c.z) < clear) continue;
             if (floorSpotBlocked(x, z)) continue;
-            add(x, z, false, danceFloorY(col, row));
+            const fy = danceFloorY(col, row);
+            if (fy > 0 && panoRoomBlocked(x, z)) continue;
+            add(x, z, false, fy);
             break;
           }
         }
@@ -270,14 +285,7 @@ export class Crowd {
       (x > 13.0 && x < 17.4 && z > 53.2 && z < 67.6) ||
       (x > 36.0 && x < 42.0 && z > 52.6 && z < 68.0) ||
       // Phase C rooms on the south gallery. Keep in step with src/world/pano-layout.ts.
-      (x > 26.2 && x < 35.3 && z > 48.25 && z < 53.35) ||
-      (x > 35.1 && x < 47.5 && z > 50.05 && z < 53.3) ||
-      (x > 48.2 && x < 54.4 && z > 52.3 && z < 53.25) ||
-      (x > 48.2 && x < 50.1 && z > 51.2 && z < 51.95) ||
-      (x > 52.9 && x < 54.8 && z > 51.2 && z < 51.95) ||
-      (x > 54.8 && x < 59.3 && z > 50.25 && z < 53.35) ||
-      (x - 33) ** 2 + (z - 51.3) ** 2 < 1.85 ** 2 ||
-      (x > 60.2 && z > 51.9) ||
+      panoRoomBlocked(x, z) ||
       // Ice cream horse on the catwalk, cell [2, 4].
       (x > 13.4 && x < 16.6 && z > 25.6 && z < 28.6);
     const column = (x: number, z0: number, z1: number) => {
