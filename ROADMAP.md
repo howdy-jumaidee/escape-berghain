@@ -1,23 +1,29 @@
 # Roadmap
 
-**Status Tuesday 1 Dec, 10:20 CET.** Live on https://escapeberghain.dev. `main` was released at 10:17 with the caption fix (#349), installable web app (#351), sound pass (#355) and end badges (#358). **SuperGrok orchestrates until Saturday 5 Dec** (see `AGENTS.md`). **The project freezes Wednesday 2 Dec in the evening**: one last release, then no more work.
+**Status Wednesday 2 Dec, 11:30 CET — FROZEN until further notice (next week).** Live on https://escapeberghain.dev. Do not start new work or open PRs until Dee unfreezes the project.
 
-## Now (read this first)
+## Shipped in the 2 Dec freeze release
 
-Start nothing that isn't on this list. Check the issue and PR before acting, this table can be behind GitHub.
+- **#360** Walk through the light beams on the upper floor (PR #365)
+- **#361** Lasers no longer poke through the ground floor into the WC corridor (PR #363)
+- **#370** DJ laser fan contained over the dance floor (PR #373)
+- **#371** Crowd & NPCs kept clear of `danceFloor` shell walls and `layoutB.toilet` washroom walls (PR #375)
+- **#372 & floor-1 walkability** Panorama Bar `SMOKING` entrance (`pano_window`), `PANO_GALLERY`, south ramp & west stair top landings, and `z = 47.5` mezzanine seam unblocked (PR #377, PR #380)
+- **Daily run removal** Ported PR #368 onto `dev` so `DAILY RUN` stays removed (PR #376)
 
-| Order | Who | Task |
+## Next steps (parked until next week)
+
+| Order | Task | Notes |
 |---|---|---|
-| 1 | Mistral | **PRIORITY** #361 lasers poking out of the darkroom into the WC corridor |
-| 2 | Mistral | **PRIORITY** #360 can't walk through the light beams upstairs |
-| 3 | Mistral | PR #356 bear's glasses: fix the review (glasses sit under the raised dance floor) |
-| any time | SuperGrok | Review PRs #354 (settings) and #357 (lighter), fixes are pushed. Then review Mistral's PRs as they land, merge and release |
-| 4 | SuperGrok | #66 bug bash on `dev`. File what you find, give simple bugs to Mistral |
-| 5 | SuperGrok | #68 patrol balance with crowd cover |
-| stretch | SuperGrok | #237 roof terrace, only if everything above is done by Wednesday noon |
-| last | SuperGrok | Wednesday evening: final release to `main`, short status here, stop |
+| 1 | PR #356 (`326-bear-glasses`) | Fix review: glasses sit under the raised dance floor |
+| 2 | PR #357 (`327-raver-lighter`) | Review and merge when ready |
+| 3 | #66 bug bash on `dev` | File what you find |
+| 4 | #68 patrol balance | Balance with crowd cover |
+| 5 | #237 roof terrace | Stretch goal |
+| backlog | Benches & proper toilets | Dee's idea: reuse Panorama Bar benches on the other turbine-hall dance floors, plus proper toilets instead of the old one |
+| backlog | #67, #152, #218, #220, #221 | Plus custom donkey & unicorn 3D assets, unlockable skins, DJ battle |
 
-**Not this week:** #67, #152, #218, #220, #221. Gemini Neon is out (quota until Friday evening, and stays off this project). `reduceFlash` from #324 is stored but not wired into `src/fx/`; leave it.
+**Leave untouched:** Gemini Neon stays off this project. `reduceFlash` from #324 is stored but not wired into `src/fx/`; leave it.
 
 **Check on a real phone (Dee):** install to home screen on iPhone (#351). On iPad the Fullscreen menu row shows the install hint instead of going fullscreen.
 
