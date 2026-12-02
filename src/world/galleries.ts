@@ -107,6 +107,9 @@ const WEST_NORTH: Rect = { minX: 6.5, maxX: 12.5, minZ: 12.0, maxZ: STAIR_MIN_Z 
 const WEST_STAIR_W: Rect = { minX: 6.5, maxX: STAIR_MIN_X, minZ: STAIR_MIN_Z, maxZ: SOUTH_DECK.minZ };
 const WEST_STAIR_E: Rect = { minX: STAIR_MAX_X, maxX: 12.5, minZ: STAIR_MIN_Z, maxZ: SOUTH_DECK.minZ };
 const MEZZ: Rect = { minX: 12.5, maxX: 18, minZ: 12.0, maxZ: SOUTH_DECK.minZ };
+// Walkable-only overlap across the west deck -> mezz -> dance floor junctions. Flush seams erode
+// into a 1.4 m gap the horse can't cross, and the west light shafts land right at x ~ 12.3 (#360).
+const MEZZ_WALKABLE: Rect = { minX: 10.9, maxX: 19.6, minZ: 12.0, maxZ: SOUTH_DECK.minZ };
 const DANCE: Rect = { minX: 18, maxX: 66, minZ: 12.0, maxZ: 54 };
 const SOUTH_W: Rect = { minX: 6.5, maxX: 8.2, minZ: SOUTH_DECK.minZ, maxZ: SOUTH_DECK.maxZ };
 const SOUTH_E: Rect = { minX: 12, maxX: 65.5, minZ: SOUTH_DECK.minZ, maxZ: SOUTH_DECK.maxZ };
@@ -116,7 +119,7 @@ const SOUTH_LAND: Rect = { minX: 6.6, maxX: 13.6, minZ: 50.8, maxZ: SOUTH_DECK.m
 const WALKABLE: Rect[] = [
   WEST_NORTH, WEST_STAIR_W, WEST_STAIR_E, EAST_DECK,
   SOUTH_W, SOUTH_E, SOUTH_LAND,
-  MEZZ, DANCE, CATWALK_WALKABLE,
+  MEZZ, MEZZ_WALKABLE, DANCE, CATWALK_WALKABLE,
   STAIR_TOP_WALKABLE, RAMP_TONGUE, SMOKE_TONGUE,
 ];
 
