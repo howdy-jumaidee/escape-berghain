@@ -256,7 +256,7 @@ export class Crowd {
             if (clear && Math.hypot(x - c.x, z - c.z) < clear) continue;
             if (floorSpotBlocked(x, z)) continue;
             const fy = danceFloorY(col, row);
-            if (fy > 0 && panoRoomBlocked(x, z)) continue;
+            if (fy > 0 && (panoRoomBlocked(x, z) || (x > 12.2 && x < 18.4 && z > 47.2))) continue;
             add(x, z, false, fy);
             break;
           }
@@ -302,7 +302,8 @@ export class Crowd {
       !inWalkableDeck(x, z) ||
       pillars.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 2.5 ** 2) ||
       (x > 8.2 && x < 12.0 && z > 36.4 && z < 50.9) ||
-      (x > 13.0 && x < 17.4 && z > 53.2 && z < 67.6) ||
+      (x > 7.8 && x < 12.6 && z > 49.5 && z < 53.6) ||
+      (x > 12.2 && x < 18.4 && z > 47.2 && z < 67.6) ||
       (x > 36.0 && x < 42.0 && z > 52.6 && z < 68.0) ||
       // Phase C rooms on the south gallery. Keep in step with src/world/pano-layout.ts.
       panoRoomBlocked(x, z) ||
