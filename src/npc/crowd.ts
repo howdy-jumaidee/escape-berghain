@@ -90,6 +90,16 @@ export interface CrowdCollider {
   floor: number;
 }
 
+/** Floor-1 club bench AABBs (mirrors GALLERY_BENCHES in src/world/level.ts without cross-system imports). */
+const FLOOR1_BENCHES: readonly { minX: number; maxX: number; minZ: number; maxZ: number }[] = [
+  { minX: 25.6, maxX: 28.4, minZ: 12.425, maxZ: 13.275 },
+  { minX: 53.7, maxX: 56.3, minZ: 12.425, maxZ: 13.275 },
+  { minX: 64.525, maxX: 65.375, minZ: 19.6, maxZ: 22.4 },
+  { minX: 64.525, maxX: 65.375, minZ: 49.6, maxZ: 52.4 },
+  { minX: 6.625, maxX: 7.475, minZ: 16.6, maxZ: 19.4 },
+  { minX: 13.8, maxX: 16.6, minZ: 12.425, maxZ: 13.275 },
+];
+
 export class Crowd {
   readonly root = new THREE.Group();
   private n = 0;
@@ -161,6 +171,11 @@ export class Crowd {
       for (const b of this.colliders) {
         if (!b.enabled || (b.floor !== -1 && b.floor !== floor)) continue;
         if (x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad) return true;
+      }
+      if (floor === 1) {
+        for (const b of FLOOR1_BENCHES) {
+          if (x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad) return true;
+        }
       }
       return false;
     };
@@ -880,14 +895,13 @@ export class Crowd {
     const r2 = margin * margin;
     let x = this.pos[ix];
     let z = this.pos[ix + 1];
-    for (const b of this.colliders) {
-      if (!b.enabled || (b.floor !== -1 && b.floor !== floor)) continue;
+    const pushBox = (b: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
       const cx = Math.max(b.minX, Math.min(x, b.maxX));
       const cz = Math.max(b.minZ, Math.min(z, b.maxZ));
       const dx = x - cx;
       const dz = z - cz;
       const d2 = dx * dx + dz * dz;
-      if (d2 >= r2) continue;
+      if (d2 >= r2) return;
       if (d2 > 1e-8) {
         const d = Math.sqrt(d2);
         const push = margin - d;
@@ -904,6 +918,13 @@ export class Crowd {
         else if (m === top) z = b.minZ - margin;
         else z = b.maxZ + margin;
       }
+    };
+    for (const b of this.colliders) {
+      if (!b.enabled || (b.floor !== -1 && b.floor !== floor)) continue;
+      pushBox(b);
+    }
+    if (floor === 1) {
+      for (const b of FLOOR1_BENCHES) pushBox(b);
     }
     this.pos[ix] = x;
     this.pos[ix + 1] = z;
