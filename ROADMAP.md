@@ -1,6 +1,17 @@
 # Roadmap
 
-**Status Wednesday 2 Dec, 11:30 CET — FROZEN until further notice (next week).** Live on https://escapeberghain.dev. Do not start new work or open PRs until Dee unfreezes the project.
+**Status 14–15 Dec night shift — active on `dev`, ready for release to `main`.** Live on https://escapeberghain.dev.
+
+## Shipped in the 14 Dec night shift
+
+- **PR #356 (`#326`)** Bartender bear's lost glasses (floor-1 pickups + floor-0 handover & reachable MATE)
+- **PR #357 (`#327`)** Old raver's lighter (floor-1 `SMOKE_ROOM` `(45, 51)` + map reveal)
+- **PR #384 (`#68`)** Patrol balance with crowd cover + guards visibly parting dancers
+- **PR #385 (`#220`)** Unlockable horse skins (Unicorn, Donkey, Techno DJ, Chrome + minimal title picker)
+- **PR #386 (`#221`)** 3-round beat-matching DJ battle stomp-off (plus floor-1 DJ booth fix)
+- **PR #387 (`#237`)** Top-floor sunrise Roof Terrace above Panorama Bar (floor 2 at 18 m, velvet rope lock, Roof Smoker, Mate cooler, slower trip, floor-2 minimap)
+- **PR #388** Panorama-style club benches on turbine-hall dance floor/galleries + upgraded Berghain washrooms (zero ground mirrors, Panorama mirror strip intact)
+- **QA bug bash (`#66`) fixes** Cleared `[6, 8]` pillar blocking smoking-room stair landing, fixed `844x390` mobile Controls layout clipping, widened Panorama alcove doorways
 
 ## Shipped in the 2 Dec freeze release
 
@@ -11,17 +22,13 @@
 - **#372 & floor-1 walkability** Panorama Bar `SMOKING` entrance (`pano_window`), `PANO_GALLERY`, south ramp & west stair top landings, and `z = 47.5` mezzanine seam unblocked (PR #377, PR #380)
 - **Daily run removal** Ported PR #368 onto `dev` so `DAILY RUN` stays removed (PR #376)
 
-## Next steps (parked until next week)
+## Next steps
 
 | Order | Task | Notes |
 |---|---|---|
-| 1 | PR #356 (`326-bear-glasses`) | Fix review: glasses sit under the raised dance floor |
-| 2 | PR #357 (`327-raver-lighter`) | Review and merge when ready |
-| 3 | #66 bug bash on `dev` | File what you find |
-| 4 | #68 patrol balance | Balance with crowd cover |
-| 5 | #237 roof terrace | Stretch goal |
-| backlog | Benches & proper toilets | Dee's idea: reuse Panorama Bar benches on the other turbine-hall dance floors, plus proper toilets instead of the old one |
-| backlog | #67, #152, #218, #220, #221 | Plus custom donkey & unicorn 3D assets, unlockable skins, DJ battle |
+| backlog | `#67`, `#152`, `#218` | Open gameplay/polish backlog items |
+| backlog | `#36` | Vercel preview access |
+| backlog | Emma / Robin items | Custom donkey & unicorn 3D assets (`public/models/`), `content/` polish |
 
 **Leave untouched:** Gemini Neon stays off this project. `reduceFlash` from #324 is stored but not wired into `src/fx/`; leave it.
 
@@ -84,8 +91,8 @@ Each one is an issue for one model, in its own folder.
 - [x] **Mobile touch controls.** Landscape play with rotate-to-play poster and frosted-glass touch pills (#193, #197)
 - [x] **Save and continue (#215, #250).** Autosave to localStorage, Continue next to Play, a reset-save line. Horse heads saved too (#259)
 - [x] **Minimap & audio polish (#216, #222).** Click on `M`, `N` mute pill next to `M`, zone legend
-- [ ] **Unlockable skins for the horse.** Beat an ending or find a secret to unlock a look (unicorn horn after the blessing, donkey ears, etc.), picked on the title screen and stored in the same save.
-- [ ] **DJ battle.** A beat-matching stomp-off against a live DJ at the booth: land E on the beat to take rounds, miss and the crowd boos. Survive three rounds for a secret reward or a new ending.
+- [x] **Unlockable skins for the horse.** Beat an ending or find a secret to unlock a look (unicorn horn after the blessing, donkey ears, etc.), picked on the title screen and stored in the same save (#220).
+- [x] **DJ battle.** A beat-matching stomp-off against a live DJ at the booth: land E on the beat to take rounds, miss and the crowd boos. Survive three rounds for a secret reward or a new ending (#221).
 
 ## Pitch (Saturday 14:00 to 16:00)
 

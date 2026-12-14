@@ -74,6 +74,32 @@ const HEAD_SNOUT_Z = 0.48;
 export type CameraMode = 'follow' | 'eyes';
 export type Resolver = (pos: THREE.Vector3, radius: number) => void;
 export type RagdollKind = 'caught' | 'passout';
+type SkinId = 'classic' | 'unicorn' | 'donkey' | 'dj' | 'chrome';
+
+const SKINS_KEY = 'eb_skins_v1';
+const VALID_SKINS: readonly SkinId[] = ['classic', 'unicorn', 'donkey', 'dj', 'chrome'];
+
+function readSelectedSkin(): SkinId {
+  try {
+    const raw = window.localStorage.getItem(SKINS_KEY);
+    if (!raw) return 'classic';
+    const v: unknown = JSON.parse(raw);
+    if (!v || typeof v !== 'object') return 'classic';
+    const s = v as Record<string, unknown>;
+    if (s.v !== 1 || typeof s.selected !== 'string') return 'classic';
+    return (VALID_SKINS as readonly string[]).includes(s.selected) ? (s.selected as SkinId) : 'classic';
+  } catch {
+    return 'classic';
+  }
+}
+
+interface SavedMatProps {
+  color: THREE.Color;
+  metalness: number;
+  roughness: number;
+  emissive: THREE.Color;
+  emissiveIntensity: number;
+}
 
 interface LimbRagdoll {
   rx: number;
@@ -127,6 +153,9 @@ export class Horse {
   private head = new THREE.Group();
   private legs: THREE.Group[] = [];
   private mat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.8 });
+  private skinAccessories: THREE.Object3D[] = [];
+  private centaurOrigMats = new Map<THREE.MeshStandardMaterial, SavedMatProps>();
+  private centaurMatsCaptured = false;
   private velocity = new THREE.Vector3();
   private sway = 0;
   private swayVel = 0;
@@ -219,8 +248,10 @@ export class Horse {
     // Rigged centaur player model (31 bones, public/models/centaur.glb).
     this.centaur = new CentaurRig(() => {
       this.fallback.visible = false;
+      this.applySkin();
     });
     this.rig.add(this.centaur.group);
+    this.applySkin();
 
     // Subtle ground shockwave ring when stomping on the beat.
     this.stompRingMat = new THREE.MeshBasicMaterial({
@@ -269,6 +300,194 @@ export class Horse {
       this.wakeT = 0;
       lock('wake');
     });
+    bus.on('game:start', () => {
+      this.applySkin();
+    });
+  }
+
+  private clearSkinAccessories(): void {
+    for (const obj of this.skinAccessories) {
+      obj.removeFromParent();
+      obj.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.geometry.dispose();
+          const m = mesh.material;
+          if (Array.isArray(m)) m.forEach((mat) => mat.dispose());
+          else m?.dispose();
+        }
+      });
+    }
+    this.skinAccessories = [];
+  }
+
+  private captureCentaurMaterials(): void {
+    if (this.centaurMatsCaptured || !this.centaur.loaded) return;
+    this.centaurMatsCaptured = true;
+    this.centaur.group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.material) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const cloned = mats.map((m) => {
+        const c = m.clone();
+        if (c instanceof THREE.MeshStandardMaterial && !this.centaurOrigMats.has(c)) {
+          this.centaurOrigMats.set(c, {
+            color: c.color.clone(),
+            metalness: c.metalness,
+            roughness: c.roughness,
+            emissive: c.emissive.clone(),
+            emissiveIntensity: c.emissiveIntensity,
+          });
+        }
+        return c;
+      });
+      mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0];
+    });
+  }
+
+  private applySkin(): void {
+    const skin = readSelectedSkin();
+    this.clearSkinAccessories();
+
+    // Reset fallback coat material to classic defaults.
+    this.mat.color.setHex(0x8b5a2b);
+    this.mat.metalness = 0;
+    this.mat.roughness = 0.8;
+    this.mat.emissive.setHex(0x000000);
+    this.mat.emissiveIntensity = 0;
+
+    if (this.centaur.loaded) {
+      this.captureCentaurMaterials();
+      for (const [m, orig] of this.centaurOrigMats) {
+        m.color.copy(orig.color);
+        m.metalness = orig.metalness;
+        m.roughness = orig.roughness;
+        m.emissive.copy(orig.emissive);
+        m.emissiveIntensity = orig.emissiveIntensity;
+      }
+    }
+
+    if (skin === 'donkey') {
+      this.mat.color.setHex(0x555d68);
+      const slate = new THREE.Color(0x5a6270);
+      for (const [m, orig] of this.centaurOrigMats) {
+        m.color.copy(orig.color).lerp(slate, 0.72);
+        m.roughness = Math.min(1, orig.roughness + 0.1);
+      }
+    } else if (skin === 'chrome') {
+      this.mat.color.setHex(0xdce2ec);
+      this.mat.metalness = 0.92;
+      this.mat.roughness = 0.16;
+      for (const m of this.centaurOrigMats.keys()) {
+        m.color.setHex(0xdce2ec);
+        m.metalness = 0.92;
+        m.roughness = 0.16;
+      }
+    }
+
+    const attachHeadAccessory = (parent: THREE.Object3D, isFallback: boolean) => {
+      if (skin === 'unicorn') {
+        const g = new THREE.Group();
+        const hornMat = new THREE.MeshStandardMaterial({
+          color: 0xffd76a,
+          metalness: 0.7,
+          roughness: 0.22,
+          emissive: 0xffc840,
+          emissiveIntensity: 0.4,
+        });
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.38, 12), hornMat);
+        horn.position.y = 0.19;
+        g.add(horn);
+        for (let i = 0; i < 4; i++) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.042 - i * 0.008, 0.008, 6, 12), hornMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = 0.06 + i * 0.075;
+          g.add(ring);
+        }
+        const glow = new THREE.PointLight(0xffe699, 0.7, 2.8);
+        glow.position.set(0, 0.28, 0.06);
+        g.add(glow);
+        if (isFallback) {
+          g.position.set(0, 0.36, 0.22);
+          g.rotation.x = 0.45;
+        } else {
+          g.position.set(0, 0.18, 0.08);
+          g.rotation.x = 0.45;
+        }
+        parent.add(g);
+        this.skinAccessories.push(g);
+      } else if (skin === 'donkey') {
+        const g = new THREE.Group();
+        const earMat = new THREE.MeshStandardMaterial({ color: 0x525964, roughness: 0.85 });
+        const innerMat = new THREE.MeshStandardMaterial({ color: 0x9e8c8c, roughness: 0.9 });
+        for (const side of [-1, 1]) {
+          const ear = new THREE.Group();
+          const outer = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.045), earMat);
+          outer.position.y = 0.18;
+          const inner = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.26, 0.015), innerMat);
+          inner.position.set(0, 0.17, 0.02);
+          ear.add(outer, inner);
+          ear.position.set(side * 0.11, 0.14, -0.02);
+          ear.rotation.z = -side * 0.55;
+          ear.rotation.x = -0.25;
+          g.add(ear);
+        }
+        if (isFallback) g.position.set(0, 0.26, -0.02);
+        else g.position.set(0, 0.12, -0.02);
+        parent.add(g);
+        this.skinAccessories.push(g);
+      } else if (skin === 'dj') {
+        const g = new THREE.Group();
+        const lensMat = new THREE.MeshStandardMaterial({ color: 0x090a0f, metalness: 0.8, roughness: 0.15 });
+        const rimMat = new THREE.MeshStandardMaterial({
+          color: 0x00f0ff,
+          emissive: 0x00f0ff,
+          emissiveIntensity: 0.85,
+          roughness: 0.3,
+        });
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.02), rimMat);
+        const lLens = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.025), lensMat);
+        lLens.position.set(-0.07, -0.01, 0);
+        const rLens = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.025), lensMat);
+        rLens.position.set(0.07, -0.01, 0);
+        g.add(bar, lLens, rLens);
+        if (isFallback) g.position.set(0, 0.24, 0.45);
+        else g.position.set(0, 0.06, 0.13);
+        parent.add(g);
+        this.skinAccessories.push(g);
+      }
+    };
+
+    attachHeadAccessory(this.head, true);
+    if (this.centaur.loaded) {
+      const centaurHead = this.centaur.group.getObjectByName('head');
+      if (centaurHead) attachHeadAccessory(centaurHead, false);
+    }
+
+    if (skin === 'dj') {
+      const cuffMat = new THREE.MeshStandardMaterial({
+        color: 0x00f0ff,
+        emissive: 0x00f0ff,
+        emissiveIntensity: 0.9,
+        roughness: 0.25,
+      });
+      for (const hip of this.legs) {
+        const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.08, 0.17), cuffMat);
+        cuff.position.y = -LEG_LENGTH + 0.06;
+        hip.add(cuff);
+        this.skinAccessories.push(cuff);
+      }
+      if (this.centaur.loaded) {
+        for (const name of ['front_hoofL', 'front_hoofR', 'hind_hoofL', 'hind_hoofR', 'front_hoof.L', 'front_hoof.R', 'hind_hoof.L', 'hind_hoof.R']) {
+          const hoof = this.centaur.group.getObjectByName(name);
+          if (!hoof) continue;
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.014, 6, 16), cuffMat);
+          ring.rotation.x = Math.PI / 2;
+          hoof.add(ring);
+          this.skinAccessories.push(ring);
+        }
+      }
+    }
   }
 
   /** Collapse into a multi-body constrained ragdoll ('caught' = lasso yank, 'passout' = trip blackout). */

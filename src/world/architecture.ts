@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { CELL, CEILING, cellCenter } from '../contracts';
 import type { LevelData } from '../data';
+import floor2Json from '../../levels/level1_floor2.json';
 
 /** Matches WALL_HEIGHT in level.ts so upper friezes seal the gap from 16 m to 19 m. */
 const WALL_HEIGHT = 16;
@@ -1082,8 +1083,14 @@ export function buildArchitecture(data: LevelData): THREE.Group {
     root.add(transBeams);
   }
 
-  // Secondary transverse concrete beams (mid-bay dividers + north/south edge tie beams).
-  const secondaryTransZs: number[] = [hallMinZ + 0.45, hallMaxZ - 0.45];
+  // Secondary transverse concrete beams (mid-bay dividers + north edge tie beam; south edge splits around roof stair doorway).
+  const f2 = floor2Json as {
+    terrace: { minX: number; maxX: number; minZ: number; maxZ: number };
+    stair: { minX: number; maxX: number; minZ: number; maxZ: number };
+  };
+  const doorX0 = f2.stair.minX - 0.2;
+  const doorX1 = f2.stair.maxX + 0.2;
+  const secondaryTransZs: number[] = [hallMinZ + 0.45];
   for (let i = 0; i < pillarZs.length - 1; i++) {
     if (pillarZs[i + 1] - pillarZs[i] >= 15) {
       secondaryTransZs.push((pillarZs[i] + pillarZs[i + 1]) / 2);
@@ -1105,6 +1112,15 @@ export function buildArchitecture(data: LevelData): THREE.Group {
     secTransBeams.instanceMatrix.needsUpdate = true;
     secTransBeams.computeBoundingSphere();
     root.add(secTransBeams);
+
+    const southEdgeZ = hallMaxZ - 0.45;
+    const southEdgeParts = [
+      concreteBox(doorX0 - hallMinX, secBeamH, 0.85, (hallMinX + doorX0) / 2, CEILING - secBeamH / 2, southEdgeZ),
+      concreteBox(hallMaxX - doorX1, secBeamH, 0.85, (doorX1 + hallMaxX) / 2, CEILING - secBeamH / 2, southEdgeZ),
+    ];
+    const southEdgeBeam = new THREE.Mesh(mergeNonIndexed(southEdgeParts), darkConcreteMat);
+    southEdgeBeam.name = 'transverse_beam_south_split';
+    root.add(southEdgeBeam);
   }
 
   if (pillarXs.length > 0) {
@@ -1151,44 +1167,66 @@ export function buildArchitecture(data: LevelData): THREE.Group {
   }
 
   // ---------------------------------------------------------------------------
-  // 4. 19 m raw board-marked concrete ceiling slab covering the whole club
+  // 4. 19 m raw board-marked concrete ceiling slab covering the club around the roof terrace cutout
   //    + subtle girder ribs + upper wall frieze closing y = 16..19 m.
   // ---------------------------------------------------------------------------
   {
-    const slabW = clubW + 4;
-    const slabD = clubD + 4;
-    const ceilingGeo = new THREE.PlaneGeometry(slabW, slabD);
-    // Rotate +PI/2 around X so normal points straight down (-Y): solid looking up,
-    // backface-culled from above the ceiling.
-    ceilingGeo.rotateX(Math.PI / 2);
-    const uv = ceilingGeo.getAttribute('uv');
-    for (let i = 0; i < uv.count; i++) {
-      uv.setXY(i, uv.getX(i) * (slabW / CONCRETE_TILE_SIZE), uv.getY(i) * (slabD / CONCRETE_TILE_SIZE));
+    const minCX = -2;
+    const maxCX = clubW + 2;
+    const minCZ = -2;
+    const maxCZ = clubD + 2;
+    const cutX0 = f2.terrace.minX;
+    const cutX1 = f2.terrace.maxX;
+    const cutZ0 = hallMaxZ;
+    const cutZ1 = Math.ceil(f2.terrace.maxZ);
+    const stairZ0 = hallMaxZ - 4;
+    const panels: [number, number, number, number][] = [
+      [minCX, maxCX, minCZ, stairZ0],
+      [minCX, doorX0, stairZ0, cutZ0],
+      [doorX1, maxCX, stairZ0, cutZ0],
+      [minCX, cutX0, cutZ0, cutZ1],
+      [cutX1, maxCX, cutZ0, cutZ1],
+      [minCX, maxCX, cutZ1, maxCZ],
+    ];
+    const ceilingGroup = new THREE.Group();
+    ceilingGroup.name = 'ceiling_slab';
+    for (const [x0, x1, z0, z1] of panels) {
+      const pw = x1 - x0;
+      const pd = z1 - z0;
+      if (pw <= 0 || pd <= 0) continue;
+      const geo = new THREE.PlaneGeometry(pw, pd);
+      geo.rotateX(Math.PI / 2);
+      const uv = geo.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, uv.getX(i) * (pw / CONCRETE_TILE_SIZE), uv.getY(i) * (pd / CONCRETE_TILE_SIZE));
+      }
+      uv.needsUpdate = true;
+      const panel = new THREE.Mesh(geo, concreteMat);
+      panel.position.set((x0 + x1) / 2, CEILING, (z0 + z1) / 2);
+      ceilingGroup.add(panel);
     }
-    uv.needsUpdate = true;
-
-    const ceiling = new THREE.Mesh(ceilingGeo, concreteMat);
-    ceiling.name = 'ceiling_slab';
-    ceiling.position.set(clubW / 2, CEILING, clubD / 2);
-    root.add(ceiling);
+    root.add(ceilingGroup);
   }
 
-  // Club-wide subtle ceiling girder ribs every CELL along X (y = 18.52..19.00 m).
+  // Club-wide subtle ceiling girder ribs every CELL along X (y = 18.52..19.00 m), interrupted over the open roof terrace.
   {
     const ribH = 0.48;
-    const ribGeo = concreteBox(0.42, ribH, clubD, 0, CEILING - ribH / 2, 0);
-    const ribMesh = new THREE.InstancedMesh(ribGeo, darkConcreteMat, cols);
-    ribMesh.name = 'ceiling_girder_ribs';
-    ribMesh.frustumCulled = false;
+    const ribParts: THREE.BufferGeometry[] = [];
+    const cutZ0 = hallMaxZ;
+    const cutZ1 = Math.ceil(f2.terrace.maxZ);
     for (let c = 0; c < cols; c++) {
-      dummy.position.set(c * CELL + CELL / 2, 0, clubD / 2);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      ribMesh.setMatrixAt(c, dummy.matrix);
+      const rx = c * CELL + CELL / 2;
+      if (rx >= f2.terrace.minX - 0.5 && rx <= f2.terrace.maxX + 0.5) {
+        ribParts.push(concreteBox(0.42, ribH, cutZ0, rx, CEILING - ribH / 2, cutZ0 / 2));
+        if (clubD > cutZ1) {
+          ribParts.push(concreteBox(0.42, ribH, clubD - cutZ1, rx, CEILING - ribH / 2, (cutZ1 + clubD) / 2));
+        }
+      } else {
+        ribParts.push(concreteBox(0.42, ribH, clubD, rx, CEILING - ribH / 2, clubD / 2));
+      }
     }
-    ribMesh.instanceMatrix.needsUpdate = true;
-    ribMesh.computeBoundingSphere();
+    const ribMesh = new THREE.Mesh(mergeNonIndexed(ribParts), darkConcreteMat);
+    ribMesh.name = 'ceiling_girder_ribs';
     root.add(ribMesh);
   }
 
@@ -1203,9 +1241,10 @@ export function buildArchitecture(data: LevelData): THREE.Group {
       concreteBox(clubW, friezeH, 0.8, clubW / 2, friezeY, clubD - CELL + 0.4),
       concreteBox(0.8, friezeH, clubD, CELL - 0.4, friezeY, clubD / 2),
       concreteBox(0.8, friezeH, clubD, clubW - CELL + 0.4, friezeY, clubD / 2),
-      // Interior dividing frieze along east & south walls of main_hall
+      // Interior dividing frieze along east & south walls of main_hall (split at roof stair doorway)
       concreteBox(0.8, friezeH, hallD, hallMaxX + 0.4, friezeY, hallMidZ),
-      concreteBox(hallW, friezeH, 0.8, hallMidX, friezeY, hallMaxZ + 0.4),
+      concreteBox(doorX0 - hallMinX, friezeH, 0.8, (hallMinX + doorX0) / 2, friezeY, hallMaxZ + 0.4),
+      concreteBox(hallMaxX - doorX1, friezeH, 0.8, (doorX1 + hallMaxX) / 2, friezeY, hallMaxZ + 0.4),
       // North wall window sill (y = 3.00..3.34 m) & head lintel (y = 13.98..14.42 m)
       concreteBox(hallW, 0.34, 0.36, hallMidX, 3.17, hallMinZ + 0.18),
       concreteBox(hallW, 0.44, 0.36, hallMidX, 14.2, hallMinZ + 0.18),

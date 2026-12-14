@@ -6,9 +6,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { state, cellCenter, CELL, TRIP_MAX, FLOOR_HEIGHT, type ZoneId } from '../contracts';
+import { state, cellCenter, CELL, TRIP_MAX, FLOOR_HEIGHT, ROOF_FLOOR, type ZoneId } from '../contracts';
 import type { LevelData } from '../data';
 import { danceFloorY } from './dance-floor';
+import floor2Json from '../../levels/level1_floor2.json';
+
+interface Floor2CrowdData {
+  terrace: { minX: number; maxX: number; minZ: number; maxZ: number };
+  stair: { minX: number; maxX: number; minZ: number; maxZ: number };
+  roofSmoker: { x: number; z: number };
+  cooler: { x: number; z: number };
+  furniture: { x: number; z: number; sx: number; sz: number }[];
+  crowdSpots: { x: number; z: number }[];
+}
+const floor2 = floor2Json as Floor2CrowdData;
+const ROOF_Y = ROOF_FLOOR * FLOOR_HEIGHT;
+const ROOF_PARAPET_PAD = 1.05;
 
 const DEFAULT_DENSITY: Partial<Record<ZoneId, number>> = {
   main_hall: 3.2,
@@ -76,6 +89,16 @@ export interface CrowdCollider {
   enabled: boolean;
   floor: number;
 }
+
+/** Floor-1 club bench AABBs (mirrors GALLERY_BENCHES in src/world/level.ts without cross-system imports). */
+const FLOOR1_BENCHES: readonly { minX: number; maxX: number; minZ: number; maxZ: number }[] = [
+  { minX: 25.6, maxX: 28.4, minZ: 12.425, maxZ: 13.275 },
+  { minX: 53.7, maxX: 56.3, minZ: 12.425, maxZ: 13.275 },
+  { minX: 64.525, maxX: 65.375, minZ: 19.6, maxZ: 22.4 },
+  { minX: 64.525, maxX: 65.375, minZ: 49.6, maxZ: 52.4 },
+  { minX: 6.625, maxX: 7.475, minZ: 16.6, maxZ: 19.4 },
+  { minX: 13.8, maxX: 16.6, minZ: 12.425, maxZ: 13.275 },
+];
 
 export class Crowd {
   readonly root = new THREE.Group();
@@ -149,12 +172,17 @@ export class Crowd {
         if (!b.enabled || (b.floor !== -1 && b.floor !== floor)) continue;
         if (x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad) return true;
       }
+      if (floor === 1) {
+        for (const b of FLOOR1_BENCHES) {
+          if (x >= b.minX - pad && x <= b.maxX + pad && z >= b.minZ - pad && z <= b.maxZ + pad) return true;
+        }
+      }
       return false;
     };
 
     const add = (x: number, z: number, queue = false, y = 0) => {
       if (avoid.some((a) => (a.x - x) ** 2 + (a.z - z) ** 2 < a.r * a.r)) return;
-      if (hitsWall(x, z, y > 4.5 ? 1 : 0, RADIUS + 0.25)) return;
+      if (hitsWall(x, z, Math.round(y / FLOOR_HEIGHT), RADIUS + 0.25)) return;
       this.home.push(x, z);
       this.origin.push(x, z);
       this.drift.push(x, z);
@@ -256,7 +284,14 @@ export class Crowd {
             if (clear && Math.hypot(x - c.x, z - c.z) < clear) continue;
             if (floorSpotBlocked(x, z)) continue;
             const fy = danceFloorY(col, row);
-            if (fy > 0 && (panoRoomBlocked(x, z) || (x > 12.2 && x < 18.4 && z > 47.2))) continue;
+            if (
+              fy > 0 &&
+              (panoRoomBlocked(x, z) ||
+                (x > 12.2 && x < 18.4 && z > 47.2) ||
+                (x > floor2.stair.minX - 1.2 && x < floor2.stair.maxX + 1.2 && z > floor2.stair.minZ - 4.5 && z < floor2.stair.minZ + 7.0))
+            ) {
+              continue;
+            }
             add(x, z, false, fy);
             break;
           }
@@ -330,6 +365,26 @@ export class Crowd {
       }
     }
     for (let x = 16; x <= 56; x += 3.4) if (!deckBlocked(x, 28.2)) add(x, 28.2, false, GALLERY_Y);
+
+    // Floor 2: sunrise roof terrace smoking/chilling crowd at y = 18 m (#237).
+    const roofBlocked = (x: number, z: number): boolean => {
+      const t = floor2.terrace;
+      if (x < t.minX + ROOF_PARAPET_PAD || x > t.maxX - ROOF_PARAPET_PAD) return true;
+      if (z < t.minZ + ROOF_PARAPET_PAD || z > t.maxZ - ROOF_PARAPET_PAD) return true;
+      if (x > floor2.stair.minX - 1.0 && x < floor2.stair.maxX + 1.0 && z < t.minZ + 3.5) return true;
+      if (Math.hypot(x - floor2.roofSmoker.x, z - floor2.roofSmoker.z) < 1.8) return true;
+      if (Math.hypot(x - floor2.cooler.x, z - floor2.cooler.z) < 1.8) return true;
+      return floor2.furniture.some((f) => Math.abs(x - f.x) < f.sx / 2 + 0.6 && Math.abs(z - f.z) < f.sz / 2 + 0.6);
+    };
+    for (const spot of floor2.crowdSpots) {
+      if (roofBlocked(spot.x, spot.z)) continue;
+      const prevN = this.n;
+      add(spot.x, spot.z, false, ROOF_Y);
+      if (this.n > prevN) {
+        this.style[prevN] = 0;
+        this.hop[prevN] = 0.015;
+      }
+    }
 
     // Deterministic species distribution:
     // ~5% horses, ~2% donkeys, and very rare unicorns (capped at 1..2 total across the club).
@@ -645,9 +700,9 @@ export class Crowd {
     return [...this.droop];
   }
 
-  /** Floor of dancer i (0 or 1). */
+  /** Floor of dancer i (0, 1, or 2). */
   dancerFloor(i: number): number {
-    return i >= 0 && i < this.n && this.baseY[i] > 0 ? 1 : 0;
+    return i >= 0 && i < this.n ? Math.round(this.baseY[i] / FLOOR_HEIGHT) : 0;
   }
 
   /** Nearest animal guest within maxD of (x, z) on the dance floor: 1 horse, 2 unicorn, 3 donkey, else 0. */
@@ -683,14 +738,20 @@ export class Crowd {
     for (let i = 0; i < this.n; i++) {
       const ix = i * 2;
       const onGallery = this.baseY[i] > 0;
+      const onRoof = this.baseY[i] >= ROOF_Y - 0.5;
+      const ox = this.origin[ix];
+      const oz = this.origin[ix + 1];
+      // Wide raised dance floor interior (x 19.5..64.5, z 13.5..51.0) vs narrow balconies/catwalk/edges/roof.
+      const onDanceFloorInterior = onGallery && !onRoof && ox >= 19.5 && ox <= 64.5 && oz >= 13.5 && oz <= 51.0;
+      const maxGalleryOffset = onRoof ? 0.45 : onDanceFloorInterior ? 1.15 : 0.7;
       // Shuffle around: now and then pick a new spot near where they started, and drift there slowly.
       if (!this.queue[i]) {
         if (Math.random() < dt * 0.12) {
           const a = Math.random() * Math.PI * 2;
-          // Gallery dancers stay tighter to origin so they never drift near rails, pillars, or stairs.
-          const r = Math.random() * (onGallery ? 0.45 : 1.1);
-          this.drift[ix] = this.origin[ix] + Math.cos(a) * r;
-          this.drift[ix + 1] = this.origin[ix + 1] + Math.sin(a) * r;
+          // Narrow gallery & roof dancers stay tighter to origin so they never drift near rails, pillars, or stairs.
+          const r = Math.random() * (onRoof ? 0.35 : onGallery && !onDanceFloorInterior ? 0.45 : 1.05);
+          this.drift[ix] = ox + Math.cos(a) * r;
+          this.drift[ix + 1] = oz + Math.sin(a) * r;
         }
         this.home[ix] += (this.drift[ix] - this.home[ix]) * Math.min(1, dt * 0.4);
         this.home[ix + 1] += (this.drift[ix + 1] - this.home[ix + 1]) * Math.min(1, dt * 0.4);
@@ -703,16 +764,22 @@ export class Crowd {
       this.pos[ix] += this.vel[ix] * dt;
       this.pos[ix + 1] += this.vel[ix + 1] * dt;
       if (onGallery) {
-        // Hard-clamp gallery dancers within 0.7 m of origin so shoves never push them over a railing.
-        const dx = this.pos[ix] - this.origin[ix];
-        const dz = this.pos[ix + 1] - this.origin[ix + 1];
+        // Hard-clamp narrow gallery & roof dancers so shoves never push them over a railing;
+        // wide dance-floor interior dancers get 1.15 m so guards visibly part them cleanly.
+        const dx = this.pos[ix] - ox;
+        const dz = this.pos[ix + 1] - oz;
         const dist = Math.hypot(dx, dz);
-        if (dist > 0.7) {
-          this.pos[ix] = this.origin[ix] + (dx / dist) * 0.7;
-          this.pos[ix + 1] = this.origin[ix + 1] + (dz / dist) * 0.7;
+        if (dist > maxGalleryOffset) {
+          this.pos[ix] = ox + (dx / dist) * maxGalleryOffset;
+          this.pos[ix + 1] = oz + (dz / dist) * maxGalleryOffset;
+        }
+        if (onRoof) {
+          const t = floor2.terrace;
+          this.pos[ix] = Math.max(t.minX + ROOF_PARAPET_PAD, Math.min(t.maxX - ROOF_PARAPET_PAD, this.pos[ix]));
+          this.pos[ix + 1] = Math.max(t.minZ + ROOF_PARAPET_PAD, Math.min(t.maxZ - ROOF_PARAPET_PAD, this.pos[ix + 1]));
         }
       }
-      this.resolveWall(ix, onGallery ? 1 : 0, RADIUS + 0.16);
+      this.resolveWall(ix, Math.round(this.baseY[i] / FLOOR_HEIGHT), RADIUS + 0.16);
       const x = this.pos[ix];
       const z = this.pos[ix + 1];
 
@@ -828,14 +895,13 @@ export class Crowd {
     const r2 = margin * margin;
     let x = this.pos[ix];
     let z = this.pos[ix + 1];
-    for (const b of this.colliders) {
-      if (!b.enabled || (b.floor !== -1 && b.floor !== floor)) continue;
+    const pushBox = (b: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
       const cx = Math.max(b.minX, Math.min(x, b.maxX));
       const cz = Math.max(b.minZ, Math.min(z, b.maxZ));
       const dx = x - cx;
       const dz = z - cz;
       const d2 = dx * dx + dz * dz;
-      if (d2 >= r2) continue;
+      if (d2 >= r2) return;
       if (d2 > 1e-8) {
         const d = Math.sqrt(d2);
         const push = margin - d;
@@ -852,6 +918,13 @@ export class Crowd {
         else if (m === top) z = b.minZ - margin;
         else z = b.maxZ + margin;
       }
+    };
+    for (const b of this.colliders) {
+      if (!b.enabled || (b.floor !== -1 && b.floor !== floor)) continue;
+      pushBox(b);
+    }
+    if (floor === 1) {
+      for (const b of FLOOR1_BENCHES) pushBox(b);
     }
     this.pos[ix] = x;
     this.pos[ix + 1] = z;
@@ -919,13 +992,82 @@ export class Crowd {
     return found;
   }
 
+  /** Push nearby dancers out of a guard's path so the crowd visibly parts instead of clipping. */
+  partAround(x: number, z: number, y: number, radius = 1.4, heading?: number): void {
+    const r2 = radius * radius;
+    const core = 0.95;
+    const hasHeading = heading !== undefined;
+    const fx = hasHeading ? Math.sin(heading) : 0;
+    const fz = hasHeading ? Math.cos(heading) : 0;
+    const rx = fz;
+    const rz = -fx;
+
+    this.near(x, z, (i) => {
+      if (Math.abs(this.baseY[i] - y) > 2.2) return;
+      const ix = i * 2;
+      const dx = this.pos[ix] - x;
+      const dz = this.pos[ix + 1] - z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= r2) return;
+
+      const dist = Math.sqrt(d2);
+      const nx = dist > 1e-4 ? dx / dist : rx;
+      const nz = dist > 1e-4 ? dz / dist : rz;
+
+      let px = nx;
+      let pz = nz;
+      if (hasHeading) {
+        const ahead = dx * fx + dz * fz;
+        const side = dx * rx + dz * rz;
+        // Bias dancers ahead of the guard sideways into left/right lanes rather than bulldozing forward.
+        const sideSign = Math.abs(side) > 0.06 ? (side >= 0 ? 1 : -1) : (i % 2 === 0 ? 1 : -1);
+        if (ahead > -0.25) {
+          const sideWeight = ahead > 0 ? 0.95 : 0.6;
+          const bx = nx * 0.35 + rx * sideSign * sideWeight;
+          const bz = nz * 0.35 + rz * sideSign * sideWeight;
+          const bl = Math.hypot(bx, bz);
+          if (bl > 1e-4) {
+            px = bx / bl;
+            pz = bz / bl;
+          } else {
+            px = rx * sideSign;
+            pz = rz * sideSign;
+          }
+        }
+      }
+
+      if (dist < core) {
+        const overlap = core - dist;
+        const step = dist < 0.7 ? overlap : overlap * 0.75;
+        this.pos[ix] += px * step;
+        this.pos[ix + 1] += pz * step;
+        const rdx = this.pos[ix] - x;
+        const rdz = this.pos[ix + 1] - z;
+        const rd = Math.hypot(rdx, rdz);
+        if (rd < 0.78 && rd > 1e-4) {
+          this.pos[ix] = x + (rdx / rd) * 0.78;
+          this.pos[ix + 1] = z + (rdz / rd) * 0.78;
+        }
+      }
+
+      const strength = (radius - dist) / radius;
+      const desired = 2.4 + strength * 4.2;
+      const curProj = this.vel[ix] * px + this.vel[ix + 1] * pz;
+      if (curProj < desired) {
+        const addV = Math.min(desired - curProj, 2.0);
+        this.vel[ix] += px * addV;
+        this.vel[ix + 1] += pz * addV;
+      }
+    });
+  }
+
   /** True if a dancer stands at (x, z). Used to block torch beams. */
   blocks(x: number, z: number): boolean {
     const y = state.floor * FLOOR_HEIGHT;
     let hit = false;
     this.near(x, z, (i) => {
       if (Math.abs(this.baseY[i] - y) > 2.2) return;
-      if (!hit && (this.pos[i * 2] - x) ** 2 + (this.pos[i * 2 + 1] - z) ** 2 < 0.38 * 0.38) hit = true;
+      if (!hit && (this.pos[i * 2] - x) ** 2 + (this.pos[i * 2 + 1] - z) ** 2 < 0.65 * 0.65) hit = true;
     });
     return hit;
   }

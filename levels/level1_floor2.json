@@ -1,0 +1,41 @@
+{
+  "_owner": "Emma and Dee",
+  "_note": "Floor 2 (#237): open-air sunrise roof terrace at y = 18 m above Panorama Bar, accessed by steel stairs from floor 1 (x = 22.8..26.0, z = 39.5..53.5).",
+  "terrace": {
+    "minX": 18.0,
+    "maxX": 65.5,
+    "minZ": 54.8,
+    "maxZ": 71.5
+  },
+  "stair": {
+    "minX": 22.7,
+    "maxX": 26.1,
+    "minZ": 39.5,
+    "maxZ": 53.5
+  },
+  "roofSmoker": { "x": 34.0, "z": 68.2 },
+  "cooler": { "x": 42.0, "z": 70.6 },
+  "matePickup": { "x": 42.0, "z": 69.2 },
+  "furniture": [
+    { "kind": "bench", "x": 29.0, "z": 62.0, "sx": 2.6, "sz": 0.9, "rotY": 0 },
+    { "kind": "bench", "x": 48.5, "z": 60.5, "sx": 2.6, "sz": 0.9, "rotY": 0 },
+    { "kind": "table", "x": 54.5, "z": 66.0, "sx": 1.6, "sz": 1.6, "rotY": 0 },
+    { "kind": "bench", "x": 58.5, "z": 69.8, "sx": 2.8, "sz": 0.9, "rotY": 0 }
+  ],
+  "crowdSpots": [
+    { "x": 21.0, "z": 68.5 },
+    { "x": 22.4, "z": 69.4 },
+    { "x": 27.5, "z": 68.8 },
+    { "x": 29.2, "z": 69.5 },
+    { "x": 38.0, "z": 69.3 },
+    { "x": 47.0, "z": 69.2 },
+    { "x": 49.0, "z": 69.6 },
+    { "x": 53.2, "z": 64.2 },
+    { "x": 56.2, "z": 65.0 },
+    { "x": 55.5, "z": 67.8 },
+    { "x": 62.5, "z": 64.0 },
+    { "x": 63.4, "z": 66.2 },
+    { "x": 48.0, "z": 58.5 },
+    { "x": 50.2, "z": 58.8 }
+  ]
+}

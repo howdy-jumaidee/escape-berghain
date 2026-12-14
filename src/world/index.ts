@@ -1,13 +1,14 @@
 // World: level, collisions, zones, pickups, checkpoints, the exit. Issues #9 and #11.
 // Talks to other systems only through the bus. game-boot calls update() and resolve().
 import * as THREE from 'three';
-import { bus, state, cellCenter, CELL, FLOOR_HEIGHT, type FragmentId, type ItemId } from '../contracts';
+import { bus, state, cellCenter, CELL, FLOOR_HEIGHT, ROOF_FLOOR, type FragmentId, type ItemId } from '../contracts';
 import { level as levelData, story, debug } from '../data';
 import { placeModel, loadModel } from '../look/models';
 import { buildPickupProp, buildKeysProp } from './pickup-props';
 import { buildLevel, resolveCircle, cellOnDanceFloor, colliderBlocksSegment, iceCreamSpot, type BuiltLevel } from './level';
 import { buildGalleries, type Galleries } from './galleries';
 import { buildPanorama, type Panorama } from './panorama';
+import { buildRoof, type RoofTerrace } from './roof';
 import { Darkroom, darkroomData, darkroomWalkable } from './darkroom';
 import { startLostSocks } from './quests/lost_socks';
 import { Patrols } from './patrols';
@@ -85,6 +86,7 @@ export class World {
   readonly root: THREE.Group;
   private galleries: Galleries;
   private pano: Panorama;
+  private roof: RoofTerrace;
   /** The darkroom maze east of the toilets (levels/darkroom.json). */
   readonly darkroom: Darkroom;
   private pickups: Pickup[] = [];
@@ -92,6 +94,7 @@ export class World {
   private popping: PopAnim[] = [];
   /** Respawn queue: taken Mate and hoof bags randomize and regenerate elsewhere in the club. */
   private pendingRespawns: { item: ItemId; left: number }[] = [];
+  private roofMateLeft = -1;
   private openFloor0Spots: { x: number; z: number }[] = [];
   private exitPos: { x: number; z: number } | null = null;
   private exitDone = false;
@@ -100,6 +103,7 @@ export class World {
   private iceCreamAt = -99;
   private t = 0;
   private player = new THREE.Vector3();
+  private playerY = 0;
   private wasNear = false;
   private beam: THREE.Mesh | null = null;
   private patrols: Patrols;
@@ -123,6 +127,10 @@ export class World {
     // Panorama Bar: a real room on the 9 m south gallery (floor 1), grid in levels/level1_floor1.json.
     this.pano = buildPanorama();
     this.root.add(this.pano.root);
+
+    // Floor 2 (18 m): open-air sunrise roof terrace above Panorama Bar (#237).
+    this.roof = buildRoof();
+    this.root.add(this.roof.root);
 
     // The darkroom maze under the dance floor, through the Garderobe door cell [2, 5].
     this.darkroom = new Darkroom();
@@ -186,6 +194,16 @@ export class World {
         1,
       );
     }
+    // Roof terrace (floor 2): Club Mate in the cooler by the railing (#237).
+    this.addPickupAt(
+      { kind: 'item', item: 'mate', slips: 0 },
+      'prop_mate',
+      { x: 0.14, y: 0.45, z: 0.14 },
+      0xffb300,
+      this.roof.mateSpot.x,
+      this.roof.mateSpot.z,
+      this.roof.mateSpot.floor,
+    );
     const exit = this.level.cells.get('exit_door')?.[0];
     if (exit) {
       const c = cellCenter(exit[0], exit[1]);
@@ -248,6 +266,14 @@ export class World {
     });
     bus.on('player:grab', ({ x, z }) => this.grab(x, z));
     bus.on('player:respawn', ({ zone }) => {
+      if (zone === 'roof_terrace') {
+        if (state.floor !== ROOF_FLOOR) {
+          state.floor = ROOF_FLOOR;
+          bus.emit('player:floor', { floor: ROOF_FLOOR });
+        }
+        bus.emit('player:teleport', this.roof.spawnSpot);
+        return;
+      }
       const cell = this.level.data.spawns[zone];
       const floor = cell && cellOnDanceFloor(this.level.data, cell[0], cell[1]) ? 1 : 0;
       if (state.floor !== floor) {
@@ -281,15 +307,21 @@ export class World {
     });
   }
 
-  /** Collision for the horse on floor 0, the stairs, or the 9 m galleries. Mutates pos. */
+  /** Collision for the horse on floor 0, the stairs, the 9 m galleries, or the 18 m roof terrace. Mutates pos. */
   resolve(pos: THREE.Vector3, radius: number, floor = state.floor, y = 0): void {
+    this.playerY = y;
     if (y < 0.5) {
       resolveCircle(this.level.colliders, pos, radius, y);
       this.darkroom.resolve(pos, radius);
     } else if (y >= 8.7) {
       resolveCircle(this.level.colliders, pos, radius, y);
     }
+    if (this.roof.handles(floor, y)) {
+      this.roof.resolve(pos, radius, floor, y);
+      return;
+    }
     this.galleries.resolve(pos, radius, floor, y);
+    this.roof.resolveFloor1(pos, radius, floor, y);
     // Upstairs room walls (Panorama Bar) only block once you are up on the deck.
     if (floor >= 1 || y >= 8.7) resolveCircle(this.pano.colliders, pos, radius);
   }
@@ -299,9 +331,21 @@ export class World {
    * stays at y = 0 even though that footprint sits under the dance floor.
    */
   elevationAt(x: number, z: number, currentFloor: number, currentY: number): { floor: number; y: number } {
+    const r = this.roof.elevationAt(x, z, currentFloor, currentY);
+    if (r) {
+      this.playerY = r.y;
+      return r;
+    }
     const g = this.galleries.elevationAt(x, z, currentFloor, currentY);
-    if (g.y > 0.05 && g.y < FLOOR_HEIGHT - 0.05) return g;
-    if (currentY < 3 && darkroomWalkable(x, z)) return { floor: 0, y: 0 };
+    if (g.y > 0.05 && g.y < FLOOR_HEIGHT - 0.05) {
+      this.playerY = g.y;
+      return g;
+    }
+    if (currentY < 3 && darkroomWalkable(x, z)) {
+      this.playerY = 0;
+      return { floor: 0, y: 0 };
+    }
+    this.playerY = g.y;
     return g;
   }
 
@@ -345,10 +389,16 @@ export class World {
     const p = this.player;
     this.announceNear();
     this.darkroom.update(dt);
+    this.roof.update(dt, p, state.floor, this.playerY);
 
-    // Zones. Upstairs in the Panorama room the zone is panorama_bar (warm mix), anywhere else on
-    // floor 1 the hall zone below still applies.
-    const zone = state.floor >= 1 && this.pano.contains(p.x, p.z) ? 'panorama_bar' : this.level.zoneAt(p.x, p.z);
+    // Zones. Floor 2 is always roof_terrace; upstairs in Panorama Bar is panorama_bar; anywhere else
+    // on floor 1 the hall zone below still applies.
+    const zone =
+      state.floor >= ROOF_FLOOR
+        ? 'roof_terrace'
+        : state.floor >= 1 && this.pano.contains(p.x, p.z)
+          ? 'panorama_bar'
+          : this.level.zoneAt(p.x, p.z);
     if (zone && zone !== state.zone && !state.ending) {
       state.zone = zone;
       bus.emit('zone:entered', { zone });
@@ -391,6 +441,21 @@ export class World {
           const { item } = this.pendingRespawns.splice(i, 1)[0];
           this.spawnRandomItem(item);
         }
+      }
+    }
+    if (state.started && !state.ending && this.roofMateLeft > 0) {
+      this.roofMateLeft -= dt;
+      if (this.roofMateLeft <= 0) {
+        this.roofMateLeft = -1;
+        this.addPickupAt(
+          { kind: 'item', item: 'mate', slips: 0 },
+          'prop_mate',
+          { x: 0.14, y: 0.45, z: 0.14 },
+          0xffb300,
+          this.roof.mateSpot.x,
+          this.roof.mateSpot.z,
+          this.roof.mateSpot.floor,
+        );
       }
     }
 
@@ -677,8 +742,10 @@ export class World {
       bus.emit('item:consumed', { item: best.item });
       if (best.item === 'mate') bus.emit('ui:say', { key: 'story:spirit_guide.mate', seconds: 3 });
       if (best.item === 'bag') bus.emit('ui:say', { key: 'story:items.hooved', seconds: 3 });
-      // Schedule randomized regeneration somewhere else in the club (10 to 18 s).
-      if (best.item === 'mate' || best.item === 'bag') {
+      // Schedule randomized regeneration somewhere else in the club (10 to 18 s), or back in the roof cooler.
+      if (best.floor === ROOF_FLOOR && best.item === 'mate') {
+        this.roofMateLeft = 25;
+      } else if (best.item === 'mate' || best.item === 'bag') {
         const nextItem: ItemId = Math.random() < 0.25 ? (best.item === 'mate' ? 'bag' : 'mate') : best.item;
         this.pendingRespawns.push({ item: nextItem, left: 10 + Math.random() * 8 });
       }
@@ -726,6 +793,11 @@ export class World {
   /** Something other than walls that blocks a torch beam at (x, z), e.g. dancers. Wired by game-boot. */
   setTorchBlocker(blocks: (x: number, z: number) => boolean): void {
     this.patrols.setBlocker(blocks);
+  }
+
+  /** Push dancers aside around patrolling guards without cross-system imports. Wired by game-boot. */
+  setGuardPusher(push: (x: number, z: number, y: number, heading: number) => void): void {
+    this.patrols.setGuardPusher(push);
   }
 
   private openGate(): void {

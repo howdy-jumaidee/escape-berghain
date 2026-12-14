@@ -63,7 +63,7 @@ export const ALCOVES: Aabb[] = [
 ];
 
 const PIER = 0.14;
-const DOOR = 1.28;
+const DOOR = 1.48;
 
 /** Solid alcove shells. The north gap is the doorway, so it is not in this list. */
 export function alcoveSightWalls(): Aabb[] {

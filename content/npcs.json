@@ -457,6 +457,12 @@
         "reply": "We don't serve children. Inner or outer. Take this and go away.",
         "effect": "chaos",
         "reply_used": "Still no oat milk. Still no children."
+      },
+      {
+        "id": "glasses",
+        "text": "Lost any glasses back there?",
+        "reply": "Three empty ones, somewhere on the main floor. Bring them back and the next MATE is on me.",
+        "reply_used": "Still three missing. Main floor. Look sharp."
       }
     ]
   },
@@ -601,6 +607,12 @@
         "reply": "Horses ran the old club. One of them was the booker. Here, old school trick.",
         "effect": "chaos",
         "reply_used": "That horse booked Ricardo three times. Legend."
+      },
+      {
+        "id": "lighter",
+        "text": "You dropped your lighter, grandpa.",
+        "reply": "Up on the Panorama gallery. Bring it back and I'll point at your next memory.",
+        "reply_used": "Still up there, horse. Gallery. Panorama. Look."
       }
     ]
   },
