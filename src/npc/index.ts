@@ -17,6 +17,7 @@ import { startToiletPhone } from './quests/toilet_phone';
 import { startPupLeash } from './quests/pup_leash';
 import { startNpcReveals } from './reveals';
 import { startShoveOff } from './quests/shove_off';
+import { startRaverLighter } from './quests/raver_lighter';
 import { startBearGlasses } from './quests/bear_glasses';
 import { cellOnDanceFloor, danceFloorY } from './dance-floor';
 
@@ -467,6 +468,7 @@ export class Npcs {
     startPupLeash(this.root, this.npcs.find((n) => n.id === 'pup'));
     startNpcReveals();
     startShoveOff(this.root);
+    startRaverLighter(this.root, this.npcs.find((n) => n.id === 'old_raver'));
     startBearGlasses(this.root, this.npcs.find((n) => n.id === 'bartender_bear'));
     const f2 = floor2Json as { roofSmoker: { x: number; z: number } };
     this.spawnAt('roof_smoker', f2.roofSmoker.x, f2.roofSmoker.z, ROOF_FLOOR);
