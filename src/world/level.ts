@@ -14,7 +14,7 @@ import {
   FLOOR_TILE_SIZE,
   floorConcreteTextures,
 } from './architecture';
-import { buildClubSignage, buildFamiliarModule, buildIceCreamCounter, buildLongWhiteBar, buildSpeakerStack, buildToiletWashroom, type ToiletLayout } from './props';
+import { buildClubBench, buildClubSignage, buildFamiliarModule, buildIceCreamCounter, buildLongWhiteBar, buildSpeakerStack, buildToiletWashroom, type ClubBenchStyle, type ToiletLayout } from './props';
 import darkroomJson from '../../levels/darkroom.json';
 
 export type { LevelData } from '../data';
@@ -431,10 +431,55 @@ export function iceCreamSpot(data: LevelData): { x: number; z: number } | null {
   return { x: ice.x, z: ice.z };
 }
 
+interface BenchPlacement {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  rotY: number;
+  style: ClubBenchStyle;
+}
+
+const GALLERY_BENCHES: BenchPlacement[] = [
+  // Raised turbine-hall dance floor north railing (west & east of the long white bar).
+  { x: 27.0, z: 12.85, w: 2.8, d: 0.85, rotY: 0, style: 'wood' },
+  { x: 55.0, z: 12.85, w: 2.6, d: 0.85, rotY: 0, style: 'upholstered' },
+  // Perimeter east deck wall edges (clear of [10,4] bear_glasses & [10,3]..[10,7] patrols).
+  { x: 64.95, z: 21.0, w: 2.8, d: 0.85, rotY: Math.PI / 2, style: 'brutalist' },
+  { x: 64.95, z: 51.0, w: 2.8, d: 0.85, rotY: Math.PI / 2, style: 'wood' },
+  // Perimeter west deck & mezzanine railing (clear of Garderobe stair, catwalk, and iceCream).
+  { x: 7.05, z: 18.0, w: 2.8, d: 0.85, rotY: Math.PI / 2, style: 'upholstered' },
+  { x: 15.2, z: 12.85, w: 2.8, d: 0.85, rotY: 0, style: 'brutalist' },
+];
+
+/** Place Panorama-style benches along open floor-1 edges with solid floor-1 colliders. */
+function addGalleryBenches(root: THREE.Group, colliders: Collider[]): void {
+  for (const b of GALLERY_BENCHES) {
+    const bench = buildClubBench(b.w, b.d, b.style);
+    bench.position.set(b.x, FLOOR_HEIGHT, b.z);
+    bench.rotation.y = b.rotY;
+    root.add(bench);
+    const rotated = Math.abs(Math.sin(b.rotY)) > 0.7;
+    const halfX = (rotated ? b.d : b.w) / 2;
+    const halfZ = (rotated ? b.w : b.d) / 2;
+    colliders.push({
+      minX: b.x - halfX,
+      maxX: b.x + halfX,
+      minZ: b.z - halfZ,
+      maxZ: b.z + halfZ,
+      height: FLOOR_HEIGHT + 0.52,
+      minY: FLOOR_HEIGHT - 0.2,
+      maxY: FLOOR_HEIGHT + 0.52,
+      enabled: true,
+    });
+  }
+}
+
 /** Phase B rooms that are not grid glyphs: the washroom, the long bar, the mezzanine counter. */
 function addPhaseB(data: LevelData, root: THREE.Group, colliders: Collider[]): void {
   const layout = layoutOf(data);
   if (!layout) return;
+  addGalleryBenches(root, colliders);
   if (layout.toilet) {
     const built = buildToiletWashroom(layout.toilet);
     root.add(built.group);
