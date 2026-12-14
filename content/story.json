@@ -157,6 +157,21 @@
       "Robin - No Mirrors"
     ]
   },
+  "dj_battle": {
+    "hint": "The DJ eyes your hooves. Press E on the beat to challenge the booth.",
+    "round": [
+      "Round 1: 3 on-beat stomps. Show the booth what you've got.",
+      "Round 2: 4 on-beat stomps. The bassline speeds up.",
+      "Final round: 5 on-beat stomps. Take the decks."
+    ],
+    "round_win": [
+      "The DJ nods. Round 2: 4 on-beat stomps.",
+      "Crowd goes wild. Final round: 5 on-beat stomps."
+    ],
+    "boo": "Off beat. The crowd boos. Lock back onto the kick.",
+    "lose": "The DJ waves you off the booth. The crowd boos. Try again when you find the beat.",
+    "win": "Three rounds straight. The DJ steps aside. The booth is yours."
+  },
   "door": "The front door is never the way out.",
   "selfie_after": "They have a sticker over their camera now. Berghain rules.",
   "finale": {
