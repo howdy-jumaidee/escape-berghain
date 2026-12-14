@@ -528,5 +528,29 @@
     "stomper": "Stomper",
     "sober": "Sober-ish",
     "quest_horse": "Quest horse"
+  },
+  "skins": {
+    "label": "Look",
+    "locked": "Locked",
+    "names": {
+      "classic": "Horse",
+      "unicorn": "Unicorn",
+      "donkey": "Donkey",
+      "dj": "Techno DJ",
+      "chrome": "Chrome"
+    },
+    "hints": {
+      "classic": "Default look",
+      "unicorn": "Find the unicorn",
+      "donkey": "Finish any ending",
+      "dj": "Secret DJ or guest list ending",
+      "chrome": "Find all 7 memories"
+    },
+    "unlocked": {
+      "unicorn": "Unlocked look: Unicorn horn. Pick it on the title screen.",
+      "donkey": "Unlocked look: Donkey ears. Pick it on the title screen.",
+      "dj": "Unlocked look: Techno DJ shades. Pick it on the title screen.",
+      "chrome": "Unlocked look: Chrome horse. Pick it on the title screen."
+    }
   }
 }
