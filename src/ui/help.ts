@@ -98,6 +98,10 @@ export function startHelp(root: HTMLElement): void {
       lineQuest = null;
     }
   });
+  bus.on('game:start', () => {
+    socksLine.style.display = 'none';
+    lineQuest = null;
+  });
   const total = MEMORIES;
 
   let open = readStoredOpen();
