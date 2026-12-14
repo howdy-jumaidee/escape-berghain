@@ -5,7 +5,7 @@
 import { bus, state, MEMORIES } from '../contracts';
 import { t } from './text';
 
-type BadgeId = 'all_seven' | 'ghost' | 'stomper' | 'sober' | 'quest_horse' | 'daily';
+type BadgeId = 'all_seven' | 'ghost' | 'stomper' | 'sober' | 'quest_horse';
 const MAX_SHOWN = 3;
 const STOMP_GOAL = 10;
 const QUEST_GOAL = 3;
@@ -25,14 +25,6 @@ function writeLifetime(ids: BadgeId[]): void {
     window.localStorage.setItem(KEY, JSON.stringify(ids));
   } catch {
     /* private mode: badges just don't persist */
-  }
-}
-
-function isDailyRun(): boolean {
-  try {
-    return new URLSearchParams(window.location.search).get('seed') === 'daily';
-  } catch {
-    return false;
   }
 }
 
@@ -68,7 +60,6 @@ export function startBadges(root: HTMLElement): void {
     if (stomps >= STOMP_GOAL) earned.push('stomper');
     if (!tripMax) earned.push('sober');
     if (quests >= QUEST_GOAL) earned.push('quest_horse');
-    if (isDailyRun()) earned.push('daily');
     if (earned.length === 0) return;
 
     const before = readLifetime();

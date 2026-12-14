@@ -58,9 +58,7 @@ export function startHelp(root: HTMLElement): void {
 
   // #313: touch devices get touch-worded tips.
   const tips = list(isTouch ? 'story:help.tips_touch' : 'story:help.tips');
-  // Daily run (?seed=daily, #308): vague hints that name no fixed spot.
-  const daily = new URLSearchParams(location.search).get('seed') === 'daily';
-  const hints = list(daily ? 'story:help.hints_daily' : 'story:help.hints');
+  const hints = list('story:help.hints');
   const foundTag = t('story:help.found');
   const recoveredWord = t('story:help.recovered');
   // #286: "Ask around" line for memories nobody has told you about yet. The copy lands with #288;
@@ -77,23 +75,32 @@ export function startHelp(root: HTMLElement): void {
     nameEl.textContent = name;
     return { row, mark, nameEl, name, id };
   });
-  // Lost-socks quest (#244): a small count line under the memories, only after the first sock.
+  // Quest progress (#244, #326): a small count line under the memories, only after the first progress.
+  // Any quest with a `label` in content/story.json under quests.<id> gets the line (socks, glasses, ...).
   // The quest system reports progress on the bus (quest:progress, contracts #268).
   const socksLine = el('div', 'eb-help-socks', panel);
   socksLine.style.display = 'none';
-  const paintSocks = (n: number, of: number) => {
-    if (n <= 0) {
-      socksLine.style.display = 'none';
+  let lineQuest: string | null = null;
+  const paintSocks = (id: string, n: number, of: number) => {
+    const label = lookup(`story:quests.${id}.label`);
+    if (typeof label !== 'string' || n <= 0) {
+      if (lineQuest === id) socksLine.style.display = 'none';
       return;
     }
+    lineQuest = id;
     socksLine.style.display = '';
-    socksLine.textContent = `${t('story:quests.lost_socks.label')} ${n}/${of}`;
+    socksLine.textContent = `${label} ${n}/${of}`;
   };
-  bus.on('quest:progress', ({ id, n, of }) => {
-    if (id === 'lost_socks') paintSocks(n, of);
-  });
+  bus.on('quest:progress', ({ id, n, of }) => paintSocks(id, n, of));
   bus.on('quest:done', ({ id }) => {
-    if (id === 'lost_socks') socksLine.style.display = 'none';
+    if (lineQuest === id) {
+      socksLine.style.display = 'none';
+      lineQuest = null;
+    }
+  });
+  bus.on('game:start', () => {
+    socksLine.style.display = 'none';
+    lineQuest = null;
   });
   const total = MEMORIES;
 

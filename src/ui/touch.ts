@@ -2,6 +2,7 @@
 // Talks to existing systems by emitting standard KeyboardEvent keydown/keyup codes on window.
 import { bus, state } from '../contracts';
 import { t } from './text';
+import { toggleSettings } from './settings';
 
 const DEADZONE = 0.22;
 const STICK_MAX_PX = 38;
@@ -184,6 +185,11 @@ export function startTouch(root: HTMLElement): void {
   if (isStandaloneApp()) fsItem.style.display = 'none';
   mkBtn(menu, 'eb-menu-item', t('story:touch.view'), () => tapKey('KeyV'));
   mkBtn(menu, 'eb-menu-item sound', t('story:touch.sound'), () => tapKey('KeyN'));
+  // #324: settings row in the same menu.
+  mkBtn(menu, 'eb-menu-item', t('story:settings.title'), () => {
+    setMenu(false);
+    toggleSettings();
+  });
   const menuBtn = mkBtn(tools, 'eb-menu-btn', t('story:touch.menu'), () => setMenu(!menuOpen));
   menuBtn.setAttribute('aria-label', t('story:touch.menu_label'));
   // The menu closes on the next tap anywhere outside it.

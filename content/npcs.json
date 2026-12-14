@@ -457,6 +457,12 @@
         "reply": "We don't serve children. Inner or outer. Take this and go away.",
         "effect": "chaos",
         "reply_used": "Still no oat milk. Still no children."
+      },
+      {
+        "id": "glasses",
+        "text": "Lost any glasses back there?",
+        "reply": "Three empty ones, somewhere on the main floor. Bring them back and the next MATE is on me.",
+        "reply_used": "Still three missing. Main floor. Look sharp."
       }
     ]
   },

@@ -10,9 +10,9 @@ const RANGE = 2.2;
 const HANDOVER_RANGE = 4.5;
 /** Old raver's cell on floor 0 (levels/level1.json). */
 const RAVER_CELL: [number, number] = [12, 11];
-/** Lighter spot on the floor-1 south deck, cell (3,8) = world (21, 51) — inside SOUTH_DECK
- * (z 47.5..53.5) and ~30 m from memory 6 at (51.5, 51.2). */
-const LIGHTER_CELL: [number, number] = [3, 8];
+/** Lighter spot on the floor-1 south deck, cell (6, 8) = world (39, 51) — inside SMOKE_ROOM
+ * (cleared of crowd, no NPC, ~12.5 m from memory 6 phone at (51.5, 51.2)). */
+const LIGHTER_CELL: [number, number] = [6, 8];
 
 type Stage = 'idle' | 'searching' | 'have_lighter' | 'done';
 
@@ -28,11 +28,12 @@ function makeLighter(): THREE.Group {
     new THREE.BoxGeometry(0.09, 0.16, 0.05),
     new THREE.MeshStandardMaterial({ color: 0x9a9a9a, metalness: 0.8, roughness: 0.35 }),
   );
+  body.position.y = 0.08;
   const cap = new THREE.Mesh(
     new THREE.BoxGeometry(0.07, 0.04, 0.04),
     new THREE.MeshStandardMaterial({ color: 0x3a3a3a, metalness: 0.9, roughness: 0.25 }),
   );
-  cap.position.y = 0.1;
+  cap.position.y = 0.18;
   g.add(body, cap);
   return g;
 }
@@ -43,13 +44,19 @@ export function startRaverLighter(root: THREE.Group, raver: RaverTarget | undefi
   const spot = cellCenter(LIGHTER_CELL[0], LIGHTER_CELL[1]);
 
   const lighter = makeLighter();
-  lighter.position.set(spot.x, FLOOR_HEIGHT + 0.03, spot.z);
+  lighter.position.set(spot.x, FLOOR_HEIGHT, spot.z);
   lighter.visible = false;
   root.add(lighter);
 
   let wasNear = false;
   let px = 0;
   let pz = 0;
+
+  const raverPos = () => raver?.holders[0]?.position ?? raverHome;
+  const nearRaver = (x: number, z: number, range: number) => {
+    const p = raverPos();
+    return Math.hypot(p.x - x, p.z - z) < range;
+  };
 
   const startQuest = () => {
     if (stage !== 'idle' || state.ending) return;
@@ -90,6 +97,16 @@ export function startRaverLighter(root: THREE.Group, raver: RaverTarget | undefi
   bus.on('player:moved', ({ x, z }) => {
     px = x;
     pz = z;
+    if (
+      stage === 'have_lighter' &&
+      state.floor === 0 &&
+      !state.ending &&
+      !state.locks.includes('talk') &&
+      nearRaver(x, z, 3.5)
+    ) {
+      finishQuest();
+      return;
+    }
     const near = stage === 'searching' && state.floor === 1 && Math.hypot(spot.x - x, spot.z - z) < RANGE;
     if (near !== wasNear) {
       wasNear = near;
@@ -99,8 +116,11 @@ export function startRaverLighter(root: THREE.Group, raver: RaverTarget | undefi
 
   bus.on('player:grab', ({ x, z }) => {
     if (state.ending || state.quests.includes(ID)) return;
-    const raverPos = raver?.holders[0]?.position ?? { x: raverHome.x, z: raverHome.z };
-    if (stage === 'searching' && state.floor === 1 && Math.hypot(spot.x - x, spot.z - z) < RANGE) {
+    if (
+      stage === 'searching' &&
+      state.floor === 1 &&
+      (Math.hypot(spot.x - x, spot.z - z) < RANGE || Math.hypot(spot.x - px, spot.z - pz) < RANGE)
+    ) {
       stage = 'have_lighter';
       lighter.visible = false;
       wasNear = false;
@@ -108,7 +128,11 @@ export function startRaverLighter(root: THREE.Group, raver: RaverTarget | undefi
       bus.emit('ui:say', { key: 'story:quests.raver_lighter.found', seconds: 5 });
       return;
     }
-    if (stage === 'have_lighter' && state.floor === 0 && Math.hypot(raverPos.x - px, raverPos.z - pz) < HANDOVER_RANGE) {
+    if (
+      stage === 'have_lighter' &&
+      state.floor === 0 &&
+      (nearRaver(x, z, HANDOVER_RANGE) || nearRaver(px, pz, HANDOVER_RANGE))
+    ) {
       finishQuest();
     }
   });

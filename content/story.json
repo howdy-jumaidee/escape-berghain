@@ -22,7 +22,6 @@
     "all": "We remember. The street, the bike, the river. Go.",
     "herd_warning_1": "That's once. The herd were people too, you know. They passed out three times.",
     "herd_warning_2": "Twice. One more blackout and we legally belong to the Panorama Bar herd.",
-    "first_daily": "First memory: your glasses. Somewhere by the DJ booth. Follow the shimmer. Try not to step on anyone's leather.",
     "fragment_6": "Our phone. 1 percent, 40 messages, and a selfie with a horse. The horse is us. Moving on.",
     "fragment_7": "A shoe. A human shoe. Our size, from before. Keep it, we might need feet again.",
     "next_riddle": "That's everything but the riddle. The riddle horse in the toilets has been asking for us. Bring the keys."
@@ -272,15 +271,6 @@
       "Your phone. Somewhere up on the Panorama Bar gallery.",
       "Your left shoe. Somewhere deep in the darkroom."
     ],
-    "hints_daily": [
-      "Your glasses. Somewhere by the DJ booth.",
-      "",
-      "Your ticket 47. Somewhere in the bar.",
-      "",
-      "",
-      "Your phone. Somewhere up on the Panorama Bar gallery.",
-      "Your left shoe. Somewhere deep in the darkroom."
-    ],
     "ask": "Nobody's told you where yet. Ask around."
   },
   "darkroom": {
@@ -473,6 +463,16 @@
       "offer": "Old raver: My lighter, up on the Panorama gallery. Bring it back.",
       "found": "Got it. Downstairs to the raver.",
       "done": "Old raver: Good horse. Your next memory is on the map now."
+    },
+    "bear_glasses": {
+      "label": "Glasses",
+      "offer": "Bartender bear: Three glasses on the main floor. Bring them back, next MATE's free.",
+      "found": [
+        "First glass. Two to go.",
+        "Second glass. One left.",
+        "Last one. Back to the bear."
+      ],
+      "done": "Bartender bear: You're a good horse. MATE's on me, by the bar."
     }
   },
   "fight": {
@@ -485,7 +485,6 @@
   "speedrun": {
     "time": "Time",
     "best": "Best",
-    "daily": "Daily run",
     "new_best": "New best. Tell nobody, it's embarrassing how fast that was."
   },
   "roof": {
@@ -509,13 +508,25 @@
     "6": "Lighting tech: Your phone lit up the Panorama gallery all night. Forty messages. It's up there somewhere.",
     "7": "Darkroom keeper: A shoe? The darkroom keeps one from everybody. Yours is in there. Deep in."
   },
+  "settings": {
+    "title": "Settings",
+    "music": "Music",
+    "sounds": "Sounds",
+    "captions": "Captions",
+    "captions_small": "Small",
+    "captions_normal": "Normal",
+    "captions_large": "Large",
+    "reduce_flash": "Reduce flashing",
+    "on": "On",
+    "off": "Off",
+    "close": "Close"
+  },
   "badges": {
     "new": "new",
     "all_seven": "All seven",
     "ghost": "Ghost",
     "stomper": "Stomper",
     "sober": "Sober-ish",
-    "quest_horse": "Quest horse",
-    "daily": "Daily"
+    "quest_horse": "Quest horse"
   }
 }

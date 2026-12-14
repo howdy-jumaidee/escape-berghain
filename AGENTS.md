@@ -52,21 +52,20 @@ npm run dev        # open it, walk around for 30 seconds, check the console has 
 
 ## Review and merge (the gate)
 
-The loop runs without Dee. Since 29 Nov evening, Opus (Claude Code) orchestrates: files issues, reviews, merges and releases. Dee steps in for direction, not for every merge.
+The loop runs without Dee. **From 1 Dec until Saturday 5 Dec, SuperGrok (Zed) is the orchestrator** while Claude's weekly quota resets: it files issues, does the hard tasks, hands the rest to Mistral, reviews, merges and releases. Claude takes the role back on Saturday. Dee steps in for direction, not for every merge. The current queue is at the top of `ROADMAP.md`.
 
 Nothing merges without:
 
 1. **CI green**
-2. **A review by someone other than the author**, posted on the PR as `Opus review: approve` / `Neon review: approve` or `... changes needed` plus reasons:
-   - **Mistral's PRs:** Neon reviews and merges them
-   - **Neon's PRs:** Opus reviews and merges them
-   - **Anything touching `src/contracts.ts`, the main story chain (memories, endings) or a bug Dee reported:** Opus
-   - Either reviewer can hand a PR to Opus with a comment if it looks risky
+2. **A review by someone other than the author**, posted on the PR as `Grok review: approve` / `Mistral review: approve` or `... changes needed` plus reasons:
+   - **Mistral's PRs:** SuperGrok reviews and merges them
+   - **SuperGrok's PRs:** Mistral reviews against the checklist, SuperGrok merges after the approval
+   - **`src/contracts.ts`, the main story chain (memories, endings), bugs Dee reported:** SuperGrok reviews; if SuperGrok wrote it, Mistral reviews and Dee gets a note
 3. **Evidence in the PR:** what was tested, and screenshots for anything visual. A reviewer can ask for them instead of running the game
 
 Review checklist:
 - Only touches folders named in the issue
-- Does not edit `src/contracts.ts` (unless the PR is from Opus and says so)
+- Does not edit `src/contracts.ts` (unless the PR is from the orchestrator and says so)
 - Systems talk only through `bus` from `contracts.ts`, no direct imports between system folders and no `window` CustomEvents
 - No hardcoded player facing text, it lives in `content/*.json` (text arrays index from 0)
 - Missing models fall back to a grey box, nothing crashes on a 404
@@ -85,30 +84,42 @@ Neon, Mistral and Grok all have usage limits. When one runs out, the others keep
 - **One at a time, then hand back.** A stand-in only holds **one** taken-over task at a time and finishes it (PR opened, or the review fix pushed). It never re-labels the issue: labels stay with the original owner (`gemini`, `mistral`). After finishing, the stand-in goes back to its own queue first and only takes another stale task if its own queue is empty.
 - **The owner comes back:** when the original builder has quota again, it works its own labelled issues as usual and simply skips anything with a fresh `Taking over` comment (pushed in the last 45 minutes). Everything else is theirs again automatically.
 - **Folders still apply.** A takeover never touches a folder the new builder is banned from (Mistral never edits `src/player/`, `src/fx/` or `src/look/`). Leave those for the original owner.
-- **Reviews:** if Neon is out, Mistral's PRs wait. After 45 minutes without a Neon review, Opus reviews and merges them. Nobody reviews their own work.
+- **Reviews:** nobody reviews their own work, also when someone is out of quota. The PR waits.
 - **Everyone out:** the queue waits on GitHub. Nobody needs to do anything; the loops pick it up when quotas reset.
 
 ## Promoting dev to main
 
-Opus promotes `dev` to `main` when a planned batch is merged and `dev` builds and boots clean (a short smoke test: title, play, one catch, no console errors). Dee doesn't need to say "go live" each time. Vercel deploys production.
+The orchestrator promotes `dev` to `main` after a merge round, once `dev` builds and passes a short smoke test (title, play, one catch, no console errors). Dee doesn't need to say "go live" each time. Vercel deploys production.
 
-## Bug squad: Gemini Neon
+`main` holds squash promotions, so a plain merge conflicts. In a temporary worktree:
 
-Gemini Neon checks and fixes bugs.
+```
+git fetch && git worktree add -b release-<name> /tmp/eb-release origin/main && cd /tmp/eb-release
+git merge -s ours --no-commit origin/dev && git read-tree -u --reset origin/dev
+git commit -m "Release: <what>" && git push -u origin release-<name>
+gh pr create --base main --fill      # squash merge when checks are green
+```
 
-- Every bug is a GitHub issue labelled `bug`, with steps to reproduce and the preview link
-- Neon picks up `bug` issues, reproduces, fixes on a `fix/` branch, opens a PR into `dev`
-- Bug bash at each phase gate: pull `dev`, run `npm run build`, play the preview, read the browser console, list every error and broken interaction as issues, fix what is small, label the rest `bug`
-- Opus still reviews Neon's fixes. Nobody reviews their own work
+## Testing in the real game
+
+Emitting bus events is not a test. Three PRs passed that way and were broken in the game (invisible pickups, an unreachable pickup, sliders overwritten). Walk or teleport there and look. Headless Chrome needs `--use-angle=metal`; open `?debug&skip` and use `window.eb` (`state`, `bus`, `horse`, `player:teleport`). The turbine hall dance floor is raised to y = 9 (`danceFloorY` in `src/npc/dance-floor.ts`), and floor 1 only has the decks in `src/world/galleries.ts`.
+
+## Saving quota
+
+No background watchers. Review from the diff and the PR's evidence; run the game for world, npc, game, player or look changes. Read only the files you need.
+
+## Bugs
+
+Every bug is a GitHub issue labelled `bug`, with steps to reproduce. This week SuperGrok runs the bug bash (Neon is out) and gives simple ones to Mistral with the `mistral` label. Fixes go on `fix/` branches and get a review from someone else.
 
 ## Who builds what
 
 | Model | Work |
 |---|---|
-| Opus (Zed, Dee) | Orchestrates, writes `contracts.ts` and `main.ts`, reviews every PR, integrates |
-| Gemini Neon | Complex systems: `src/player/`, `src/fx/`. Bug squad |
-| SuperGrok | Medium systems: `src/world/`, `src/npc/`, `src/game/` |
-| Mistral 4 Le Chonk | Easy work: `src/ui/`, `src/audio/` |
+| SuperGrok (until 5 Dec) | Orchestrates, writes `contracts.ts` and `main.ts`, hard tasks, `src/world/`, `src/npc/`, `src/game/`, reviews, releases |
+| Gemini Neon | Out this week. Normally `src/player/`, `src/fx/` |
+| Claude (Opus or Sonnet) | Back as orchestrator on Saturday 5 Dec |
+| Mistral 4 Le Chonk | Simpler work: `src/ui/`, `src/audio/`, side quests, and bugs the orchestrator assigns (the issue names the folders). Reviews SuperGrok's PRs |
 | Grok bots (night) | Only issues labelled `night-shift`. PR into `dev`, never merge |
 | Emma (Cursor, Blender) | `public/models/`, `public/textures/`, `src/look/`, `levels/` |
 | Robin | `content/`, playtests, pitch |
@@ -117,7 +128,7 @@ Gemini Neon checks and fixes bugs.
 
 | Folder | Owner |
 |---|---|
-| `src/contracts.ts`, `src/main.ts` | Dee, Opus only |
+| `src/contracts.ts`, `src/main.ts` | Dee, orchestrator only |
 | `src/player/`, `src/fx/`, `src/world/`, `src/npc/`, `src/game/`, `src/ui/`, `src/audio/` | Dee |
 | `src/look/`, `public/models/`, `public/textures/`, `levels/` | Emma |
 | `content/` | Robin |

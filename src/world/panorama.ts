@@ -140,6 +140,14 @@ function addOpening(
     rail.name = 'pano_overlook_rail';
     rail.position.set(x, DECK_Y + 0.52, edgeZ);
     root.add(rail);
+    colliders.push({
+      minX: x - CELL / 2,
+      maxX: x + CELL / 2,
+      minZ: z - CELL / 2,
+      maxZ: z - CELL / 2 + 0.28,
+      height: WALL_H,
+      enabled: true,
+    });
   } else {
     const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 0.12), wallMat);
     frame.position.set(x, DECK_Y + 1.9, edgeZ);
@@ -151,14 +159,6 @@ function addOpening(
     glass.position.set(x, DECK_Y + 1.9, edgeZ + 0.07);
     root.add(frame, glass);
   }
-  colliders.push({
-    minX: x - CELL / 2,
-    maxX: x + CELL / 2,
-    minZ: z - CELL / 2,
-    maxZ: z - CELL / 2 + 0.28,
-    height: WALL_H,
-    enabled: true,
-  });
 }
 
 function addBox(

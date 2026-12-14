@@ -17,6 +17,7 @@ import { startPupLeash } from './quests/pup_leash';
 import { startNpcReveals } from './reveals';
 import { startShoveOff } from './quests/shove_off';
 import { startRaverLighter } from './quests/raver_lighter';
+import { startBearGlasses } from './quests/bear_glasses';
 import { cellOnDanceFloor, danceFloorY } from './dance-floor';
 
 const TALK_RANGE = 4.6;
@@ -275,6 +276,25 @@ function buildNpcColliders(): NpcBox[] {
       });
     });
   });
+  // Ground-floor raised dance-floor shell walls (0.4 m thick) and two-cell washroom walls.
+  const df = (level as { danceFloor?: [[number, number], [number, number]] }).danceFloor;
+  if (df) {
+    const x0 = df[0][0] * CELL;
+    const x1 = (df[1][0] + 1) * CELL;
+    const z0 = df[0][1] * CELL;
+    const z1 = (df[1][1] + 1) * CELL;
+    out.push({ minX: x0, maxX: x1, minZ: z0 + 0.02, maxZ: z0 + 0.42, enabled: true, floor: 0 });
+    out.push({ minX: x0 + 0.02, maxX: x0 + 0.42, minZ: z0, maxZ: z1, enabled: true, floor: 0 });
+  }
+  const toilet = (level as { layoutB?: { toilet?: { minX: number; maxX: number; minZ: number; maxZ: number; doorZ0: number; doorZ1: number } } }).layoutB?.toilet;
+  if (toilet) {
+    const t = 0.25;
+    out.push({ minX: toilet.minX, maxX: toilet.maxX, minZ: toilet.minZ, maxZ: toilet.minZ + t, enabled: true, floor: 0 });
+    out.push({ minX: toilet.minX, maxX: toilet.maxX, minZ: toilet.maxZ - t, maxZ: toilet.maxZ, enabled: true, floor: 0 });
+    out.push({ minX: toilet.minX, maxX: toilet.minX + t, minZ: toilet.minZ, maxZ: toilet.maxZ, enabled: true, floor: 0 });
+    out.push({ minX: toilet.maxX - t, maxX: toilet.maxX, minZ: toilet.minZ, maxZ: toilet.doorZ0, enabled: true, floor: 0 });
+    out.push({ minX: toilet.maxX - t, maxX: toilet.maxX, minZ: toilet.doorZ1, maxZ: toilet.maxZ, enabled: true, floor: 0 });
+  }
   return out;
 }
 
@@ -444,6 +464,7 @@ export class Npcs {
     startNpcReveals();
     startShoveOff(this.root);
     startRaverLighter(this.root, this.npcs.find((n) => n.id === 'old_raver'));
+    startBearGlasses(this.root, this.npcs.find((n) => n.id === 'bartender_bear'));
 
     // The crowd fills everything else. Keep clear of NPCs, pickups, doors and the start.
     const avoid: Spot[] = this.npcs.map((n) => ({ x: n.pos.x, z: n.pos.z, r: n.id === 'herd' ? 3.4 : n.id === 'leather_choir' ? 3 : 1.6 }));
@@ -461,7 +482,7 @@ export class Npcs {
       const c = cellCenter(booth[0], booth[1]);
       avoid.push({ x: c.x, z: c.z + 2, r: 2 });
     }
-    this.crowd = new Crowd(level, avoid);
+    this.crowd = new Crowd(level, avoid, this.colliders);
     this.root.add(this.crowd.root);
     this.root.add(this.djs.root);
     this.root.add(this.specials.root);

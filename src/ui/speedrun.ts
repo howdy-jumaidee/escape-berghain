@@ -1,7 +1,6 @@
 // Speedrun timer (#246, UI half): starts on intro:land, stops on ending:show, hidden during play.
 // Every end card shows the run time (mm:ss.cc) and the best time from localStorage, plus a
-// new-best line when beaten. Also the title screen "Daily run" button (?seed=daily, the seed
-// itself is Neon's half in src/world). Text keys: story:speedrun.*.
+// new-best line when beaten. Text keys: story:speedrun.*.
 import { bus, state, type EndingId } from '../contracts';
 import { t } from './text';
 
@@ -79,18 +78,3 @@ export function startSpeedrun(root: HTMLElement): void {
   });
 }
 
-/** Title screen "Daily run" button: reloads with ?seed=daily so the world's daily seed applies. */
-export function addDailyButton(actions: HTMLElement): void {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'eb-toggle eb-daily';
-  btn.textContent = t('story:speedrun.daily');
-  btn.addEventListener('click', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const url = new URL(location.href);
-    url.searchParams.set('seed', 'daily');
-    location.href = url.toString();
-  });
-  actions.appendChild(btn);
-}
