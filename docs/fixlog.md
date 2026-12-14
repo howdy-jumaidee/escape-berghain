@@ -15,3 +15,12 @@ Rule for the loop: one job at a time. Builder never reviews its own work. Merge,
 
 Format: bug, builder, reviewer, PR, result, deployed yes/no.
 
+- #326 bartender bear glasses, night-shift, neon, PR #356, merged to dev, deployed pending
+- #327 old raver lighter, night-shift, neon, PR #357, merged to dev, deployed pending
+- #68 patrol balance & crowd parting, night-shift, neon, PR #384, merged to dev, deployed pending
+- #220 unlockable horse skins, night-shift, neon, PR #385, merged to dev, deployed pending
+- #221 3-round DJ battle stomp-off, night-shift, neon, PR #386, merged to dev, deployed pending
+- #237 sunrise roof terrace (floor 2), night-shift, neon, PR #387, merged to dev, deployed pending
+- Panorama benches & Berghain washrooms, night-shift, neon, PR #388, merged to dev, deployed pending
+- #66 QA fixes (smoke stair pillar, mobile controls, alcove doors) & docs, hydrogen-qa-fixes, neon, PR pending, verified on dev, deployed pending
+
