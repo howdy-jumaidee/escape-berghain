@@ -683,14 +683,19 @@ export class Crowd {
     for (let i = 0; i < this.n; i++) {
       const ix = i * 2;
       const onGallery = this.baseY[i] > 0;
+      const ox = this.origin[ix];
+      const oz = this.origin[ix + 1];
+      // Wide raised dance floor interior (x 19.5..64.5, z 13.5..51.0) vs narrow balconies/catwalk/edges.
+      const onDanceFloorInterior = onGallery && ox >= 19.5 && ox <= 64.5 && oz >= 13.5 && oz <= 51.0;
+      const maxGalleryOffset = onDanceFloorInterior ? 1.15 : 0.7;
       // Shuffle around: now and then pick a new spot near where they started, and drift there slowly.
       if (!this.queue[i]) {
         if (Math.random() < dt * 0.12) {
           const a = Math.random() * Math.PI * 2;
-          // Gallery dancers stay tighter to origin so they never drift near rails, pillars, or stairs.
-          const r = Math.random() * (onGallery ? 0.45 : 1.1);
-          this.drift[ix] = this.origin[ix] + Math.cos(a) * r;
-          this.drift[ix + 1] = this.origin[ix + 1] + Math.sin(a) * r;
+          // Narrow gallery dancers stay tighter to origin so they never drift near rails, pillars, or stairs.
+          const r = Math.random() * (onGallery && !onDanceFloorInterior ? 0.45 : 1.05);
+          this.drift[ix] = ox + Math.cos(a) * r;
+          this.drift[ix + 1] = oz + Math.sin(a) * r;
         }
         this.home[ix] += (this.drift[ix] - this.home[ix]) * Math.min(1, dt * 0.4);
         this.home[ix + 1] += (this.drift[ix + 1] - this.home[ix + 1]) * Math.min(1, dt * 0.4);
@@ -703,13 +708,14 @@ export class Crowd {
       this.pos[ix] += this.vel[ix] * dt;
       this.pos[ix + 1] += this.vel[ix + 1] * dt;
       if (onGallery) {
-        // Hard-clamp gallery dancers within 0.7 m of origin so shoves never push them over a railing.
-        const dx = this.pos[ix] - this.origin[ix];
-        const dz = this.pos[ix + 1] - this.origin[ix + 1];
+        // Hard-clamp narrow gallery dancers at 0.7 m so shoves never push them over a railing;
+        // wide dance-floor interior dancers get 1.15 m so guards visibly part them cleanly.
+        const dx = this.pos[ix] - ox;
+        const dz = this.pos[ix + 1] - oz;
         const dist = Math.hypot(dx, dz);
-        if (dist > 0.7) {
-          this.pos[ix] = this.origin[ix] + (dx / dist) * 0.7;
-          this.pos[ix + 1] = this.origin[ix + 1] + (dz / dist) * 0.7;
+        if (dist > maxGalleryOffset) {
+          this.pos[ix] = ox + (dx / dist) * maxGalleryOffset;
+          this.pos[ix + 1] = oz + (dz / dist) * maxGalleryOffset;
         }
       }
       this.resolveWall(ix, onGallery ? 1 : 0, RADIUS + 0.16);
@@ -919,13 +925,82 @@ export class Crowd {
     return found;
   }
 
+  /** Push nearby dancers out of a guard's path so the crowd visibly parts instead of clipping. */
+  partAround(x: number, z: number, y: number, radius = 1.4, heading?: number): void {
+    const r2 = radius * radius;
+    const core = 0.95;
+    const hasHeading = heading !== undefined;
+    const fx = hasHeading ? Math.sin(heading) : 0;
+    const fz = hasHeading ? Math.cos(heading) : 0;
+    const rx = fz;
+    const rz = -fx;
+
+    this.near(x, z, (i) => {
+      if (Math.abs(this.baseY[i] - y) > 2.2) return;
+      const ix = i * 2;
+      const dx = this.pos[ix] - x;
+      const dz = this.pos[ix + 1] - z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= r2) return;
+
+      const dist = Math.sqrt(d2);
+      const nx = dist > 1e-4 ? dx / dist : rx;
+      const nz = dist > 1e-4 ? dz / dist : rz;
+
+      let px = nx;
+      let pz = nz;
+      if (hasHeading) {
+        const ahead = dx * fx + dz * fz;
+        const side = dx * rx + dz * rz;
+        // Bias dancers ahead of the guard sideways into left/right lanes rather than bulldozing forward.
+        const sideSign = Math.abs(side) > 0.06 ? (side >= 0 ? 1 : -1) : (i % 2 === 0 ? 1 : -1);
+        if (ahead > -0.25) {
+          const sideWeight = ahead > 0 ? 0.95 : 0.6;
+          const bx = nx * 0.35 + rx * sideSign * sideWeight;
+          const bz = nz * 0.35 + rz * sideSign * sideWeight;
+          const bl = Math.hypot(bx, bz);
+          if (bl > 1e-4) {
+            px = bx / bl;
+            pz = bz / bl;
+          } else {
+            px = rx * sideSign;
+            pz = rz * sideSign;
+          }
+        }
+      }
+
+      if (dist < core) {
+        const overlap = core - dist;
+        const step = dist < 0.7 ? overlap : overlap * 0.75;
+        this.pos[ix] += px * step;
+        this.pos[ix + 1] += pz * step;
+        const rdx = this.pos[ix] - x;
+        const rdz = this.pos[ix + 1] - z;
+        const rd = Math.hypot(rdx, rdz);
+        if (rd < 0.78 && rd > 1e-4) {
+          this.pos[ix] = x + (rdx / rd) * 0.78;
+          this.pos[ix + 1] = z + (rdz / rd) * 0.78;
+        }
+      }
+
+      const strength = (radius - dist) / radius;
+      const desired = 2.4 + strength * 4.2;
+      const curProj = this.vel[ix] * px + this.vel[ix + 1] * pz;
+      if (curProj < desired) {
+        const addV = Math.min(desired - curProj, 2.0);
+        this.vel[ix] += px * addV;
+        this.vel[ix + 1] += pz * addV;
+      }
+    });
+  }
+
   /** True if a dancer stands at (x, z). Used to block torch beams. */
   blocks(x: number, z: number): boolean {
     const y = state.floor * FLOOR_HEIGHT;
     let hit = false;
     this.near(x, z, (i) => {
       if (Math.abs(this.baseY[i] - y) > 2.2) return;
-      if (!hit && (this.pos[i * 2] - x) ** 2 + (this.pos[i * 2 + 1] - z) ** 2 < 0.38 * 0.38) hit = true;
+      if (!hit && (this.pos[i * 2] - x) ** 2 + (this.pos[i * 2 + 1] - z) ** 2 < 0.65 * 0.65) hit = true;
     });
     return hit;
   }
