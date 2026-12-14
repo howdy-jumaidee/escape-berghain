@@ -18,6 +18,7 @@ import { level, debug } from '../data';
 import { startSave } from './save';
 import { startGuide } from './guide';
 import { startReveals } from './reveals';
+import { startSkins } from './skins';
 
 const DJ_STOMPS = 8;
 const DJ_RANGE = 4.2;
@@ -48,6 +49,8 @@ export function startGame(): void {
   startReveals();
   // Guide nudges (#227): per-step stuck timer dispatches nearby regulars to point the way.
   startGuide();
+  // Unlockable horse skins (#220): persisted in eb_skins_v1.
+  startSkins();
 
   // Fragments: one owner.
   bus.on('fragment:claim', ({ id }) => found(id));

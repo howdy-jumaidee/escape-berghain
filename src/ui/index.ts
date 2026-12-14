@@ -14,6 +14,7 @@ import { startSettings } from './settings';
 import { startBadges } from './badges';
 import { headRow } from './hud';
 import { readTitleSave, hasSaveProgress, clearTitleSave, type TitleSave } from './save';
+import { mountSkinPicker } from './skins';
 
 export function startUi(): void {
   const style = document.createElement('style');
@@ -443,6 +444,7 @@ export function startUi(): void {
   const playBtn = el('button', 'eb-play', actions);
   playBtn.type = 'button';
   playBtn.textContent = t('story:start.button');
+  mountSkinPicker(box);
   el('div', 'eb-sub', box).textContent = t('story:start.sub');
   // #314: on iPhone Safari (not installed as a home-screen app) fullscreen is impossible in a tab,
   // so say so once on the title screen. The flag lives in localStorage, wrapped in try/catch.
@@ -561,7 +563,8 @@ export function startUi(): void {
     if (
       document.activeElement === toggleBtn ||
       document.activeElement === continueBtn ||
-      document.activeElement === resetSaveBtn
+      document.activeElement === resetSaveBtn ||
+      document.activeElement?.closest('.eb-skins')
     ) return;
     e.preventDefault();
     go(null);
