@@ -1,9 +1,10 @@
 // NPCs: the crowd, the named weirdos, dialogue from content/npcs.json, the riddle horse, the herd, the spirit guide.
 // Issues #14, #15, #16. Model names: npc_<id>.glb in public/models/, e.g. npc_patrick.glb. Missing models are grey boxes.
 import * as THREE from 'three';
-import { bus, state, cellCenter, CELL, FLOOR_HEIGHT, MEMORY_ORDER, BeatCounter, lock, unlock, type FragmentId, type NpcId, type TextKey, type ZoneId } from '../contracts';
+import { bus, state, cellCenter, CELL, FLOOR_HEIGHT, ROOF_FLOOR, MEMORY_ORDER, BeatCounter, lock, unlock, type FragmentId, type NpcId, type TextKey, type ZoneId } from '../contracts';
 import { placeModel, loadModel } from '../look/models';
 import { level, npcText, story } from '../data';
+import floor2Json from '../../levels/level1_floor2.json';
 import { Crowd, type Spot } from './crowd';
 import { startMateRun } from './quests/mate_run';
 import { Djs } from './djs';
@@ -60,6 +61,7 @@ const COLOURS: Partial<Record<NpcId, number>> = {
   toilet_junkie: 0x4a4a3a,
   toilet_dealer: 0x5a3a2a,
   pup: 0x141414,
+  roof_smoker: 0x3b4248,
 };
 /** How many figures stand at one NPC spot. */
 const GROUP: Partial<Record<NpcId, number>> = { herd: 3, tourists: 2, leather_choir: 5 };
@@ -69,6 +71,7 @@ const STAND_INS: Partial<Record<NpcId, string>> = {
   toilet_junkie: 'crowd_3',
   toilet_dealer: 'crowd_6',
   pup: 'crowd_1',
+  roof_smoker: 'crowd_4',
 };
 
 function placeNpcModel(
@@ -154,6 +157,7 @@ const ARCHETYPES: Partial<Record<NpcId, DanceArchetype>> = {
   lighting_tech: 'chill_nod',
   cleaner: 'chill_nod',
   spirit_guide: 'chill_nod',
+  roof_smoker: 'chill_nod',
   friday_guy: 'techno_pump',
   tourists: 'techno_pump',
   old_raver: 'techno_pump',
@@ -188,13 +192,14 @@ const STYLES: Partial<Record<NpcId, DanceStyle>> = {
   toilet_junkie: { hop: 0.02, step: 0.04, twist: 0.15, wander: 0.4 },
   toilet_dealer: { hop: 0, step: 0, twist: 0.05, wander: 0 },
   pup: { hop: 0.06, step: 0.1, twist: 0.5, wander: 0.8 },
+  roof_smoker: { hop: 0.02, step: 0, twist: 0.08, wander: 0 },
 };
 const WANDER_SPEED = 0.6;
 /** Special NPCs: press Space next to them and you get a face to face conversation. */
 const FOCUS = new Set<NpcId>([
   'friday_guy', 'patrick', 'philosopher', 'tourists', 'ice_cream_horse', 'bouncer', 'cleaner', 'leather_choir', 'riddle_horse', 'coat_check',
   'leather_daddy', 'bartender_bear', 'drag_oracle', 'rubber_knight', 'old_raver', 'glitter_boy', 'darkroom_keeper', 'lighting_tech',
-  'toilet_junkie', 'toilet_dealer', 'pup',
+  'toilet_junkie', 'toilet_dealer', 'pup', 'roof_smoker',
 ]);
 /** The strangest and the story-important regulars: stumble close and they pull you into a conversation themselves. */
 const AUTO_TALK = new Set<NpcId>([
@@ -465,6 +470,8 @@ export class Npcs {
     startShoveOff(this.root);
     startRaverLighter(this.root, this.npcs.find((n) => n.id === 'old_raver'));
     startBearGlasses(this.root, this.npcs.find((n) => n.id === 'bartender_bear'));
+    const f2 = floor2Json as { roofSmoker: { x: number; z: number } };
+    this.spawnAt('roof_smoker', f2.roofSmoker.x, f2.roofSmoker.z, ROOF_FLOOR);
 
     // The crowd fills everything else. Keep clear of NPCs, pickups, doors and the start.
     const avoid: Spot[] = this.npcs.map((n) => ({ x: n.pos.x, z: n.pos.z, r: n.id === 'herd' ? 3.4 : n.id === 'leather_choir' ? 3 : 1.6 }));
@@ -616,7 +623,7 @@ export class Npcs {
 
   /** Push the horse out of the crowd. Wired into the horse's collision by game-boot. Mutates pos. */
   pushPlayer(pos: THREE.Vector3, radius: number, y = 0): void {
-    const storey = y >= FLOOR_HEIGHT - 0.3 ? 1 : y < 3 ? 0 : -1;
+    const storey = y >= 2 * FLOOR_HEIGHT - 0.3 ? ROOF_FLOOR : y >= FLOOR_HEIGHT - 0.3 ? 1 : y < 3 ? 0 : -1;
     if (storey >= 0) {
       for (const npc of this.npcs) {
         if (npc.floor !== storey || !FOCUS.has(npc.id)) continue;
@@ -672,7 +679,7 @@ export class Npcs {
     const talk = this.convo ?? this.focused;
     const figure = talk ? (talk.npc.holders[talk.holderIndex]?.position ?? talk.npc.pos) : this.replyActive ? this.talking?.pos : null;
     if (figure) {
-      this.crowd.clearRing(figure.x, figure.z, CONVO_CLEAR_RADIUS, (talk?.npc ?? this.talking)?.floor ? FLOOR_HEIGHT : 0);
+      this.crowd.clearRing(figure.x, figure.z, CONVO_CLEAR_RADIUS, ((talk?.npc ?? this.talking)?.floor ?? 0) * FLOOR_HEIGHT);
       // Named regulars too (the start crown stands right where the camera goes). Pushed, never hidden.
       const own = talk?.npc ?? (this.replyActive ? this.talking : null);
       for (const other of this.npcs) {
@@ -941,7 +948,12 @@ export class Npcs {
     const nudge = (level as { layoutB?: { nudges?: Partial<Record<NpcId, [number, number]>> } }).layoutB?.nudges?.[id];
     // The ice cream horse stands on the mezzanine. [2, 4] is the Säule cell on the ground, so danceFloorY is 0.
     const standY = id === 'ice_cream_horse' ? FLOOR_HEIGHT : danceFloorY(col, row);
-    const pos = new THREE.Vector3(c.x + (nudge?.[0] ?? 0), standY, c.z + (nudge?.[1] ?? 0));
+    this.spawnAt(id, c.x + (nudge?.[0] ?? 0), c.z + (nudge?.[1] ?? 0), Math.round(standY / FLOOR_HEIGHT), col * 0.37 + row * 0.91);
+  }
+
+  private spawnAt(id: NpcId, x: number, z: number, floor: number, seedBase = x * 0.13 + z * 0.29): void {
+    const standY = floor * FLOOR_HEIGHT;
+    const pos = new THREE.Vector3(x, standY, z);
     const horse = HORSES.has(id);
     const size = SIZES[id] ?? (horse ? { x: 0.6, y: 2.2, z: 0.45 } : { x: 0.55, y: 1.8, z: 0.35 });
     const mat = new THREE.MeshStandardMaterial({ color: COLOURS[id] ?? 0x555555, roughness: id === 'leather_choir' ? 0.35 : 0.85 });
@@ -967,7 +979,7 @@ export class Npcs {
       holders.push(holder);
     }
     let beacon: THREE.Mesh | undefined;
-    if (TALK_BACK_NPCS.has(id) || id === 'riddle_horse' || id === 'coat_check' || id === 'ice_cream_horse') {
+    if (TALK_BACK_NPCS.has(id) || id === 'riddle_horse' || id === 'coat_check' || id === 'ice_cream_horse' || id === 'roof_smoker') {
       beacon = new THREE.Mesh(this.beaconGeo, this.beaconMat);
       beacon.position.set(pos.x, standY + 2.38, pos.z);
       beacon.visible = false;
@@ -975,7 +987,7 @@ export class Npcs {
     }
     this.npcs.push({
       id,
-      floor: standY > 0 ? 1 : 0,
+      floor,
       objects,
       holders,
       beacon,
@@ -983,7 +995,7 @@ export class Npcs {
       targets: holders.map((h) => h.position.clone()),
       prevPos: holders.map((h) => h.position.clone()),
       retarget: holders.map(() => Math.random() * 4),
-      seeds: holders.map((_, i) => i * 1.73 + col * 0.37 + row * 0.91),
+      seeds: holders.map((_, i) => i * 1.73 + seedBase),
       pos,
       line: 0,
     });
