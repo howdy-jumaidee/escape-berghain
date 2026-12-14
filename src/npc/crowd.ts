@@ -1000,7 +1000,7 @@ export class Crowd {
     let hit = false;
     this.near(x, z, (i) => {
       if (Math.abs(this.baseY[i] - y) > 2.2) return;
-      if (!hit && (this.pos[i * 2] - x) ** 2 + (this.pos[i * 2 + 1] - z) ** 2 < 0.58 * 0.58) hit = true;
+      if (!hit && (this.pos[i * 2] - x) ** 2 + (this.pos[i * 2 + 1] - z) ** 2 < 0.65 * 0.65) hit = true;
     });
     return hit;
   }

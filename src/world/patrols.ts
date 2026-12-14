@@ -579,14 +579,14 @@ export class Patrols {
   private inCrowdCover(px: number, pz: number): boolean {
     let hits = 0;
     let first = -1;
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2;
       const c = Math.cos(a);
       const s = Math.sin(a);
-      if (this.blocker(px + c * 1.05, pz + s * 1.05) || this.blocker(px + c * 1.85, pz + s * 1.85)) {
+      if (this.blocker(px + c * 1.15, pz + s * 1.15) || this.blocker(px + c * 1.85, pz + s * 1.85)) {
         hits++;
         if (first < 0) first = k;
-        else if (hits >= 3 || (k - first > 1 && 8 - (k - first) > 1)) return true;
+        else if (hits >= 4 || (k - first >= 3 && 10 - (k - first) >= 3)) return true;
       }
     }
     return false;
