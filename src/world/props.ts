@@ -15,6 +15,14 @@ const speakerCab = new THREE.MeshStandardMaterial({ color: 0xe6e6ea, roughness: 
 const speakerCone = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.85, metalness: 0.2 });
 const shutterMat = new THREE.MeshStandardMaterial({ color: 0x262a30, roughness: 0.55, metalness: 0.75 });
 const concrete = new THREE.MeshStandardMaterial({ color: 0x6e6a64, roughness: 0.92, metalness: 0.02 });
+const upholsteredSeatMat = new THREE.MeshStandardMaterial({ color: 0x242226, roughness: 0.72, metalness: 0.08 });
+const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xe6e5de, roughness: 0.28, metalness: 0.04 });
+const seatMat = new THREE.MeshStandardMaterial({ color: 0x1b1d1f, roughness: 0.45, metalness: 0.08 });
+const toiletWaterMat = new THREE.MeshBasicMaterial({ color: 0x1b363e });
+const tpPaperMat = new THREE.MeshStandardMaterial({ color: 0xf0eee6, roughness: 0.9, metalness: 0.0 });
+const occupiedRedMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+const vacantGreenMat = new THREE.MeshBasicMaterial({ color: 0x34c759 });
+const troughWaterMat = new THREE.MeshBasicMaterial({ color: 0x245868 });
 const glassMat = new THREE.MeshStandardMaterial({
   color: 0xb8d8e8,
   roughness: 0.15,
@@ -549,6 +557,71 @@ function buildConcreteBench(): THREE.Group {
   return g;
 }
 
+export type ClubBenchStyle = 'wood' | 'upholstered' | 'brutalist';
+
+/**
+ * Reusable Panorama-style club bench, origin on floor at centre, long axis along local X.
+ * Matches Panorama Bar's low wood/upholstered/brutalist benches with clean low-poly meshes.
+ */
+export function buildClubBench(width = 2.6, depth = 0.85, style: ClubBenchStyle = 'wood'): THREE.Group {
+  const g = new THREE.Group();
+  g.name = `club_bench_${style}`;
+  const legInsetX = Math.max(0.18, width / 2 - 0.24);
+  const legInsetZ = Math.max(0.12, depth / 2 - 0.12);
+
+  if (style === 'brutalist') {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(width, 0.14, depth), concrete);
+    slab.position.y = 0.41;
+    g.add(slab);
+    for (const sx of [-legInsetX, legInsetX]) {
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, depth - 0.12), concrete);
+      plinth.position.set(sx, 0.17, 0);
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, depth + 0.02), darkSteel);
+      bracket.position.set(sx, 0.34, 0);
+      g.add(plinth, bracket);
+    }
+    return g;
+  }
+
+  // Steel frame legs & stretcher shared by wood and upholstered styles.
+  for (const sx of [-legInsetX, legInsetX]) {
+    for (const sz of [-legInsetZ, legInsetZ]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.06), darkSteel);
+      leg.position.set(sx, 0.18, sz);
+      g.add(leg);
+    }
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, legInsetZ * 2), darkSteel);
+    cross.position.set(sx, 0.16, 0);
+    g.add(cross);
+  }
+  const stretcher = new THREE.Mesh(new THREE.BoxGeometry(legInsetX * 2, 0.045, 0.05), darkSteel);
+  stretcher.position.set(0, 0.16, 0);
+  g.add(stretcher);
+
+  if (style === 'upholstered') {
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(width - 0.04, 0.07, depth - 0.04), darkWood);
+    plinth.position.y = 0.365;
+    const cushion = new THREE.Mesh(new THREE.BoxGeometry(width, 0.09, depth), upholsteredSeatMat);
+    cushion.position.y = 0.445;
+    g.add(plinth, cushion);
+    return g;
+  }
+
+  // 'wood': warm timber slats on a dark steel apron.
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(width - 0.12, 0.06, depth - 0.12), darkSteel);
+  apron.position.y = 0.36;
+  g.add(apron);
+  const slats = 3;
+  const gap = 0.025;
+  const slatD = (depth - gap * (slats - 1)) / slats;
+  for (let i = 0; i < slats; i++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(width, 0.07, slatD), warmWood);
+    slat.position.set(0, 0.435, -depth / 2 + slatD / 2 + i * (slatD + gap));
+    g.add(slat);
+  }
+  return g;
+}
+
 export interface Aabb {
   minX: number;
   maxX: number;
@@ -627,56 +700,196 @@ export function buildToiletWashroom(spec: ToiletLayout): { group: THREE.Group; b
   }
 
   const st = spec.stall;
-  add(st.minX, st.maxX, st.minZ, st.maxZ, 2.15, tile, 'toilet_stalls');
+  // Preserve the exact stall collider footprint while rendering open recessed bays inside.
+  boxes.push({ minX: st.minX, maxX: st.maxX, minZ: st.minZ, maxZ: st.maxZ, height: 2.15 });
   const stalls = spec.stalls ?? 6;
   const stallW = (st.maxX - st.minX) / stalls;
+  const stallD = st.maxZ - st.minZ;
   // Doors sit on the corridor face. A north stall (ground washroom) faces +z. A south stall faces −z.
   const stallOnSouth = (st.minZ + st.maxZ) / 2 > (minZ + maxZ) / 2;
   const faceZ = stallOnSouth ? st.minZ + 0.05 : st.maxZ - 0.05;
-  const handleZ = stallOnSouth ? faceZ - 0.06 : faceZ + 0.06;
+  const backZ = stallOnSouth ? st.maxZ - 0.04 : st.minZ + 0.04;
+  const dirToFront = stallOnSouth ? -1 : 1;
+
+  // Back wall and tiled bay dividers.
+  const stallBack = new THREE.Mesh(new THREE.BoxGeometry(st.maxX - st.minX, 2.15, 0.08), tile);
+  stallBack.name = 'toilet_stall_back';
+  stallBack.position.set((st.minX + st.maxX) / 2, 1.075, backZ);
+  const topHeader = new THREE.Mesh(new THREE.BoxGeometry(st.maxX - st.minX, 0.1, 0.08), darkSteel);
+  topHeader.position.set((st.minX + st.maxX) / 2, 2.08, faceZ);
+  g.add(stallBack, topHeader);
+
   for (let i = 0; i <= stalls; i++) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.02, 0.08), darkSteel);
-    post.position.set(st.minX + i * stallW, 1.05, faceZ);
-    g.add(post);
+    const px = st.minX + i * stallW;
+    const divider = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.08, Math.max(0.2, stallD - 0.08)), tile);
+    divider.position.set(px, 1.04, (st.minZ + st.maxZ) / 2);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.08, 0.08), darkSteel);
+    post.position.set(px, 1.04, faceZ);
+    g.add(divider, post);
   }
+
+  const ajarStalls = new Set<number>(stalls >= 4 ? [1, stalls - 2] : [0]);
+  const ajarAngle = stallD < 1.0 ? 0.16 : 0.48;
+  const bowlOffset = Math.min(0.34, Math.max(0.24, stallD * 0.36));
+
   for (let i = 0; i < stalls; i++) {
     const cx = st.minX + (i + 0.5) * stallW;
-    const door = new THREE.Mesh(new THREE.BoxGeometry(stallW - 0.16, 1.88, 0.05), doorPanel);
-    door.position.set(cx, 1.02, faceZ);
+    const isAjar = ajarStalls.has(i);
+
+    // Ceramic toilet bowl, cistern, flush button, and toilet paper roll inside every bay.
+    const bowlZ = backZ + dirToFront * bowlOffset;
+    const pedestal = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), porcelainMat);
+    pedestal.position.set(cx, 0.15, bowlZ);
+    const bowl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.38), porcelainMat);
+    bowl.position.set(cx, 0.34, bowlZ);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.34), seatMat);
+    seat.position.set(cx, 0.415, bowlZ);
+    const bowlWater = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 0.22), toiletWaterMat);
+    bowlWater.position.set(cx, 0.405, bowlZ);
+
+    const cistern = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.1), porcelainMat);
+    cistern.position.set(cx, 0.94, backZ + dirToFront * 0.08);
+    const flushPlate = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.02), chrome);
+    flushPlate.position.set(cx, 0.98, backZ + dirToFront * 0.135);
+
+    const tpBracket = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.1, 0.12), darkSteel);
+    tpBracket.position.set(cx - stallW / 2 + 0.055, 0.72, bowlZ);
+    const tpRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 10), tpPaperMat);
+    tpRoll.rotation.z = Math.PI / 2;
+    tpRoll.position.set(cx - stallW / 2 + 0.1, 0.72, bowlZ);
+    g.add(pedestal, bowl, seat, bowlWater, cistern, flushPlate, tpBracket, tpRoll);
+
+    // Stall door pivoted at its hinge post so ajar doors swing cleanly inward without blocking the corridor.
+    const doorW = stallW - 0.14;
+    const hingeX = st.minX + i * stallW + 0.07;
+    const doorPivot = new THREE.Group();
+    doorPivot.position.set(hingeX, 0, faceZ);
+    if (isAjar) {
+      doorPivot.rotation.y = stallOnSouth ? ajarAngle : -ajarAngle;
+    }
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(doorW, 1.88, 0.05), doorPanel);
+    door.position.set(doorW / 2, 1.0, 0);
+    const handleZ = stallOnSouth ? -0.05 : 0.05;
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.04), chrome);
-    handle.position.set(cx + stallW * 0.28, 1.0, handleZ);
-    g.add(door, handle);
+    handle.position.set(doorW * 0.82, 0.98, handleZ);
+    const lockDial = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 0.025, 10),
+      isAjar ? vacantGreenMat : occupiedRedMat,
+    );
+    lockDial.rotation.x = Math.PI / 2;
+    lockDial.position.set(doorW * 0.82, 1.08, handleZ * 0.8);
+    doorPivot.add(door, handle, lockDial);
+    g.add(doorPivot);
   }
 
   const tr = spec.trough;
-  add(tr.minX, tr.maxX, tr.minZ, tr.maxZ, 0.82, brushedSteel, 'toilet_trough');
-  const water = new THREE.Mesh(
-    new THREE.BoxGeometry(Math.max(0.2, tr.maxX - tr.minX - 0.16), 0.035, Math.max(0.08, tr.maxZ - tr.minZ - 0.14)),
-    new THREE.MeshBasicMaterial({ color: 0x245868 }),
-  );
-  water.position.set((tr.minX + tr.maxX) / 2, 0.8, (tr.minZ + tr.maxZ) / 2);
-  g.add(water);
+  // Preserve exact trough collider footprint.
+  boxes.push({ minX: tr.minX, maxX: tr.maxX, minZ: tr.minZ, maxZ: tr.maxZ, height: 0.82 });
+  const spanX = tr.maxX - tr.minX;
+  const spanZ = tr.maxZ - tr.minZ;
+  const trCx = (tr.minX + tr.maxX) / 2;
+  const trCz = (tr.minZ + tr.maxZ) / 2;
+
+  if (spanX >= spanZ) {
+    const south = trCz > (minZ + maxZ) / 2;
+    const wallSideZ = south ? tr.maxZ - 0.03 : tr.minZ + 0.03;
+    const frontZ = south ? tr.minZ + 0.03 : tr.maxZ - 0.03;
+    const inward = south ? -1 : 1;
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(spanX, 0.68, spanZ), brushedSteel);
+    base.name = 'toilet_trough';
+    base.position.set(trCx, 0.34, trCz);
+    const frontLip = new THREE.Mesh(new THREE.BoxGeometry(spanX, 0.14, 0.06), brushedSteel);
+    frontLip.position.set(trCx, 0.75, frontZ);
+    const splash = new THREE.Mesh(new THREE.BoxGeometry(spanX, 0.5, 0.06), brushedSteel);
+    splash.position.set(trCx, 0.93, wallSideZ);
+    const water = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.2, spanX - 0.16), 0.03, Math.max(0.08, spanZ - 0.16)), troughWaterMat);
+    water.position.set(trCx, 0.7, trCz);
+    const grate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.035, Math.max(0.08, spanZ - 0.24)), darkSteel);
+    grate.position.set(trCx, 0.705, trCz);
+    const supplyPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, spanX - 0.3, 8), chrome);
+    supplyPipe.rotation.z = Math.PI / 2;
+    supplyPipe.position.set(trCx, 1.08, wallSideZ + inward * 0.05);
+    g.add(base, frontLip, splash, water, grate, supplyPipe);
+
+    const spigots = Math.max(2, Math.floor(spanX / 2.1));
+    for (let i = 0; i < spigots; i++) {
+      const sx = tr.minX + (i + 0.5) * (spanX / spigots);
+      const drop = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.16, 8), chrome);
+      drop.position.set(sx, 1.0, wallSideZ + inward * 0.06);
+      const spout = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.1), chrome);
+      spout.position.set(sx, 0.92, wallSideZ + inward * 0.1);
+      g.add(drop, spout);
+    }
+
+    // Soap dispenser & paper-towel bin at the west end of the trough wall.
+    const soap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.1), brushedSteel);
+    soap.position.set(tr.minX + 0.28, 1.18, wallSideZ + inward * 0.06);
+    const bin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.52, 0.22), darkSteel);
+    bin.position.set(tr.minX - 0.26, 0.26, wallSideZ + inward * 0.14);
+    g.add(soap, bin);
+  } else {
+    const east = trCx > (minX + maxX) / 2;
+    const wallSideX = east ? tr.maxX - 0.03 : tr.minX + 0.03;
+    const frontX = east ? tr.minX + 0.03 : tr.maxX - 0.03;
+    const inward = east ? -1 : 1;
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(spanX, 0.68, spanZ), brushedSteel);
+    base.name = 'toilet_trough';
+    base.position.set(trCx, 0.34, trCz);
+    const frontLip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, spanZ), brushedSteel);
+    frontLip.position.set(frontX, 0.75, trCz);
+    const splash = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, spanZ), brushedSteel);
+    splash.position.set(wallSideX, 0.93, trCz);
+    const water = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.08, spanX - 0.16), 0.03, Math.max(0.2, spanZ - 0.16)), troughWaterMat);
+    water.position.set(trCx, 0.7, trCz);
+    const grate = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.08, spanX - 0.24), 0.035, 0.24), darkSteel);
+    grate.position.set(trCx, 0.705, trCz);
+    const supplyPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, spanZ - 0.2, 8), chrome);
+    supplyPipe.rotation.x = Math.PI / 2;
+    supplyPipe.position.set(wallSideX + inward * 0.05, 1.08, trCz);
+    g.add(base, frontLip, splash, water, grate, supplyPipe);
+
+    for (const f of [0.3, 0.7]) {
+      const sz = tr.minZ + f * spanZ;
+      const drop = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.16, 8), chrome);
+      drop.position.set(wallSideX + inward * 0.06, 1.0, sz);
+      const spout = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.03), chrome);
+      spout.position.set(wallSideX + inward * 0.1, 0.92, sz);
+      g.add(drop, spout);
+    }
+
+    const soap = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.12), brushedSteel);
+    soap.position.set(wallSideX + inward * 0.06, 1.18, tr.minZ + 0.14);
+    g.add(soap);
+  }
 
   if (spec.mirrors) {
     // A wide trough sits on the north or south wall. A narrow one sits on the east or west.
     // The glass faces into the room. Ground washroom trough is wide and south, so it stays put.
-    const spanX = tr.maxX - tr.minX;
-    const spanZ = tr.maxZ - tr.minZ;
+    const mirrorLen = Math.max(0.4, (spanX >= spanZ ? spanX : spanZ) - 0.24);
     const glass = new THREE.Mesh(
-      new THREE.PlaneGeometry(Math.max(0.4, (spanX >= spanZ ? spanX : spanZ) - 0.24), 0.62),
+      new THREE.PlaneGeometry(mirrorLen, 0.62),
       new THREE.MeshStandardMaterial({ color: 0xd5dde6, metalness: 0.9, roughness: 0.1 }),
     );
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(mirrorLen + 0.06, 0.68, 0.03), darkSteel);
     glass.name = 'toilet_mirror';
     if (spanX >= spanZ) {
-      const south = (tr.minZ + tr.maxZ) / 2 > (minZ + maxZ) / 2;
-      glass.position.set((tr.minX + tr.maxX) / 2, 1.58, south ? tr.minZ + 0.02 : tr.maxZ - 0.02);
+      const south = trCz > (minZ + maxZ) / 2;
+      const mz = south ? tr.minZ + 0.02 : tr.maxZ - 0.02;
+      glass.position.set(trCx, 1.58, mz);
+      frame.position.set(trCx, 1.58, mz + (south ? 0.02 : -0.02));
       if (south) glass.rotation.y = Math.PI;
     } else {
-      const east = (tr.minX + tr.maxX) / 2 > (minX + maxX) / 2;
-      glass.position.set(east ? tr.minX + 0.02 : tr.maxX - 0.02, 1.58, (tr.minZ + tr.maxZ) / 2);
+      const east = trCx > (minX + maxX) / 2;
+      const mx = east ? tr.minX + 0.02 : tr.maxX - 0.02;
+      glass.position.set(mx, 1.58, trCz);
       glass.rotation.y = east ? -Math.PI / 2 : Math.PI / 2;
+      frame.rotation.y = glass.rotation.y;
+      frame.position.set(mx + (east ? 0.02 : -0.02), 1.58, trCz);
     }
-    g.add(glass);
+    g.add(frame, glass);
   }
 
   const ceil = new THREE.Mesh(

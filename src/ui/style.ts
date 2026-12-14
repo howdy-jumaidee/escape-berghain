@@ -236,6 +236,16 @@ export const css = /* css */ `
   text-decoration: underline; text-underline-offset: 2px; }
 .eb-reset-save:hover, .eb-reset-save:focus-visible { color: var(--text-1); }
 .eb-reset-save[hidden] { display: none; }
+.eb-skins { margin-top: var(--s-5); display: flex; flex-direction: column; align-items: center; gap: var(--s-2); }
+.eb-skins-label { font: 400 var(--t-xs)/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); }
+.eb-skins-row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); max-width: min(92vw, 480px); }
+.eb-skin { all: unset; cursor: pointer; font: 400 var(--t-xs)/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--text-2); border: 1px solid #3f3f3f; padding: 6px 10px; transition: border-color 0.15s, color 0.15s, background 0.15s; }
+.eb-skin:hover:not(.locked), .eb-skin:focus-visible:not(.locked) { border-color: var(--text-1); color: var(--text-1); outline: none; }
+.eb-skin.active { background: var(--text-1); color: #000; border-color: var(--text-1); }
+.eb-skin.locked { opacity: 0.35; cursor: default; border-style: dashed; }
+.eb-skin.locked:focus-visible { opacity: 0.6; outline: 1px solid #555; }
+.eb-skins-hint { min-height: 1.2em; font: 400 var(--t-xs)/1.2 var(--mono); color: var(--text-3); }
 .eb-sub { margin-top: var(--s-5); font: 400 var(--t-xs)/var(--lh-body) var(--mono); color: var(--text-3); }
 /* #314: one-time iPhone install hint on the title screen. */
 .eb-install-hint { margin-top: var(--s-3); max-width: min(46ch, 84vw); font: 400 var(--t-xs)/1.45 var(--mono);
@@ -461,17 +471,19 @@ html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: v
 
 /* Short landscape viewports (phones turned sideways): keep the middle of the screen completely clear for the 3D club. */
 @media (max-height: 500px) {
-  .eb-cover { padding: var(--s-3) max(var(--s-4), env(safe-area-inset-right)) var(--s-3) max(var(--s-4), env(safe-area-inset-left)); }
+  .eb-cover { overflow-y: auto; padding: var(--s-2) max(var(--s-4), env(safe-area-inset-right)) var(--s-2) max(var(--s-4), env(safe-area-inset-left)); }
   .eb-title { font-size: clamp(28px, 6vw, 48px); }
-  .eb-panel { min-height: 0; margin-top: var(--s-4); }
+  .eb-panel { min-height: 0; margin-top: var(--s-3); }
   .eb-goal { gap: var(--s-1); }
   .eb-goal p { font-size: var(--t-sm); }
   .eb-controls { row-gap: var(--s-1); }
   .eb-controls span { font-size: var(--t-sm); }
-  .eb-actions { margin-top: var(--s-4); gap: var(--s-3); }
+  .eb-actions { margin-top: var(--s-3); gap: var(--s-3); }
   .eb-actions button { padding: var(--s-3) var(--s-5); }
   .eb-play { padding: var(--s-3) var(--s-6); }
-  .eb-sub { margin-top: var(--s-3); }
+  .eb-skins { margin-top: var(--s-2); gap: var(--s-1); }
+  .eb-skin { padding: 4px 8px; }
+  .eb-sub { margin-top: var(--s-2); }
   .eb-intro { font-size: var(--t-sm); max-width: 48ch; }
   .eb-help { left: max(var(--s-3), env(safe-area-inset-left)); top: max(var(--s-3), env(safe-area-inset-top)); width: 248px; }
   .eb-help-panel { padding: var(--s-2); }
@@ -505,6 +517,9 @@ html.eb-muted .eb-mute-btn { opacity: 0.9; color: var(--text-3); border-color: v
   .eb-end h1 { font-size: clamp(28px, 6vw, 44px); }
   .eb-end p { margin-top: var(--s-3); font-size: var(--t-sm); }
   .eb-retry { margin-top: var(--s-3); }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .eb-controls { grid-template-columns: auto auto auto auto; column-gap: var(--s-3); row-gap: var(--s-1); }
 }
 
 /* Speedrun timer line on the end card (#246). */

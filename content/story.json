@@ -157,6 +157,21 @@
       "Robin - No Mirrors"
     ]
   },
+  "dj_battle": {
+    "hint": "The DJ eyes your hooves. Press E on the beat to challenge the booth.",
+    "round": [
+      "Round 1: 3 on-beat stomps. Show the booth what you've got.",
+      "Round 2: 4 on-beat stomps. The bassline speeds up.",
+      "Final round: 5 on-beat stomps. Take the decks."
+    ],
+    "round_win": [
+      "The DJ nods. Round 2: 4 on-beat stomps.",
+      "Crowd goes wild. Final round: 5 on-beat stomps."
+    ],
+    "boo": "Off beat. The crowd boos. Lock back onto the kick.",
+    "lose": "The DJ waves you off the booth. The crowd boos. Try again when you find the beat.",
+    "win": "Three rounds straight. The DJ steps aside. The booth is yours."
+  },
   "door": "The front door is never the way out.",
   "selfie_after": "They have a sticker over their camera now. Berghain rules.",
   "finale": {
@@ -457,6 +472,22 @@
       "round": "Round {n}. Push on the beat.",
       "win": "The rival horse slides back into the queue. You go first. The queue cheers quietly, because it's a toilet queue.",
       "lose": "You got shoved. Straight onto the wet floor. You slide past three cubicles and a philosophy lecture."
+    },
+    "raver_lighter": {
+      "label": "Lighter",
+      "offer": "Old raver: My lighter, up on the Panorama gallery. Bring it back.",
+      "found": "Got it. Downstairs to the raver.",
+      "done": "Old raver: Good horse. Your next memory is on the map now."
+    },
+    "bear_glasses": {
+      "label": "Glasses",
+      "offer": "Bartender bear: Three glasses on the main floor. Bring them back, next MATE's free.",
+      "found": [
+        "First glass. Two to go.",
+        "Second glass. One left.",
+        "Last one. Back to the bear."
+      ],
+      "done": "Bartender bear: You're a good horse. MATE's on me, by the bar."
     }
   },
   "fight": {
@@ -512,5 +543,29 @@
     "stomper": "Stomper",
     "sober": "Sober-ish",
     "quest_horse": "Quest horse"
+  },
+  "skins": {
+    "label": "Look",
+    "locked": "Locked",
+    "names": {
+      "classic": "Horse",
+      "unicorn": "Unicorn",
+      "donkey": "Donkey",
+      "dj": "Techno DJ",
+      "chrome": "Chrome"
+    },
+    "hints": {
+      "classic": "Default look",
+      "unicorn": "Find the unicorn",
+      "donkey": "Finish any ending",
+      "dj": "Secret DJ or guest list ending",
+      "chrome": "Find all 7 memories"
+    },
+    "unlocked": {
+      "unicorn": "Unlocked look: Unicorn horn. Pick it on the title screen.",
+      "donkey": "Unlocked look: Donkey ears. Pick it on the title screen.",
+      "dj": "Unlocked look: Techno DJ shades. Pick it on the title screen.",
+      "chrome": "Unlocked look: Chrome horse. Pick it on the title screen."
+    }
   }
 }

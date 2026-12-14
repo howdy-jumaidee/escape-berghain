@@ -270,7 +270,8 @@ export class TripFx {
       this.wanderTime += dt;
       const strayFactor = Math.max(0, Math.min(1, (this.wanderTime - STRAY_START_SECONDS) / (STRAY_PEAK_SECONDS - STRAY_START_SECONDS)));
       const prev = state.trip;
-      const rise = this.playTime < TRIP_GRACE_SECONDS && state.trip < 90 ? 0 : TRIP_PER_SECOND * (1 + strayFactor * 1.6);
+      const baseRise = this.playTime < TRIP_GRACE_SECONDS && state.trip < 90 ? 0 : TRIP_PER_SECOND * (1 + strayFactor * 1.6);
+      const rise = state.zone === 'roof_terrace' ? baseRise * 0.35 : baseRise;
       state.trip = Math.min(TRIP_MAX, state.trip + rise * dt);
       if (Math.floor(prev) !== Math.floor(state.trip)) bus.emit('trip:changed', { trip: state.trip });
       if (state.trip >= TRIP_MAX && prev < TRIP_MAX) bus.emit('trip:max', {});

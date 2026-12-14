@@ -1,10 +1,17 @@
 // Discreet GTA-style radar minimap toggled by a single "M" button in the top-right corner (or keyboard M).
 // Shows walls/galleries, live player directional arrow, revealed memory marks, exit door, stairs, and named NPCs.
 // Memories only appear once someone tells you where they are (#286): state.reveals, fed by map:revealed.
-import { bus, state, CELL, cellCenter, type FragmentId, type ZoneId } from '../contracts';
+import { bus, state, CELL, ROOF_FLOOR, cellCenter, type FragmentId, type ZoneId } from '../contracts';
 import { level } from '../data';
+import floor2Json from '../../levels/level1_floor2.json';
 import { t } from './text';
 import { startHud } from './hud';
+
+const floor2 = floor2Json as {
+  terrace: { minX: number; maxX: number; minZ: number; maxZ: number };
+  stair: { minX: number; maxX: number; minZ: number; maxZ: number };
+  roofSmoker: { x: number; z: number };
+};
 
 const VIEW_RADIUS_M = 34;
 const SOLID_WALLS = new Set(['#', 'W', 'F']);
@@ -172,16 +179,18 @@ export function startMap(root: HTMLElement): void {
     const toX = (wx: number) => cx + (wx - px) * scale;
     const toY = (wz: number) => cy + (wz - pz) * scale;
 
-    // Stairs (subtle amber squares) & darkroom door (subtle violet blip), on every floor.
-    ctx.fillStyle = 'rgba(255, 178, 86, 0.55)';
-    for (const s of stairs) {
-      ctx.fillRect(toX(s.x) - 2.5 * dpr, toY(s.z) - 2.5 * dpr, 5 * dpr, 5 * dpr);
-    }
-    if (darkDoor) {
-      ctx.fillStyle = 'rgba(210, 80, 255, 0.7)';
-      ctx.beginPath();
-      ctx.arc(toX(darkDoor.x), toY(darkDoor.z), 3 * dpr, 0, Math.PI * 2);
-      ctx.fill();
+    // Stairs (subtle amber squares) & darkroom door (subtle violet blip), on floor 0 and floor 1.
+    if (state.floor < ROOF_FLOOR) {
+      ctx.fillStyle = 'rgba(255, 178, 86, 0.55)';
+      for (const s of stairs) {
+        ctx.fillRect(toX(s.x) - 2.5 * dpr, toY(s.z) - 2.5 * dpr, 5 * dpr, 5 * dpr);
+      }
+      if (darkDoor) {
+        ctx.fillStyle = 'rgba(210, 80, 255, 0.7)';
+        ctx.beginPath();
+        ctx.arc(toX(darkDoor.x), toY(darkDoor.z), 3 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     if (state.floor === 0) {
@@ -236,7 +245,7 @@ export function startMap(root: HTMLElement): void {
         ctx.fillStyle = '#3ef580';
         ctx.fillRect(ex - 3.5 * dpr, ey - 3.5 * dpr, 7 * dpr, 7 * dpr);
       }
-    } else {
+    } else if (state.floor === 1) {
       // Floor 1 (9 m galleries, catwalk, upstairs Panorama Bar).
       ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
@@ -249,6 +258,12 @@ export function startMap(root: HTMLElement): void {
         ctx.fillRect(x, y, rw, rh);
         ctx.strokeRect(x, y, rw, rh);
       }
+      // Roof stair entry marker on floor 1.
+      const st = floor2.stair;
+      ctx.fillStyle = 'rgba(255, 178, 86, 0.32)';
+      ctx.strokeStyle = 'rgba(255, 178, 86, 0.72)';
+      ctx.fillRect(toX(st.minX), toY(st.minZ), (st.maxX - st.minX) * scale, (st.maxZ - st.minZ) * scale);
+      ctx.strokeRect(toX(st.minX), toY(st.minZ), (st.maxX - st.minX) * scale, (st.maxZ - st.minZ) * scale);
       // Floor-1 weirdos + floor-1 NPC dots.
       ctx.fillStyle = 'rgba(255, 206, 128, 0.72)';
       for (const n of F1_WEIRDOS) {
@@ -265,6 +280,37 @@ export function startMap(root: HTMLElement): void {
         ctx.arc(nx, ny, 2.2 * dpr, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else {
+      // Floor 2 (18 m open-air sunrise roof terrace).
+      const t2 = floor2.terrace;
+      const st = floor2.stair;
+      ctx.fillStyle = 'rgba(255, 198, 138, 0.12)';
+      ctx.strokeStyle = 'rgba(255, 208, 152, 0.42)';
+      ctx.lineWidth = Math.max(1.2, dpr);
+      const tx = toX(t2.minX);
+      const ty = toY(t2.minZ);
+      const tw = (t2.maxX - t2.minX) * scale;
+      const th = (t2.maxZ - t2.minZ) * scale;
+      ctx.fillRect(tx, ty, tw, th);
+      ctx.strokeRect(tx, ty, tw, th);
+
+      // Staircase down to floor 1 + bridge landing.
+      ctx.fillStyle = 'rgba(255, 178, 86, 0.38)';
+      ctx.strokeStyle = 'rgba(255, 178, 86, 0.8)';
+      const sx = toX(st.minX);
+      const sy = toY(st.minZ);
+      const sw = (st.maxX - st.minX) * scale;
+      const sh = (t2.minZ - st.minZ) * scale;
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeRect(sx, sy, sw, sh);
+      ctx.fillStyle = 'rgba(255, 178, 86, 0.9)';
+      ctx.fillRect(toX((st.minX + st.maxX) / 2) - 2.5 * dpr, toY(t2.minZ) - 2.5 * dpr, 5 * dpr, 5 * dpr);
+
+      // roof_smoker NPC dot.
+      ctx.fillStyle = 'rgba(255, 206, 128, 0.85)';
+      ctx.beginPath();
+      ctx.arc(toX(floor2.roofSmoker.x), toY(floor2.roofSmoker.z), 2.5 * dpr, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Memories (#286): hidden until revealed in state.reveals. 'exact' is the pulsing blip on the
@@ -324,7 +370,7 @@ export function startMap(root: HTMLElement): void {
     } else {
       zoneTag = t(`story:map.zones.${z}`);
     }
-    badge.textContent = `${floorTag} ${zoneTag}`;
+    badge.textContent = floorTag === zoneTag ? floorTag : `${floorTag} ${zoneTag}`;
 
     raf = requestAnimationFrame(draw);
   };

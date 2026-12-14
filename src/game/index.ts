@@ -4,8 +4,6 @@
 import {
   bus,
   state,
-  cellCenter,
-  BeatCounter,
   PASS_OUTS_TO_HERD,
   HEADS,
   MEMORIES,
@@ -18,9 +16,9 @@ import { level, debug } from '../data';
 import { startSave } from './save';
 import { startGuide } from './guide';
 import { startReveals } from './reveals';
+import { startSkins } from './skins';
+import { startDjBattle } from './dj_battle';
 
-const DJ_STOMPS = 8;
-const DJ_RANGE = 4.2;
 const KHOLE_TRIP = 30;
 const CAUGHT_RAGDOLL_MS = 1350;
 const PASSOUT_RAGDOLL_MS = 1300;
@@ -48,6 +46,8 @@ export function startGame(): void {
   startReveals();
   // Guide nudges (#227): per-step stuck timer dispatches nearby regulars to point the way.
   startGuide();
+  // Unlockable horse skins (#220): persisted in eb_skins_v1.
+  startSkins();
 
   // Fragments: one owner.
   bus.on('fragment:claim', ({ id }) => found(id));
@@ -233,7 +233,7 @@ export function startGame(): void {
     if (near) metUnicorn = true;
   });
 
-  if (level.markers.dj_booth) startDjBooth(level.markers.dj_booth);
+  if (level.markers.dj_booth) startDjBattle(level.markers.dj_booth, () => endingPending);
 
 }
 
@@ -243,31 +243,6 @@ function found(id: FragmentId): void {
   bus.emit('fragment:found', { id });
   state.checkpoint = state.zone;
   bus.emit('checkpoint:set', { zone: state.zone });
-}
-
-/** The DJ booth: stomp on the beat eight times in a row and the decks are yours. */
-function startDjBooth(cell: [number, number]): void {
-  const booth = cellCenter(cell[0], cell[1]);
-  const counter = new BeatCounter(210);
-  let hintAt = -Infinity;
-  let done = false;
-  bus.on('beat', ({ n, time }) => counter.beat(n, time));
-  bus.on('player:moved', ({ x, z }) => {
-    if (done || state.floor !== 0 || Math.hypot(x - booth.x, z - booth.z) > DJ_RANGE + 0.8) return;
-    const now = performance.now();
-    if (now - hintAt < 25000) return;
-    hintAt = now;
-    bus.emit('ui:say', { key: 'story:dj.hint', seconds: 4 });
-  });
-  bus.on('player:stomp', ({ x, z, time }) => {
-    if (done || state.floor !== 0 || state.ending || endingPending || Math.hypot(x - booth.x, z - booth.z) > DJ_RANGE) return;
-    const streak = counter.stomp(time);
-    if (streak === 4) bus.emit('crowd:cheer', {});
-    if (streak < DJ_STOMPS) return;
-    done = true;
-    bus.emit('secret:dj', {});
-    bus.emit('crowd:cheer', {});
-  });
 }
 
 function showEnding(ending: EndingId): void {

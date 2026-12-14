@@ -43,6 +43,7 @@ scene.add(horse.root);
 
 // Dancers block security torches: hide in the crowd.
 world.setTorchBlocker((x, z) => npcs.blocks(x, z));
+world.setGuardPusher((x, z, y, heading) => npcs.partCrowd(x, z, y, heading));
 
 const fx = new TripFx(renderer, scene, camera);
 startGame();
