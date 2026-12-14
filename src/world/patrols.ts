@@ -10,12 +10,12 @@ import floor1Json from '../../levels/level1_floor1.json';
 import { alcoveSightWalls } from './pano-layout';
 
 const WALK = 2;
-const RUN = 3.1;
-const SIGHT = 6.5; // detection distance, metres. Smaller = more room to hide in the crowd (#68 balance). Playtests: 8 was too punishing.
+const RUN = 3.4;
+const SIGHT = 8.8; // open-floor detection distance, metres (#68 balance: open floor dangerous, crowd blocks sight).
 /** Closing time: everyone moves faster and sees further. */
 const FINALE_SPEED = 1.5;
 const FINALE_SIGHT = 1.25;
-const SIGHT_ANGLE = 0.5; // radians either side
+const SIGHT_ANGLE = 0.55; // radians either side
 const CATCH_SECONDS = 2; // seconds of torchlight before you're caught. Playtests: 1.1 left no time to react.
 const GRACE = 4;
 /** No torchlight for the first 40 s after landing, so the opening minute is safe to explore. */
@@ -80,6 +80,7 @@ export class Patrols {
   private lastSeen = 0;
   private level: BuiltLevel;
   private blocker: (x: number, z: number) => boolean = () => false;
+  private guardPusher: (x: number, z: number, y: number, heading: number) => void = () => {};
   private finale = false;
   private playerInSun = false;
   private shoveLine = 0;
@@ -147,13 +148,13 @@ export class Patrols {
       obj.add(model);
 
       // Torch: a real spot light plus a visible beam in the haze.
-      const torch = new THREE.SpotLight(0xfff1c8, 80, SIGHT + 2, SIGHT_ANGLE, 0.5, 1.5);
+      const torch = new THREE.SpotLight(0xfff1c8, 105, SIGHT + 2, SIGHT_ANGLE, 0.5, 1.5);
       torch.position.set(0.25, 1.4, 0.3);
       torch.target.position.set(0, 0, SIGHT);
       obj.add(torch, torch.target);
       this.torches.push(torch);
-      // Visible beam only: narrower and fainter than the real sight cone so the lamp doesn't fill the hall.
-      const beam = new THREE.Mesh(new THREE.ConeGeometry(Math.tan(SIGHT_ANGLE) * SIGHT * 0.55, SIGHT, 20, 1, true), cone);
+      // Visible beam matches detection cone length and spread.
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(Math.tan(SIGHT_ANGLE) * SIGHT * 0.62, SIGHT, 20, 1, true), cone);
       beam.rotation.x = -Math.PI / 2 - 0.12;
       beam.position.set(0.25, 1, SIGHT / 2 + 0.3);
       obj.add(beam);
@@ -210,6 +211,7 @@ export class Patrols {
       this.guards.forEach((g) => {
         g.seen = 0;
         g.spotted = false;
+        g.alert = null;
       });
     });
     // The respawn grace only fires on player:respawn; the game start needs its own, longer one.
@@ -218,6 +220,7 @@ export class Patrols {
       this.guards.forEach((g) => {
         g.seen = 0;
         g.spotted = false;
+        g.alert = null;
       });
     });
   }
@@ -227,6 +230,7 @@ export class Patrols {
     this.playerInSun = inSun;
     const ignore = !state.started || !!state.ending || state.inputLocked || this.grace > 0;
     const sight = SIGHT * (this.finale ? FINALE_SIGHT : 1) * (inSun ? SUN_SIGHT_MULT : 1);
+    const covered = !ignore && this.inCrowdCover(player.x, player.z);
     let worst = 0;
 
     // Update spinning disarmed torches (#239).
@@ -285,6 +289,7 @@ export class Patrols {
           g.obj.rotation.y = g.heading + Math.sin(g.stumbleLeft * 14) * 0.16;
         }
         const moveSpeed = dt > 1e-4 ? Math.hypot(p.x - prevX, p.z - prevZ) / dt : 0;
+        this.guardPusher(p.x, p.z, g.floor * FLOOR_HEIGHT, g.heading);
         this.animateGuard(g, moveSpeed, dt, true);
         continue;
       }
@@ -298,24 +303,41 @@ export class Patrols {
         g.beam.position.set(0.25, 1, beamSight / 2 + 0.3);
       }
 
-      const canSee = !ignore && sameFloor && this.sees(g, player);
+      const canSee = !ignore && sameFloor && this.sees(g, player, covered);
       let looking = false;
 
       if (canSee) {
-        // Freeze and keep the torch on you.
-        g.heading = turn(g.heading, Math.atan2(player.x - p.x, player.z - p.z), dt * 6);
-        const d = Math.hypot(player.x - p.x, player.z - p.z);
-        g.seen += (dt / CATCH_SECONDS) * (1.4 - (d / sight) * 0.7) * (this.finale ? 1.3 : 1);
-        if (!g.spotted) {
-          g.spotted = true;
-          bus.emit('npc:talk', { npc: 'security', lineId: 'npcs:security.lines.0' });
+        const dx = player.x - p.x;
+        const dz = player.z - p.z;
+        const d = Math.hypot(dx, dz);
+        const coverScale = covered && d >= 1.0 ? 0.25 : 1;
+        g.seen += (dt / CATCH_SECONDS) * (1.4 - (d / sight) * 0.7) * (this.finale ? 1.3 : 1) * coverScale;
+        const committed = !covered || d < 1.0 || g.seen >= 0.65;
+        if (committed) {
+          g.heading = turn(g.heading, Math.atan2(dx, dz), dt * 6);
+          if (d > 1.8) {
+            const chaseSpeed = RUN * (this.finale ? FINALE_SPEED : 1);
+            p.x += (dx / d) * chaseSpeed * dt;
+            p.z += (dz / d) * chaseSpeed * dt;
+            this.collideGuard(g, p);
+          }
+          if (g.seen >= 0.12) {
+            g.alert = { x: player.x, z: player.z, linger: 2.0, timeout: 4.0 };
+          }
+          if (!g.spotted) {
+            g.spotted = true;
+            bus.emit('npc:talk', { npc: 'security', lineId: 'npcs:security.lines.0' });
+          }
+        } else {
+          looking = this.walk(g, dt);
         }
       } else {
-        g.seen = Math.max(0, g.seen - dt * 0.5);
+        g.seen = Math.max(0, g.seen - dt * (covered ? 1.2 : 0.5));
         if (g.seen === 0) g.spotted = false;
         looking = this.walk(g, dt);
       }
       g.obj.rotation.y = g.heading;
+      this.guardPusher(p.x, p.z, g.floor * FLOOR_HEIGHT, g.heading);
       const moveSpeed = dt > 1e-4 ? Math.hypot(p.x - prevX, p.z - prevZ) / dt : 0;
       this.animateGuard(g, moveSpeed, dt, looking);
       if (sameFloor) worst = Math.max(worst, g.seen);
@@ -324,6 +346,7 @@ export class Patrols {
         this.guards.forEach((o) => {
           o.seen = 0;
           o.spotted = false;
+          o.alert = null;
         });
         worst = 0;
         bus.emit('player:caught', { by: 'security' });
@@ -552,26 +575,46 @@ export class Patrols {
     }
   }
 
-  private sees(g: Guard, player: THREE.Vector3): boolean {
+  /** True when dancers surround the player on multiple distinct sides, giving crowd cover. */
+  private inCrowdCover(px: number, pz: number): boolean {
+    let hits = 0;
+    let first = -1;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      if (this.blocker(px + c * 1.05, pz + s * 1.05) || this.blocker(px + c * 1.85, pz + s * 1.85)) {
+        hits++;
+        if (first < 0) first = k;
+        else if (hits >= 3 || (k - first > 1 && 8 - (k - first) > 1)) return true;
+      }
+    }
+    return false;
+  }
+
+  private sees(g: Guard, player: THREE.Vector3, covered = false): boolean {
     const p = g.obj.position;
     const dx = player.x - p.x;
     const dz = player.z - p.z;
     const d = Math.hypot(dx, dz);
     const sight = SIGHT * (this.finale ? FINALE_SIGHT : 1) * (this.playerInSun ? SUN_SIGHT_MULT : 1);
-    if (d > sight || d < 0.01) return false;
+    const effectiveSight = covered && d >= 1.0 ? sight * 0.34 : sight;
+    if (d > effectiveSight || d < 0.01) return false;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - g.heading), Math.cos(Math.atan2(dx, dz) - g.heading)));
     if (off > SIGHT_ANGLE) return false;
     // Boxes on the guard's own storey, plus the crowd on that storey. Raised pillars do not hide you from a ground torch.
     const feet = g.floor * FLOOR_HEIGHT;
     const steps = Math.ceil(d / 0.4);
     for (let i = 1; i < steps; i++) {
+      const stepDist = (d * i) / steps;
       const x = p.x + (dx * i) / steps;
       const z = p.z + (dz * i) / steps;
       for (const c of this.level.colliders) {
         if (!c.enabled || !colliderBlocksBody(c, feet)) continue;
         if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) return false;
       }
-      if (i > 2 && this.blocker(x, z)) return false;
+      // Keep a dancer right in front of the player effective unless the guard is right on top of you (< 1.0 m).
+      if (d >= 1.0 && stepDist >= 0.7 && this.blocker(x, z)) return false;
     }
     if (g.floor >= 1) {
       for (const w of this.floor1Walls) {
@@ -581,10 +624,13 @@ export class Patrols {
     return true;
   }
 
-  /** Ground feet skip the raised dance floor. Floor 1 also meets the Panorama walls. */
+  /** Ground feet skip the raised dance floor. Floor 1 also meets the Panorama walls and stays off the north drop. */
   private collideGuard(g: Guard, p: THREE.Vector3): void {
     resolveCircle(this.level.colliders, p, 0.35, g.floor * FLOOR_HEIGHT);
-    if (g.floor >= 1) resolveCircle(this.floor1Colliders, p, 0.35);
+    if (g.floor >= 1) {
+      resolveCircle(this.floor1Colliders, p, 0.35);
+      if (p.z < 12.4) p.z = 12.4;
+    }
   }
 
   private buildFloor1Obstacles(grid: string[], legend: Record<string, string>): void {
@@ -621,6 +667,10 @@ export class Patrols {
 
   setBlocker(blocks: (x: number, z: number) => boolean): void {
     this.blocker = blocks;
+  }
+
+  setGuardPusher(push: (x: number, z: number, y: number, heading: number) => void): void {
+    this.guardPusher = push;
   }
 
   private alert(x: number, z: number): void {

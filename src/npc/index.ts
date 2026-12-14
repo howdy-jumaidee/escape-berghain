@@ -645,6 +645,11 @@ export class Npcs {
     return this.crowd.blocks(x, z);
   }
 
+  /** Push dancers aside around a patrolling guard. Wired by game-boot. */
+  partCrowd(x: number, z: number, y: number, heading?: number): void {
+    this.crowd.partAround(x, z, y, 1.4, heading);
+  }
+
   update(dt: number): void {
     this.t += dt;
     this.nearCheck -= dt;

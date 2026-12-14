@@ -728,6 +728,11 @@ export class World {
     this.patrols.setBlocker(blocks);
   }
 
+  /** Push dancers aside around patrolling guards without cross-system imports. Wired by game-boot. */
+  setGuardPusher(push: (x: number, z: number, y: number, heading: number) => void): void {
+    this.patrols.setGuardPusher(push);
+  }
+
   private openGate(): void {
     const gate = this.level.gates.get('gate_shortcut');
     if (!gate || this.gateOpen) return;
