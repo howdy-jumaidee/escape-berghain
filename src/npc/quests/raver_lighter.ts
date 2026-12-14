@@ -10,9 +10,9 @@ const RANGE = 2.2;
 const HANDOVER_RANGE = 4.5;
 /** Old raver's cell on floor 0 (levels/level1.json). */
 const RAVER_CELL: [number, number] = [12, 11];
-/** Lighter spot on the floor-1 south deck, cell (6, 8) = world (39, 51) — inside SMOKE_ROOM
- * (cleared of crowd, no NPC, ~12.5 m from memory 6 phone at (51.5, 51.2)). */
-const LIGHTER_CELL: [number, number] = [6, 8];
+/** Lighter spot on the floor-1 south deck, cell (7, 8) = world (45, 51) — inside SMOKE_ROOM
+ * (east of the hall_pillar at (6, 8), no NPC, ~6.5 m from memory 6 phone across smoke_wall_e). */
+const LIGHTER_CELL: [number, number] = [7, 8];
 
 type Stage = 'idle' | 'searching' | 'have_lighter' | 'done';
 
