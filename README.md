@@ -8,6 +8,7 @@ You horsed around a little too hard. Now you're a horse. Find your seven lost me
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-000000?style=flat-square)](https://www.typescriptlang.org/)
 [![Web Audio](https://img.shields.io/badge/Audio-Web_Audio_API-000000?style=flat-square)](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API)
 [![Vite](https://img.shields.io/badge/Vite-8-000000?style=flat-square)](https://vite.dev/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-000000?style=flat-square)](LICENSE)
 
 [![Escape Berghain](public/og-image.jpg)](https://escapeberghain.dev)
 
@@ -156,3 +157,7 @@ More docs in the repo:
 1. Branch off `dev`: `git switch dev && git pull && git switch -c <issue>-<short-name>`
 2. Follow the folder ownership and bus rules in [`AGENTS.md`](AGENTS.md) (keep player-facing text in `content/*.json` and avoid cross-system imports).
 3. Run `npm run build` before pushing and open a pull request targeting `dev`.
+
+## License
+
+Released under the [MIT License](LICENSE). The bundled `Fragment Mono` font is licensed under the [SIL Open Font License](public/fonts/OFL-FragmentMono.txt).
