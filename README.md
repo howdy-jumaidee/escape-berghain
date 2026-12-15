@@ -24,25 +24,20 @@ Runs in desktop browsers and mobile landscape with touch controls and home-scree
 | Turbine Hall (Floor 1, 9 m) | Panorama Bar & Lounge (Floor 1, 9 m) |
 |---|---|
 | ![Turbine Hall dance floor with dancers, speaker stacks, and laser beams](docs/screenshots/turbine-hall.png) | ![Panorama Bar lounge with white couches, dancers, and warm neon lighting](docs/screenshots/panorama-bar.png) |
-| **Sunrise Roof Terrace (Floor 2, 18 m)** | **Minimap & Memory Checklist** |
-| ![Open-air sunrise roof terrace overlooking the Berlin power plant skyline](docs/screenshots/roof-terrace.png) | ![Radar minimap, memory checklist, and interactive crowd cues](docs/screenshots/minimap.png) |
-
-<details>
-<summary>Title screen and horse skin picker</summary>
-
-![Brutalist black title screen with goal, controls toggle, and unlockable horse skins](docs/screenshots/title.png)
-
-</details>
+| **East-Wing Bathhouse & Plunge Pool (Ground Floor)** | **Sunrise Roof Terrace (Floor 2, 18 m)** |
+| ![East-wing bathhouse and drained mosaic plunge pool with diving board and bathers](docs/screenshots/schwimmbad.png) | ![Open-air sunrise roof terrace overlooking the Berlin power plant skyline](docs/screenshots/roof-terrace.png) |
+| **Minimap & Memory Checklist** | **Title Screen & Unlockable Skins** |
+| ![Radar minimap, memory checklist, and interactive crowd cues](docs/screenshots/minimap.png) | ![Brutalist black title screen with goal, controls toggle, and unlockable skins](docs/screenshots/title.png) |
 
 ## What's Inside
 
-It is Sunday at 06:12. You have been inside since Friday, there are no mirrors in the toilets, and a small spirit guide breaks the news: you turned into a horse. There are no health bars or floating quest arrows. Your blur, double vision, and chromatic drift act as your trip meter, your steering wobbles like a horse on drugs, and the whole club renders at `0.42` pixel scale for raw late-90s industrial grit.
+It is Sunday at 06:12. You have been inside since Friday, there are no mirrors in the toilets, and a small spirit guide breaks the news: you turned into a horse. There are no health bars or floating quest arrows. A readable S-curve blur, double vision, and chromatic drift act as your trip meter, your steering wobbles like a horse on drugs, and the whole club renders at `0.42` pixel scale for raw late-90s industrial grit.
 
-- **3 floors, 6 zones:** Ground floor (Kassa, Garderobe, washrooms, shifting darkroom labyrinth, back exit), Floor 1 at 9 m (raised Turbine Hall dance floor, catwalk, galleries, smoking room, Panorama Bar lounge, ice cream counter), and Floor 2 at 18 m (open-air sunrise Roof Terrace, roped off until you hold 3 memories).
+- **3 floors, 6 zones:** Ground floor (Kassa, Garderobe, washrooms, shifting darkroom labyrinth, east-wing `Schwimmbad` and `Bad` bathhouse with drained plunge pool, cabanas, lockers, showers, and diving board, South Garten shutter lounge, North aluminum-tile corridor, and Back-Exit loading lobby), Floor 1 at 9 m (raised Turbine Hall dance floor, catwalk, galleries, smoking room, Panorama Bar lounge, ice cream counter), and Floor 2 at 18 m (open-air sunrise Roof Terrace, roped off until you hold 3 memories).
 - **7 memories and 6 endings:** Track down your glasses, wrist stamp, ticket 47, keys, phone, left shoe, and the bike riddle. Reach the back exit with everything for your full memory, escape early for a partial ending, win the decks as the resident horse DJ, earn three stamps for the front-door guest list, black out three times to join the herd, or lose all three horse heads to animal control.
 - **Club cast, 10 side quests, and DJ battle:** Talk to 25+ named NPCs with branching choices, complete 10 side quests, spot rare creatures (unicorn, lemur, chimp, panda, ghoul), dodge patrolling security torches by blending into the crowd, and challenge the booth in a 3-round beat-matching DJ battle.
-- **Live synthesized 132 BPM techno:** Every kick, rumble, acid line, pad, and cue is synthesized in real time with the Web Audio API (zero audio samples). Five zone-specific grooves (`four`, `warm`, `half`, `broken`, `sparse`) respond to walls and room reverb on one shared beat clock that also drives strobes, lasers, dancers, and stomps.
-- **Replayability:** Autosave and continue (`localStorage`), 5 selectable horse looks (`Horse`, `Unicorn`, `Donkey`, `Techno DJ`, `Chrome`), and end-of-run badges (`All seven`, `Ghost`, `Stomper`, `Sober-ish`, `Quest horse`).
+- **Live synthesized 132 BPM techno:** Every kick, rumble, acid line, pad, and cue is synthesized in real time with the Web Audio API (zero audio samples). Five zone-specific grooves (`four`, `warm`, `half`, `broken`, `sparse`) and architectural sub-zone mixes respond to walls and room reverb (`Schwimmbad` and `Bad` tile reverb with water drips, `South Garten` lounge bed, and `Roof Terrace` wind bed) on one shared beat clock that also drives strobes, lasers, dancers, and stomps.
+- **Replayability:** Autosave and continue (`localStorage`), 5 unlockable player skins (`Horse`, `Unicorn`, `Donkey`, `Centaur`, `K-Horse`) pairing custom `.glb` models and procedural motion for `Horse`, `Unicorn`, and `Donkey` with a 31-bone rigged `Centaur` (Secret DJ or Guest List ending) and `K-Horse` (all 7 memories, currently using a chrome centaur placeholder while awaiting the final Inverted Centaur asset), plus end-of-run badges (`All seven`, `Ghost`, `Stomper`, `Sober-ish`, `Quest horse`).
 
 ## Controls
 
@@ -65,7 +60,7 @@ On phones and tablets in landscape, touch controls replace the keyboard with a v
 
 ### Stack
 
-- **Engine & Build:** [Vite 8](https://vite.dev/), [TypeScript](https://www.typescriptlang.org/) (strict mode), [Three.js](https://threejs.org/)
+- **Engine & Build:** [Vite 8](https://vite.dev/) (`three`, `three-addons`, and `postprocessing` vendor chunk splitting), [TypeScript](https://www.typescriptlang.org/) (strict mode), [Three.js](https://threejs.org/)
 - **Postprocessing:** [`postprocessing`](https://github.com/pmndrs/postprocessing) `EffectComposer` with bloom, film noise, vignette, hue/contrast grading, chromatic aberration, plus custom GLSL shaders for trip blur, double vision, proximity glow, and K-hole warp (`src/fx/`)
 - **Physics & Collisions:** Custom multi-floor grid and AABB collision solver (`src/world/`) paired with a 3-circle horse spine resolver (`src/player/horse.ts`)
 - **Audio:** Pure Web Audio API procedural synthesizer and spatial cue engine (`src/audio/`)
@@ -76,7 +71,7 @@ On phones and tablets in landscape, touch controls replace the keyboard with a v
 
 Systems never import each other directly. Every gameplay system owns one folder under `src/` and communicates only through the shared `state` object and typed event `bus` in [`src/contracts.ts`](src/contracts.ts), wired together in [`src/game-boot.ts`](src/game-boot.ts).
 
-All player-facing copy lives in [`content/story.json`](content/story.json) and [`content/npcs.json`](content/npcs.json). Build checks (`scripts/check-content.mjs`) verify every `story:*` and `npcs:*` key referenced in `src/` at compile time. 3D models load through `placeModel()` in [`src/look/models.ts`](src/look/models.ts) from `public/models/<name>.glb` and fall back cleanly to sized grey boxes if missing.
+All player-facing copy lives in [`content/story.json`](content/story.json) and [`content/npcs.json`](content/npcs.json). Build checks (`scripts/check-content.mjs`) verify every `story:*` and `npcs:*` key referenced in `src/` at compile time. 3D models load through `placeModel()` and `loadModel()` in [`src/look/models.ts`](src/look/models.ts) from `public/models/<name>.glb` and fall back cleanly to sized grey boxes if missing.
 
 ### Project Structure
 
@@ -84,7 +79,7 @@ All player-facing copy lives in [`content/story.json`](content/story.json) and [
 escape-berghain/
 ├── content/               # All player-facing story, UI, and NPC dialogue JSON
 ├── docs/                  # Design plans, devops runbook, references, screenshots
-├── levels/                # Grid and multi-floor level layouts (floors 0, 1, 2)
+├── levels/                # Grid, multi-floor (floors 0, 1, 2), darkroom, east-wing bathhouse, and ground-floor layouts
 ├── public/                # Static assets: GLB models, Fragment Mono fonts, icons, OG image
 ├── scripts/               # Content key validator, NPC model helper, GitHub setup
 └── src/
@@ -92,14 +87,14 @@ escape-berghain/
     ├── data.ts            # Typed data loader and ?debug URL flags
     ├── main.ts            # Device / viewport entry router (game vs mobile poster vs viewer)
     ├── game-boot.ts       # System initialization, frame loop, camera, lighting
-    ├── audio/             # 132 BPM Web Audio synthesizer, zone mixes, spatial cues
+    ├── audio/             # 132 BPM Web Audio synthesizer, zone & sub-zone mixes, room ambience, spatial cues
     ├── fx/                # Postprocessing trip blur, K-hole wormhole, proximity glow
     ├── game/              # Memory progression, endings, save/load, skins, DJ battle
     ├── look/              # Scene lighting, painterly shader, smoke, GLB loader, model viewer
     ├── npc/               # Crowd instancing, DJs, regulars, rare sightings, 9 NPC side quests
-    ├── player/            # Jointed centaur/horse controller, drunk steering, ragdoll
+    ├── player/            # Player controller, Horse/Unicorn/Donkey static-skin rig, 31-bone Centaur rig, drunk steering, ragdoll
     ├── ui/                # Title, intro, HUD, minimap, dialogue, settings, touch controls
-    └── world/             # Club architecture, galleries, Panorama Bar, roof, darkroom, patrols
+    └── world/             # Club architecture, east-wing bathhouse, ground floor, galleries, Panorama Bar, roof, darkroom, patrols, world side quest
 ```
 
 ## Run Locally & Dev Tools
@@ -160,4 +155,4 @@ More docs in the repo:
 
 ## License
 
-Released under the [MIT License](LICENSE). The bundled `Fragment Mono` font is licensed under the [SIL Open Font License](public/fonts/OFL-FragmentMono.txt).
+Released under the [MIT License](LICENSE). The bundled `Fragment Mono` font is licensed under the [SIL Open Font License](public/fonts/OFL-FragmentMono.txt). The custom `Horse`, `Unicorn`, and `Donkey` player models (`public/models/horse_*.glb`) are third-party CGTrader Royalty Free (non-AI) assets bundled for the game and excluded from the MIT code license.
