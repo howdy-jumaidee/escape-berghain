@@ -4,6 +4,7 @@
 import { bus, state, CELL, ROOF_FLOOR, cellCenter, type FragmentId, type ZoneId } from '../contracts';
 import { level } from '../data';
 import floor2Json from '../../levels/level1_floor2.json';
+import eastWingJson from '../../levels/east_wing.json';
 import { t } from './text';
 import { startHud } from './hud';
 
@@ -11,6 +12,10 @@ const floor2 = floor2Json as {
   terrace: { minX: number; maxX: number; minZ: number; maxZ: number };
   stair: { minX: number; maxX: number; minZ: number; maxZ: number };
   roofSmoker: { x: number; z: number };
+};
+const eastWing = eastWingJson as {
+  pool: { minX: number; maxX: number; minZ: number; maxZ: number; innerMinX: number; innerMaxX: number; innerMinZ: number; innerMaxZ: number };
+  solids: { id: string; minX: number; maxX: number; minZ: number; maxZ: number }[];
 };
 
 const VIEW_RADIUS_M = 34;
@@ -226,6 +231,20 @@ export function startMap(root: HTMLElement): void {
         }
       }
 
+      // East-wing bathhouse: drained plunge pool & solid architectural fixtures.
+      const ewPool = eastWing.pool;
+      ctx.fillStyle = 'rgba(72, 204, 198, 0.14)';
+      ctx.strokeStyle = 'rgba(72, 204, 198, 0.45)';
+      ctx.lineWidth = Math.max(1, dpr);
+      ctx.fillRect(toX(ewPool.minX), toY(ewPool.minZ), (ewPool.maxX - ewPool.minX) * scale, (ewPool.maxZ - ewPool.minZ) * scale);
+      ctx.strokeRect(toX(ewPool.minX), toY(ewPool.minZ), (ewPool.maxX - ewPool.minX) * scale, (ewPool.maxZ - ewPool.minZ) * scale);
+
+      ctx.fillStyle = 'rgba(200, 210, 224, 0.22)';
+      for (const s of eastWing.solids) {
+        if (s.id.startsWith('pool_rim_')) continue;
+        ctx.fillRect(toX(s.minX), toY(s.minZ), (s.maxX - s.minX) * scale, (s.maxZ - s.minZ) * scale);
+      }
+
       // Named NPCs: subtle warm amber dots so players can spot where interactions live.
       ctx.fillStyle = 'rgba(255, 206, 128, 0.65)';
       for (const n of npcDots) {
@@ -367,6 +386,10 @@ export function startMap(root: HTMLElement): void {
       else zoneTag = t('story:map.zones.berghain');
     } else if (z === 'panorama_bar' && state.floor >= 1 && px >= 35.15 && px <= 47.45 && pz >= 48.38 && pz <= 53.22) {
       zoneTag = t('story:map.zones.smoking');
+    } else if (z === 'bar_cloakroom' && state.floor === 0 && px >= 75.5 && pz >= 16.5 && pz <= 29.5) {
+      zoneTag = t('story:map.zones.pool');
+    } else if (z === 'toilet_corridor' && state.floor === 0 && pz >= 36.2) {
+      zoneTag = t('story:map.zones.bath');
     } else {
       zoneTag = t(`story:map.zones.${z}`);
     }
