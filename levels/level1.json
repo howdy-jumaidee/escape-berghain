@@ -31,7 +31,7 @@
   "zones": {
     "main_hall": [[1, 1], [10, 8]],
     "bar_cloakroom": [[11, 1], [15, 4]],
-    "toilet_corridor": [[12, 5], [13, 5]],
+    "toilet_corridor": [[12, 5], [15, 8]],
     "panorama_bar": [[1, 9], [10, 11]],
     "back_exit": [[11, 9], [15, 11]]
   },
@@ -81,7 +81,7 @@
     "#oooooooooooB...#",
     "#oNS.K.P.MS#..M.#",
     "F@AD1K.P.K.#M.3.#",
-    "#CY.K.M.P..#..U.#",
+    "#CY.K.M.P..#....#",
     "#oRSK.K.P.M#....#",
     "#oN.K.M.KSK#..K.#",
     "#ooSM.P.K..#.M..#",
