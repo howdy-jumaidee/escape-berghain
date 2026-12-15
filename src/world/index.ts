@@ -5,7 +5,7 @@ import { bus, state, cellCenter, CELL, FLOOR_HEIGHT, ROOF_FLOOR, type FragmentId
 import { level as levelData, story, debug } from '../data';
 import { placeModel, loadModel } from '../look/models';
 import { buildPickupProp, buildKeysProp } from './pickup-props';
-import { buildLevel, resolveCircle, cellOnDanceFloor, colliderBlocksSegment, iceCreamSpot, type BuiltLevel } from './level';
+import { buildLevel, resolveCircle, cellOnDanceFloor, colliderBlocksBody, colliderBlocksSegment, iceCreamSpot, type BuiltLevel } from './level';
 import { buildGalleries, type Galleries } from './galleries';
 import { buildPanorama, type Panorama } from './panorama';
 import { buildRoof, type RoofTerrace } from './roof';
@@ -769,6 +769,14 @@ export class World {
       const x = base.x + jx;
       const z = base.z + jz;
       if (floor === state.floor && Math.hypot(x - this.player.x, z - this.player.z) < 11) continue;
+      if (
+        floor === 0 &&
+        this.level.colliders.some(
+          (c) => c.enabled && colliderBlocksBody(c, 0) && x >= c.minX - 0.45 && x <= c.maxX + 0.45 && z >= c.minZ - 0.45 && z <= c.maxZ + 0.45,
+        )
+      ) {
+        continue;
+      }
       if (this.pickups.some((p) => p.floor === floor && Math.hypot(p.object.position.x - x, p.object.position.z - z) < 3.2)) continue;
       chosen = { x, z };
       break;

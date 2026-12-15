@@ -483,7 +483,7 @@ export function buildEastWing(): { group: THREE.Group; boxes: SolidBox[]; tall: 
     group.add(puddle);
   }
 
-  // 7 tiled pool rim walls + overhanging ceramic bullnose coping slabs matching eastWingJson.solids.
+  // 7 tiled pool rim walls + overhanging ceramic bullnose coping slabs matching eastWingJson.solids (flush at corners).
   for (const s of data.solids) {
     if (!s.id.startsWith('pool_rim_')) continue;
     const rw = s.maxX - s.minX;
@@ -491,8 +491,20 @@ export function buildEastWing(): { group: THREE.Group; boxes: SolidBox[]; tall: 
     const rx = (s.minX + s.maxX) / 2;
     const rz = (s.minZ + s.maxZ) / 2;
     tileParts.push(makeTiledBox(rw, s.height, rd, rx, s.height / 2, rz));
-    const bullnose = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.08, 0.06, rd + 0.08), bullnoseMat);
-    bullnose.position.set(rx, s.height + 0.01, rz);
+    let bw = rw + 0.08;
+    let bd = rd + 0.08;
+    let bz = rz;
+    if (s.id === 'pool_rim_w') {
+      bd = rd - 0.08;
+    } else if (s.id === 'pool_rim_en') {
+      bd = rd;
+      bz = rz + 0.04;
+    } else if (s.id === 'pool_rim_es') {
+      bd = rd;
+      bz = rz - 0.04;
+    }
+    const bullnose = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.06, bd), bullnoseMat);
+    bullnose.position.set(rx, s.height + 0.01, bz);
     group.add(bullnose);
   }
 
@@ -518,16 +530,16 @@ export function buildEastWing(): { group: THREE.Group; boxes: SolidBox[]; tall: 
     group.add(strip);
   }
 
-  // Depth plaques ("2.40 m" deep north end, "1.60 m" shallow south end).
+  // Depth plaques ("2.40 m" deep north end, "1.60 m" shallow south end) above cove glow strip & below coping.
   for (const [label, px, pz, rotY] of [
-    ['2.40 m', 78.2, pool.innerMinZ + 0.02, 0],
-    ['1.60 m', 83.0, pool.innerMaxZ - 0.02, Math.PI],
+    ['2.40 m', 78.2, pool.innerMinZ + 0.025, 0],
+    ['1.60 m', 83.0, pool.innerMaxZ - 0.025, Math.PI],
   ] as const) {
     const plaque = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.75, 0.28),
+      new THREE.PlaneGeometry(0.7, 0.19),
       new THREE.MeshStandardMaterial({ map: depthPlaqueTex(label), roughness: 0.4 }),
     );
-    plaque.position.set(px, 0.4, pz);
+    plaque.position.set(px, 0.425, pz);
     plaque.rotation.y = rotY;
     group.add(plaque);
   }
@@ -580,10 +592,9 @@ export function buildEastWing(): { group: THREE.Group; boxes: SolidBox[]; tall: 
   board.position.set(72.1, 3.6, 22.6);
   const wallBracket = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.34, 0.9), lightConcreteMat);
   wallBracket.position.set(0.65, -0.17, 0);
-  const strut = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 2.9), darkSteelMat);
-  strut.rotation.y = Math.PI / 2;
-  strut.rotation.x = 0.38;
-  strut.position.set(1.45, -0.58, 0);
+  const strut = new THREE.Mesh(new THREE.BoxGeometry(3.26, 0.16, 0.16), darkSteelMat);
+  strut.rotation.z = Math.atan2(1.26, 3.0);
+  strut.position.set(1.55, -0.67, 0);
   const plank = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.1, 0.62), bullnoseMat);
   plank.position.set(3.2, 0.05, 0);
   const gripPad = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.025, 0.56), darkSteelMat);
