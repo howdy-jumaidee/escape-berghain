@@ -1,0 +1,29 @@
+{
+  "_owner": "Dee. Shared geometry and floor-0 solid colliders for the south Garten shutter lounge, north aluminum-tile corridor, and back-exit loading lobby.",
+  "decks": [
+    { "minX": 21.5, "maxX": 34.5, "minZ": 64.2, "maxZ": 67.2 },
+    { "minX": 54.5, "maxX": 60.5, "minZ": 64.2, "maxZ": 67.2 }
+  ],
+  "planters": [
+    { "id": "planter_1", "minX": 7.4, "maxX": 10.4, "minZ": 60.2, "maxZ": 61.5 },
+    { "id": "planter_2", "minX": 22.8, "maxX": 25.6, "minZ": 60.2, "maxZ": 61.5 },
+    { "id": "planter_3", "minX": 30.2, "maxX": 33.0, "minZ": 60.2, "maxZ": 61.5 },
+    { "id": "planter_4", "minX": 43.2, "maxX": 46.0, "minZ": 60.2, "maxZ": 61.5 }
+  ],
+  "solids": [
+    { "id": "garten_bar",        "minX": 6.2,  "maxX": 7.6,  "minZ": 64.0, "maxZ": 68.0, "height": 1.15 },
+    { "id": "planter_1",         "minX": 7.4,  "maxX": 10.4, "minZ": 60.2, "maxZ": 61.5, "height": 0.85 },
+    { "id": "planter_2",         "minX": 22.8, "maxX": 25.6, "minZ": 60.2, "maxZ": 61.5, "height": 0.85 },
+    { "id": "planter_3",         "minX": 30.2, "maxX": 33.0, "minZ": 60.2, "maxZ": 61.5, "height": 0.85 },
+    { "id": "planter_4",         "minX": 43.2, "maxX": 46.0, "minZ": 60.2, "maxZ": 61.5, "height": 0.85 },
+    { "id": "lounge_island_w",   "minX": 22.6, "maxX": 25.8, "minZ": 65.2, "maxZ": 66.5, "height": 0.55 },
+    { "id": "lounge_island_c",   "minX": 29.8, "maxX": 33.2, "minZ": 65.2, "maxZ": 66.5, "height": 0.55 },
+    { "id": "lounge_island_e",   "minX": 55.6, "maxX": 59.2, "minZ": 65.2, "maxZ": 66.5, "height": 0.55 },
+    { "id": "garten_east_bench", "minX": 64.5, "maxX": 65.85,"minZ": 60.6, "maxZ": 64.8, "height": 0.55 },
+
+    { "id": "exit_cases_nw",     "minX": 72.2, "maxX": 75.4, "minZ": 60.2, "maxZ": 61.6, "height": 1.65 },
+    { "id": "exit_cases_ne",     "minX": 89.2, "maxX": 95.6, "minZ": 60.2, "maxZ": 61.8, "height": 1.85 },
+    { "id": "exit_bollard_w",    "minX": 89.6, "maxX": 90.2, "minZ": 70.6, "maxZ": 71.2, "height": 0.95 },
+    { "id": "exit_bollard_e",    "minX": 95.2, "maxX": 95.8, "minZ": 65.4, "maxZ": 66.0, "height": 0.95 }
+  ]
+}

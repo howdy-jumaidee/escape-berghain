@@ -33,6 +33,25 @@ const MATE_RELIEF = 30;
 const MATE_SECONDS = 10;
 const FREEZE_SECONDS = 5;
 
+/**
+ * Vision S-curve tuning (#67): keeps the first 90 s sharp, then ramps blur, ghosting, and chromatic drift
+ * smoothly into a disorienting peak without ever washing out walls, doors, or crowd silhouettes.
+ * - At k = 0.15 (start): blur = 0, ghost = 0, subtle chromatic edge (0.0046).
+ * - At k = 0.55 (mid):   blur ~ 0.27, ghost ~ 0.13 (gentle haze + edge fringe).
+ * - At k = 0.90 (late):  blur ~ 0.79, ghost ~ 0.77 (heavy smear + double vision, real frame still leads at 64%+).
+ */
+const BLUR_START = 0.22;
+const BLUR_POWER = 1.65;
+const BLUR_STRAY = 0.24;
+const BLUR_MAX = 0.92;
+const GHOST_START = 0.42;
+const GHOST_POWER = 1.35;
+const GHOST_STRAY = 0.36;
+const GHOST_MAX = 0.95;
+const CHROMA_BASE = 0.001;
+const CHROMA_SCALE = 0.024;
+const CHROMA_STRAY = 0.016;
+
 const blurShader = /* glsl */ `
 uniform float strength;
 uniform float ghost;
@@ -84,10 +103,10 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   lifted += veil * smoke * shadow * (0.012 + spill * 0.03);
   blurred = mix(blurred, lifted, 0.18 + spill * 0.38);
 
-  // Double vision: a drifting ghost copy of the frame.
+  // Double vision: a drifting ghost copy of the frame. Real frame always stays dominant.
   vec2 g = vec2(sin(phase * 0.7), cos(phase * 0.53)) * ghost * 0.025;
   vec3 twin = texture2D(inputBuffer, uv + g).rgb;
-  outputColor = vec4(mix(blurred, twin, ghost * 0.4), inputColor.a);
+  outputColor = vec4(mix(blurred, twin, ghost * 0.36), inputColor.a);
 }
 `;
 
@@ -298,12 +317,14 @@ export class TripFx {
       ? 0
       : Math.max(0, Math.min(1, (this.wanderTime - STRAY_START_SECONDS) / (STRAY_PEAK_SECONDS - STRAY_START_SECONDS)));
     const k = state.brainFreezeActive ? 0 : Math.min(1.25, this.shown / TRIP_MAX + stray * 0.35);
-    // Blur stays gentle until about 30, then climbs hard when straying too long. First person does not cancel it.
-    const blur = Math.min(1.3, Math.max(0, (k - 0.15) / 0.85) ** 1.25 + stray * 0.32);
-    const ghost = Math.min(1.4, Math.max(0, (k - 0.35) / 0.65) + stray * 0.55);
+    // Blur stays gentle early on, then ramps cleanly via S-curve power without erasing navigation cues.
+    const blurBase = Math.max(0, (k - BLUR_START) / (1 - BLUR_START)) ** BLUR_POWER;
+    const blur = Math.min(BLUR_MAX, blurBase + stray * BLUR_STRAY);
+    const ghostBase = Math.max(0, (k - GHOST_START) / (1 - GHOST_START)) ** GHOST_POWER;
+    const ghost = Math.min(GHOST_MAX, ghostBase + stray * GHOST_STRAY);
     this.blur.set(blur, ghost, this.t, this.spill, this.morning, this.follow, this.horseUv);
 
-    const o = 0.001 + k * 0.032 + stray * 0.022;
+    const o = CHROMA_BASE + k * CHROMA_SCALE + stray * CHROMA_STRAY;
     this.chroma.offset.set(o * Math.cos(this.t * (2 + stray * 1.4)), o * Math.sin(this.t * (1.7 + stray * 1.1)));
     this.hue.hue = Math.sin(this.t * 0.38) * (k * 1.5 + stray * 1.1) + Math.sin(this.t * 0.13) * k * 0.5;
     this.hue.saturation = state.brainFreezeActive ? -0.32 : -0.3 + Math.min(1, k) * 0.75 + stray * 0.2 - this.spill * 0.06;
