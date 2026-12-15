@@ -64,6 +64,8 @@ export class Techno {
   private crowdGain: GainNode;
   /** #325: the roof wind bed while the player is on the roof terrace, null when silent. */
   private windBed: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+  private bathBed: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+  private gartenBed: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   /** Called for each quarter note with the audio time it lands on. */
   onBeat: (n: number, audioTime: number) => void = () => {};
 
@@ -960,30 +962,60 @@ export class Techno {
 
   /** Roof terrace wind (#325): a filtered-noise bed that swells in on entry and fades out on leaving. */
   wind(on: boolean): void {
+    this.setNoiseBed('windBed', on, 400, 0.6, 0.15, 1.8);
+  }
+
+  /** East-wing bathhouse & drained pool: damp tiled air hum on entry. */
+  bathAmbience(on: boolean): void {
+    this.setNoiseBed('bathBed', on, 900, 0.9, 0.026, 1.6);
+  }
+
+  /** South Garten courtyard: soft outdoor air/murmur bed on entry. */
+  gartenAmbience(on: boolean): void {
+    this.setNoiseBed('gartenBed', on, 320, 0.7, 0.042, 1.6);
+  }
+
+  /** Subtle resonant tiled water drop for the east-wing bathhouse and drained pool. */
+  sfxDrip(): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
-    if (on && !this.windBed) {
+    const base = 920 + Math.random() * 260;
+    this.tone(t, base, base * 1.55, 0.055, 0.028, 'sine', 0.8);
+  }
+
+  private setNoiseBed(
+    slot: 'windBed' | 'bathBed' | 'gartenBed',
+    on: boolean,
+    freq: number,
+    q: number,
+    level: number,
+    fadeIn: number,
+  ): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const cur = this[slot];
+    if (on && !cur) {
       const src = ctx.createBufferSource();
       src.buffer = this.noise;
       src.loop = true;
       const f = ctx.createBiquadFilter();
       f.type = 'bandpass';
-      f.frequency.value = 400;
-      f.Q.value = 0.6;
+      f.frequency.value = freq;
+      f.Q.value = q;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.15, t + 1.8);
+      g.gain.exponentialRampToValueAtTime(level, t + fadeIn);
       src.connect(f).connect(g).connect(this.sfx);
       src.start(t, Math.random());
-      this.windBed = { src, g };
-    } else if (!on && this.windBed) {
-      const w = this.windBed;
-      this.windBed = null;
-      w.g.gain.cancelScheduledValues(t);
-      w.g.gain.setValueAtTime(Math.max(0.0001, w.g.gain.value), t);
-      w.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
-      w.src.stop(t + 0.9);
+      this[slot] = { src, g };
+    } else if (!on && cur) {
+      this[slot] = null;
+      cur.g.gain.cancelScheduledValues(t);
+      cur.g.gain.setValueAtTime(Math.max(0.0001, cur.g.gain.value), t);
+      cur.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+      cur.src.stop(t + 0.9);
     }
   }
 
