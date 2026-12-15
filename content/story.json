@@ -547,14 +547,13 @@
     "quest_horse": "Quest horse"
   },
   "skins": {
-    "label": "Look",
     "locked": "Locked",
     "names": {
       "classic": "Horse",
       "unicorn": "Unicorn",
       "donkey": "Donkey",
-      "dj": "Techno DJ",
-      "chrome": "Chrome"
+      "dj": "Centaur",
+      "chrome": "K-Horse"
     },
     "hints": {
       "classic": "Default look",
@@ -564,10 +563,10 @@
       "chrome": "Find all 7 memories"
     },
     "unlocked": {
-      "unicorn": "Unlocked look: Unicorn horn. Pick it on the title screen.",
-      "donkey": "Unlocked look: Donkey ears. Pick it on the title screen.",
-      "dj": "Unlocked look: Techno DJ shades. Pick it on the title screen.",
-      "chrome": "Unlocked look: Chrome horse. Pick it on the title screen."
+      "unicorn": "Unlocked: Unicorn. Pick it on the title screen.",
+      "donkey": "Unlocked: Donkey. Pick it on the title screen.",
+      "dj": "Unlocked: Centaur. Pick it on the title screen.",
+      "chrome": "Unlocked: K-Horse. Pick it on the title screen."
     }
   }
 }

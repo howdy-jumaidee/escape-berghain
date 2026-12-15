@@ -237,7 +237,6 @@ export const css = /* css */ `
 .eb-reset-save:hover, .eb-reset-save:focus-visible { color: var(--text-1); }
 .eb-reset-save[hidden] { display: none; }
 .eb-skins { margin-top: var(--s-5); display: flex; flex-direction: column; align-items: center; gap: var(--s-2); }
-.eb-skins-label { font: 400 var(--t-xs)/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); }
 .eb-skins-row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); max-width: min(92vw, 480px); }
 .eb-skin { all: unset; cursor: pointer; font: 400 var(--t-xs)/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
   color: var(--text-2); border: 1px solid #3f3f3f; padding: 6px 10px; transition: border-color 0.15s, color 0.15s, background 0.15s; }
