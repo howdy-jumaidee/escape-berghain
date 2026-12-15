@@ -1,6 +1,14 @@
 # Roadmap
 
-**Status 14–15 Dec night shift: shipped to `main` (PR #390).** Live on https://escapeberghain.dev.
+**Status 15 Dec: shipped to `main` (PR #395-#401+ on top of PR #390).** Live on https://escapeberghain.dev.
+
+## Shipped on 15 Dec
+
+- **PR #395 / #396** East-wing Stattbad-meets-Berghain bathhouse and drained plunge pool (`SCHWIMMBAD` & `BAD` sub-zones, cabanas, lockers, showers, diving board)
+- **PR #397 / #399** Ground-floor architecture pass (South Garten shutter lounge, North aluminum-tile corridor, Back-Exit loading lobby)
+- **PR #398 (`#67`) / #399** Drunk-end steering & readable S-curve blur tuning
+- **PR #400 / #401** Visual/geometry polish (shortcut gate baseboard split, diving board strut tilt, north corridor baffle start, Garten stair-chute clearance, pool coping/plaque alignment, floor-0 respawn collider filter)
+- **Room ambience, chunking & housekeeping** Sub-zone Web Audio ambience (`SCHWIMMBAD`, `BAD`, South Garten), Vite vendor chunk splitting, stale `#152` closed
 
 ## Shipped in the 14 Dec night shift
 
@@ -26,9 +34,9 @@
 
 | Order | Task | Notes |
 |---|---|---|
-| backlog | `#67`, `#152`, `#218` | Open gameplay/polish backlog items |
+| backlog | `#218` | Custom donkey & unicorn 3D assets (`public/models/`, Neon + Emma) |
 | backlog | `#36` | Vercel preview access |
-| backlog | Emma / Robin items | Custom donkey & unicorn 3D assets (`public/models/`), `content/` polish |
+| backlog | Emma / Robin items | Hero/prop `.glb` assets (`public/models/`), `content/` copy polish |
 
 **Leave untouched:** Gemini Neon stays off this project. `reduceFlash` from #324 is stored but not wired into `src/fx/`; leave it.
 

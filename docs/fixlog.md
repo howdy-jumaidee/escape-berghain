@@ -23,4 +23,9 @@ Format: bug, builder, reviewer, PR, result, deployed yes/no.
 - #237 sunrise roof terrace (floor 2), night-shift, neon, PR #387, merged to dev, deployed yes (PR #390)
 - Panorama benches & Berghain washrooms, night-shift, neon, PR #388, merged to dev, deployed yes (PR #390)
 - #66 QA fixes (smoke stair pillar, mobile controls, alcove doors) & docs, hydrogen-qa-fixes, neon, PR #389, merged to dev, deployed yes (PR #390)
+- east-wing bathhouse & drained pool, codex, PR #395, merged to dev, deployed yes (PR #396)
+- ground-floor architecture (South Garten, North corridor, Back Exit), codex, PR #397, merged to dev, deployed yes (PR #399)
+- #67 drunk-end steering & S-curve blur tuning, codex, PR #398, merged to dev, deployed yes (PR #399)
+- ground-floor/east-wing visual & respawn collider polish, agy, PR #400, merged to dev, deployed yes (PR #401)
+- room ambience mixes, Vite vendor chunking & roadmap sync (#152 closed), agy, merged to dev, deployed yes
 
