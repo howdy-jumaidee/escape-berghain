@@ -1,7 +1,8 @@
-// Player: rigged centaur (public/models/centaur.glb) with spring wobble, clumsy hooves, and box fallback.
+// Player: swaps 5 unlockable equine skins (Horse, Unicorn, Donkey, rigged 31-bone Centaur, and K-Horse) with box fallback.
 import * as THREE from 'three';
 import { bus, state, TRIP_MAX, FLOOR_HEIGHT, BEAT_SECONDS, lock, unlock } from '../contracts';
-import { CentaurRig } from './centaur';
+import { CentaurRig, type CentaurPose } from './centaur';
+import { StaticSkinRig } from './static-skin';
 
 const keys = new Set<string>();
 const pressed = new Set<string>();
@@ -119,6 +120,12 @@ function readSelectedSkin(): SkinId {
   }
 }
 
+const STATIC_SKIN_MODELS: Partial<Record<SkinId, string>> = {
+  classic: 'horse_classic',
+  unicorn: 'horse_unicorn',
+  donkey: 'horse_donkey',
+};
+
 interface SavedMatProps {
   color: THREE.Color;
   metalness: number;
@@ -174,12 +181,13 @@ export class Horse {
   private rig = new THREE.Group();
   private fallback = new THREE.Group();
   private centaur: CentaurRig;
+  private staticSkins = new Map<SkinId, StaticSkinRig>();
+  private activeSkin: SkinId = 'classic';
   private body = new THREE.Group();
   private neck = new THREE.Group();
   private head = new THREE.Group();
   private legs: THREE.Group[] = [];
   private mat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.8 });
-  private skinAccessories: THREE.Object3D[] = [];
   private centaurOrigMats = new Map<THREE.MeshStandardMaterial, SavedMatProps>();
   private centaurMatsCaptured = false;
   private velocity = new THREE.Vector3();
@@ -271,9 +279,10 @@ export class Horse {
       this.fallback.add(hip);
     }
 
-    // Rigged centaur player model (31 bones, public/models/centaur.glb).
+    // Rigged 31-bone centaur model (used by CENTAUR / `dj` and temporarily by K-HORSE / `chrome`).
+    // TODO: Replace K-HORSE temporary centaur+chrome model with Sketchfab Inverted Centaur
+    // (https://sketchfab.com/3d-models/inverted-centaur-db5719faf69d48fc9ebb2bd1c943694c) once downloaded.
     this.centaur = new CentaurRig(() => {
-      this.fallback.visible = false;
       this.applySkin();
     });
     this.rig.add(this.centaur.group);
@@ -331,22 +340,6 @@ export class Horse {
     });
   }
 
-  private clearSkinAccessories(): void {
-    for (const obj of this.skinAccessories) {
-      obj.removeFromParent();
-      obj.traverse((child) => {
-        const mesh = child as THREE.Mesh;
-        if (mesh.isMesh) {
-          mesh.geometry.dispose();
-          const m = mesh.material;
-          if (Array.isArray(m)) m.forEach((mat) => mat.dispose());
-          else m?.dispose();
-        }
-      });
-    }
-    this.skinAccessories = [];
-  }
-
   private captureCentaurMaterials(): void {
     if (this.centaurMatsCaptured || !this.centaur.loaded) return;
     this.centaurMatsCaptured = true;
@@ -373,147 +366,58 @@ export class Horse {
 
   private applySkin(): void {
     const skin = readSelectedSkin();
-    this.clearSkinAccessories();
+    this.activeSkin = skin;
 
     // Reset fallback coat material to classic defaults.
-    this.mat.color.setHex(0x8b5a2b);
-    this.mat.metalness = 0;
-    this.mat.roughness = 0.8;
+    this.mat.color.setHex(skin === 'donkey' ? 0x555d68 : skin === 'chrome' ? 0xdce2ec : 0x8b5a2b);
+    this.mat.metalness = skin === 'chrome' ? 0.92 : 0;
+    this.mat.roughness = skin === 'chrome' ? 0.16 : 0.8;
     this.mat.emissive.setHex(0x000000);
     this.mat.emissiveIntensity = 0;
 
+    this.centaur.group.visible = false;
+    for (const staticRig of this.staticSkins.values()) staticRig.group.visible = false;
+
+    const staticModelName = STATIC_SKIN_MODELS[skin];
+    if (staticModelName) {
+      let staticRig = this.staticSkins.get(skin);
+      if (!staticRig) {
+        staticRig = new StaticSkinRig(staticModelName, () => this.applySkin());
+        this.staticSkins.set(skin, staticRig);
+        this.rig.add(staticRig.group);
+      }
+      staticRig.group.visible = staticRig.loaded;
+      this.fallback.visible = !staticRig.loaded;
+      return;
+    }
+
+    // `dj` (CENTAUR) keeps the 31-bone centaur with original textures; `chrome` (K-HORSE) uses it with chrome finish until replaced.
     if (this.centaur.loaded) {
       this.captureCentaurMaterials();
       for (const [m, orig] of this.centaurOrigMats) {
-        m.color.copy(orig.color);
-        m.metalness = orig.metalness;
-        m.roughness = orig.roughness;
-        m.emissive.copy(orig.emissive);
-        m.emissiveIntensity = orig.emissiveIntensity;
-      }
-    }
-
-    if (skin === 'donkey') {
-      this.mat.color.setHex(0x555d68);
-      const slate = new THREE.Color(0x5a6270);
-      for (const [m, orig] of this.centaurOrigMats) {
-        m.color.copy(orig.color).lerp(slate, 0.72);
-        m.roughness = Math.min(1, orig.roughness + 0.1);
-      }
-    } else if (skin === 'chrome') {
-      this.mat.color.setHex(0xdce2ec);
-      this.mat.metalness = 0.92;
-      this.mat.roughness = 0.16;
-      for (const m of this.centaurOrigMats.keys()) {
-        m.color.setHex(0xdce2ec);
-        m.metalness = 0.92;
-        m.roughness = 0.16;
-      }
-    }
-
-    const attachHeadAccessory = (parent: THREE.Object3D, isFallback: boolean) => {
-      if (skin === 'unicorn') {
-        const g = new THREE.Group();
-        const hornMat = new THREE.MeshStandardMaterial({
-          color: 0xffd76a,
-          metalness: 0.7,
-          roughness: 0.22,
-          emissive: 0xffc840,
-          emissiveIntensity: 0.4,
-        });
-        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.38, 12), hornMat);
-        horn.position.y = 0.19;
-        g.add(horn);
-        for (let i = 0; i < 4; i++) {
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.042 - i * 0.008, 0.008, 6, 12), hornMat);
-          ring.rotation.x = Math.PI / 2;
-          ring.position.y = 0.06 + i * 0.075;
-          g.add(ring);
-        }
-        const glow = new THREE.PointLight(0xffe699, 0.7, 2.8);
-        glow.position.set(0, 0.28, 0.06);
-        g.add(glow);
-        if (isFallback) {
-          g.position.set(0, 0.36, 0.22);
-          g.rotation.x = 0.45;
+        if (skin === 'chrome') {
+          m.color.setHex(0xdce2ec);
+          m.metalness = 0.92;
+          m.roughness = 0.16;
+          m.emissive.setHex(0x000000);
+          m.emissiveIntensity = 0;
         } else {
-          g.position.set(0, 0.18, 0.08);
-          g.rotation.x = 0.45;
-        }
-        parent.add(g);
-        this.skinAccessories.push(g);
-      } else if (skin === 'donkey') {
-        const g = new THREE.Group();
-        const earMat = new THREE.MeshStandardMaterial({ color: 0x525964, roughness: 0.85 });
-        const innerMat = new THREE.MeshStandardMaterial({ color: 0x9e8c8c, roughness: 0.9 });
-        for (const side of [-1, 1]) {
-          const ear = new THREE.Group();
-          const outer = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.045), earMat);
-          outer.position.y = 0.18;
-          const inner = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.26, 0.015), innerMat);
-          inner.position.set(0, 0.17, 0.02);
-          ear.add(outer, inner);
-          ear.position.set(side * 0.11, 0.14, -0.02);
-          ear.rotation.z = -side * 0.55;
-          ear.rotation.x = -0.25;
-          g.add(ear);
-        }
-        if (isFallback) g.position.set(0, 0.26, -0.02);
-        else g.position.set(0, 0.12, -0.02);
-        parent.add(g);
-        this.skinAccessories.push(g);
-      } else if (skin === 'dj') {
-        const g = new THREE.Group();
-        const lensMat = new THREE.MeshStandardMaterial({ color: 0x090a0f, metalness: 0.8, roughness: 0.15 });
-        const rimMat = new THREE.MeshStandardMaterial({
-          color: 0x00f0ff,
-          emissive: 0x00f0ff,
-          emissiveIntensity: 0.85,
-          roughness: 0.3,
-        });
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.02), rimMat);
-        const lLens = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.025), lensMat);
-        lLens.position.set(-0.07, -0.01, 0);
-        const rLens = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.025), lensMat);
-        rLens.position.set(0.07, -0.01, 0);
-        g.add(bar, lLens, rLens);
-        if (isFallback) g.position.set(0, 0.24, 0.45);
-        else g.position.set(0, 0.06, 0.13);
-        parent.add(g);
-        this.skinAccessories.push(g);
-      }
-    };
-
-    attachHeadAccessory(this.head, true);
-    if (this.centaur.loaded) {
-      const centaurHead = this.centaur.group.getObjectByName('head');
-      if (centaurHead) attachHeadAccessory(centaurHead, false);
-    }
-
-    if (skin === 'dj') {
-      const cuffMat = new THREE.MeshStandardMaterial({
-        color: 0x00f0ff,
-        emissive: 0x00f0ff,
-        emissiveIntensity: 0.9,
-        roughness: 0.25,
-      });
-      for (const hip of this.legs) {
-        const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.08, 0.17), cuffMat);
-        cuff.position.y = -LEG_LENGTH + 0.06;
-        hip.add(cuff);
-        this.skinAccessories.push(cuff);
-      }
-      if (this.centaur.loaded) {
-        for (const name of ['front_hoofL', 'front_hoofR', 'hind_hoofL', 'hind_hoofR', 'front_hoof.L', 'front_hoof.R', 'hind_hoof.L', 'hind_hoof.R']) {
-          const hoof = this.centaur.group.getObjectByName(name);
-          if (!hoof) continue;
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.014, 6, 16), cuffMat);
-          ring.rotation.x = Math.PI / 2;
-          hoof.add(ring);
-          this.skinAccessories.push(ring);
+          m.color.copy(orig.color);
+          m.metalness = orig.metalness;
+          m.roughness = orig.roughness;
+          m.emissive.copy(orig.emissive);
+          m.emissiveIntensity = orig.emissiveIntensity;
         }
       }
     }
+    this.centaur.group.visible = this.centaur.loaded;
+    this.fallback.visible = !this.centaur.loaded;
+  }
+
+  private animateActiveSkin(pose: CentaurPose): void {
+    const staticRig = STATIC_SKIN_MODELS[this.activeSkin] ? this.staticSkins.get(this.activeSkin) : undefined;
+    if (staticRig) staticRig.animate(pose);
+    else this.centaur.animate(pose);
   }
 
   /** Collapse into a multi-body constrained ragdoll ('caught' = lasso yank, 'passout' = trip blackout). */
@@ -642,6 +546,7 @@ export class Horse {
     this.stomp = 0;
     this.look = 0;
     this.centaur.reset();
+    for (const staticRig of this.staticSkins.values()) staticRig.reset();
   }
 
   private stepRagdoll(dt: number): void {
@@ -931,7 +836,7 @@ export class Horse {
     }
     this.neck.rotation.set(r.neck.rx, 0, r.neck.rz);
     this.head.rotation.set(r.head.rx, r.head.ry, r.head.rz);
-    this.centaur.animate({
+    this.animateActiveSkin({
       t: this.t + r.age * 3,
       gait: 0,
       trip: state.trip / TRIP_MAX,
@@ -1171,7 +1076,7 @@ export class Horse {
 
     const gait = Math.min(v / 2, 1);
     const centaurJitter = free && state.clubMateActive ? (Math.random() - 0.5) * 0.25 : 0;
-    this.centaur.animate({
+    this.animateActiveSkin({
       t: this.t,
       gait,
       trip: k,
