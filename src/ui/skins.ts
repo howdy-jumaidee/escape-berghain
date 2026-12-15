@@ -56,11 +56,6 @@ export function mountSkinPicker(parent: HTMLElement): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'eb-skins';
 
-  const label = document.createElement('span');
-  label.className = 'eb-skins-label';
-  label.textContent = t('story:skins.label');
-  wrap.appendChild(label);
-
   const row = document.createElement('div');
   row.className = 'eb-skins-row';
   wrap.appendChild(row);
