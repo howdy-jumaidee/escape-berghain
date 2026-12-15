@@ -16,6 +16,7 @@ import {
 } from './architecture';
 import { buildClubBench, buildClubSignage, buildFamiliarModule, buildIceCreamCounter, buildLongWhiteBar, buildSpeakerStack, buildToiletWashroom, type ClubBenchStyle, type ToiletLayout } from './props';
 import { buildEastWing } from './east-wing';
+import { buildGroundFloor } from './ground-floor';
 import darkroomJson from '../../levels/darkroom.json';
 
 export type { LevelData } from '../data';
@@ -482,6 +483,11 @@ function addPhaseB(data: LevelData, root: THREE.Group, colliders: Collider[], ta
   root.add(eastWing.group);
   for (const box of eastWing.boxes) colliders.push({ ...box, maxY: box.height, enabled: true });
   tall.push(...eastWing.tall);
+
+  const groundFloor = buildGroundFloor();
+  root.add(groundFloor.group);
+  for (const box of groundFloor.boxes) colliders.push({ ...box, maxY: box.height, enabled: true });
+  tall.push(...groundFloor.tall);
 
   const layout = layoutOf(data);
   if (!layout) return;

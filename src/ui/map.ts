@@ -5,6 +5,7 @@ import { bus, state, CELL, ROOF_FLOOR, cellCenter, type FragmentId, type ZoneId 
 import { level } from '../data';
 import floor2Json from '../../levels/level1_floor2.json';
 import eastWingJson from '../../levels/east_wing.json';
+import groundFloorJson from '../../levels/ground_floor.json';
 import { t } from './text';
 import { startHud } from './hud';
 
@@ -15,6 +16,10 @@ const floor2 = floor2Json as {
 };
 const eastWing = eastWingJson as {
   pool: { minX: number; maxX: number; minZ: number; maxZ: number; innerMinX: number; innerMaxX: number; innerMinZ: number; innerMaxZ: number };
+  solids: { id: string; minX: number; maxX: number; minZ: number; maxZ: number }[];
+};
+const groundFloor = groundFloorJson as {
+  decks: { minX: number; maxX: number; minZ: number; maxZ: number }[];
   solids: { id: string; minX: number; maxX: number; minZ: number; maxZ: number }[];
 };
 
@@ -242,6 +247,16 @@ export function startMap(root: HTMLElement): void {
       ctx.fillStyle = 'rgba(200, 210, 224, 0.22)';
       for (const s of eastWing.solids) {
         if (s.id.startsWith('pool_rim_')) continue;
+        ctx.fillRect(toX(s.minX), toY(s.minZ), (s.maxX - s.minX) * scale, (s.maxZ - s.minZ) * scale);
+      }
+
+      // Ground-floor Garten lounge wood decks & fixtures.
+      ctx.fillStyle = 'rgba(214, 176, 132, 0.09)';
+      for (const dk of groundFloor.decks) {
+        ctx.fillRect(toX(dk.minX), toY(dk.minZ), (dk.maxX - dk.minX) * scale, (dk.maxZ - dk.minZ) * scale);
+      }
+      ctx.fillStyle = 'rgba(200, 210, 224, 0.22)';
+      for (const s of groundFloor.solids) {
         ctx.fillRect(toX(s.minX), toY(s.minZ), (s.maxX - s.minX) * scale, (s.maxZ - s.minZ) * scale);
       }
 
