@@ -247,8 +247,15 @@ export function buildGroundFloor(): { group: THREE.Group; boxes: SolidBox[]; tal
   // ---------------------------------------------------------------------------
   // 1. South Garten / Shutter Lounge (x = 6..66, z = 60..72)
   // ---------------------------------------------------------------------------
-  // Steel pergola truss grid at y = 6.2..6.8 m.
-  for (const pz of [61.5, 66.0, 70.5]) {
+  // Steel pergola truss grid at y = 6.2..6.8 m. North beam splits clear of both Floor-1 descent stair chutes.
+  for (const [bx, bw] of [
+    [9.1, 5.8],
+    [27.0, 18.0],
+    [53.9, 23.8],
+  ]) {
+    steelParts.push(plainBox(bw, 0.45, 0.24, bx, 6.525, 61.5));
+  }
+  for (const pz of [66.0, 70.5]) {
     steelParts.push(plainBox(59.6, 0.45, 0.24, 36.0, 6.525, pz));
   }
   for (const px of [12, 18, 24, 30, 36, 42, 48, 54, 60]) {
@@ -278,14 +285,23 @@ export function buildGroundFloor(): { group: THREE.Group; boxes: SolidBox[]; tal
   }
 
   // Warm festoon string lights (instanced bulbs + thin catenary wires + 2 local lights).
+  // North rows skip both Floor-1 descent stair bays so wires never cross the descending camera.
   const bulbPositions: [number, number, number][] = [];
+  const gartenClearBays: [number, number][] = [
+    [8.0, 11.8],
+    [18.4, 35.6],
+    [42.4, 64.0],
+  ];
   for (const sz of [62.6, 64.9, 67.2, 69.5]) {
-    for (let x = 8.0; x <= 64.0; x += 1.8) {
-      const bayT = ((x - 8.0) % 8.0) / 8.0;
-      const sag = Math.sin(bayT * Math.PI) * 0.38;
-      bulbPositions.push([x, 5.88 - sag, sz]);
+    const spans: [number, number][] = sz < 65.5 ? gartenClearBays : [[8.0, 64.0]];
+    for (const [x0, x1] of spans) {
+      for (let x = x0; x <= x1 + 0.01; x += 1.8) {
+        const bayT = ((x - x0) % 8.0) / 8.0;
+        const sag = Math.sin(bayT * Math.PI) * 0.38;
+        bulbPositions.push([x, 5.88 - sag, sz]);
+      }
+      steelParts.push(plainBox(x1 - x0, 0.025, 0.025, (x0 + x1) / 2, 5.85, sz));
     }
-    steelParts.push(plainBox(56.0, 0.025, 0.025, 36.0, 5.85, sz));
   }
   const bulbMat = new THREE.MeshStandardMaterial({
     color: 0xffb86a,
@@ -435,19 +451,19 @@ export function buildGroundFloor(): { group: THREE.Group; boxes: SolidBox[]; tal
     plainBox(53.3, 0.3, 0.08, 45.0, 0.15, 11.94),
   );
 
-  // Overhead industrial steel cross-baffles, dual conduit pipes & bulkhead lamps.
-  for (let px = 12; px <= 71.5; px += 6) {
+  // Overhead industrial steel cross-baffles, dual conduit pipes & bulkhead lamps (start at x = 18 where dance_cliff begins).
+  for (let px = 18; px <= 71.5; px += 6) {
     steelParts.push(
       plainBox(0.22, 0.36, 5.8, px, 4.42, 9.0),
       plainBox(0.18, 0.85, 0.18, px, 4.05, 6.2),
       plainBox(0.18, 0.85, 0.18, px, 4.05, 11.8),
     );
   }
-  const pipeGeo = new THREE.CylinderGeometry(0.08, 0.08, 59.6, 8);
+  const pipeGeo = new THREE.CylinderGeometry(0.08, 0.08, 54.0, 8);
   for (const pz of [7.4, 10.6]) {
     const pipe = new THREE.Mesh(pipeGeo, darkSteelMat);
     pipe.rotation.z = Math.PI / 2;
-    pipe.position.set(42.0, 4.45, pz);
+    pipe.position.set(45.0, 4.45, pz);
     group.add(pipe);
   }
   const bulkheadMat = new THREE.MeshStandardMaterial({
@@ -490,13 +506,15 @@ export function buildGroundFloor(): { group: THREE.Group; boxes: SolidBox[]; tal
   for (const bz of [64, 68]) {
     steelParts.push(plainBox(23.4, 0.32, 0.22, 84.0, 5.24, bz));
   }
-  // Muted industrial yellow/charcoal loading baseboard trim along north & east back-exit walls.
+  // Muted industrial yellow/charcoal loading baseboard trim along north (split clear of shortcut gate x=78..84) & east walls.
   const stripeMat = new THREE.MeshStandardMaterial({ color: 0x6e5c26, roughness: 0.75 });
-  const stripeN = new THREE.Mesh(new THREE.BoxGeometry(23.6, 0.3, 0.04), stripeMat);
-  stripeN.position.set(84.0, 0.15, 60.04);
+  const stripeNW = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.3, 0.04), stripeMat);
+  stripeNW.position.set(75.1, 0.15, 60.04);
+  const stripeNE = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.3, 0.04), stripeMat);
+  stripeNE.position.set(89.9, 0.15, 60.04);
   const stripeE = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 11.6), stripeMat);
   stripeE.position.set(95.95, 0.15, 66.0);
-  group.add(stripeN, stripeE);
+  group.add(stripeNW, stripeNE, stripeE);
 
   const exitCageMat = new THREE.MeshStandardMaterial({
     color: 0x9ce8b4,
