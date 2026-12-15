@@ -655,7 +655,7 @@ export function floorConcreteTextures(): ConcreteTextureSet {
 }
 
 /** Procedural crisp frosted glass-block / white-tiled industrial window texture. */
-function glassBlockTexture(): THREE.CanvasTexture {
+export function glassBlockTexture(): THREE.CanvasTexture {
   if (cachedGlassTex) return cachedGlassTex;
 
   const w = 512;

@@ -1,0 +1,57 @@
+{
+  "_owner": "Dee. Shared geometry and floor-0 solid colliders for the east wing bathhouse & drained pool hall (x = 72..96, z = 6..54).",
+  "bounds": { "minX": 72, "maxX": 96, "minZ": 6, "maxZ": 54 },
+  "pool": {
+    "minX": 76.6, "maxX": 84.4, "minZ": 17.6, "maxZ": 27.6,
+    "innerMinX": 77.2, "innerMaxX": 83.8, "innerMinZ": 18.2, "innerMaxZ": 27.0
+  },
+  "cabanas": [
+    { "id": "cabana_1", "minZ": 11.0, "maxZ": 13.8, "benchStyle": "wood" },
+    { "id": "cabana_2", "minZ": 17.2, "maxZ": 20.0, "benchStyle": "upholstered" },
+    { "id": "cabana_3", "minZ": 36.8, "maxZ": 39.6, "benchStyle": "wood" },
+    { "id": "cabana_4", "minZ": 47.0, "maxZ": 49.8, "benchStyle": "brutalist" }
+  ],
+  "drums": [
+    { "id": "drum_table_n", "x": 90.6, "z": 18.0 },
+    { "id": "drum_table_s", "x": 90.6, "z": 48.0 }
+  ],
+  "solids": [
+    { "id": "pool_rim_nw", "minX": 76.6, "maxX": 79.4, "minZ": 17.6, "maxZ": 18.2, "height": 0.54 },
+    { "id": "pool_rim_ne", "minX": 82.2, "maxX": 84.4, "minZ": 17.6, "maxZ": 18.2, "height": 0.54 },
+    { "id": "pool_rim_sw", "minX": 76.6, "maxX": 79.4, "minZ": 27.0, "maxZ": 27.6, "height": 0.54 },
+    { "id": "pool_rim_se", "minX": 82.2, "maxX": 84.4, "minZ": 27.0, "maxZ": 27.6, "height": 0.54 },
+    { "id": "pool_rim_w",  "minX": 76.6, "maxX": 77.2, "minZ": 18.2, "maxZ": 27.0, "height": 0.54 },
+    { "id": "pool_rim_en", "minX": 83.8, "maxX": 84.4, "minZ": 18.2, "maxZ": 21.2, "height": 0.54 },
+    { "id": "pool_rim_es", "minX": 83.8, "maxX": 84.4, "minZ": 24.0, "maxZ": 27.0, "height": 0.54 },
+
+    { "id": "bar_backwall", "minX": 78.6, "maxX": 93.8, "minZ": 6.05, "maxZ": 7.05, "height": 2.6 },
+    { "id": "ne_boiler",    "minX": 93.9, "maxX": 95.85, "minZ": 6.05, "maxZ": 7.85, "height": 4.2 },
+
+    { "id": "locker_island", "minX": 77.8, "maxX": 83.4, "minZ": 40.2, "maxZ": 42.2, "height": 2.15 },
+    { "id": "shower_wall",   "minX": 72.0, "maxX": 72.55, "minZ": 36.8, "maxZ": 42.8, "height": 2.4 },
+
+    { "id": "cabana_1_n",     "minX": 94.2, "maxX": 95.9, "minZ": 11.0, "maxZ": 11.18, "height": 2.35 },
+    { "id": "cabana_1_s",     "minX": 94.2, "maxX": 95.9, "minZ": 13.62, "maxZ": 13.8, "height": 2.35 },
+    { "id": "cabana_1_bench", "minX": 95.05, "maxX": 95.88, "minZ": 11.2, "maxZ": 13.6, "height": 0.55 },
+
+    { "id": "cabana_2_n",     "minX": 94.2, "maxX": 95.9, "minZ": 17.2, "maxZ": 17.38, "height": 2.35 },
+    { "id": "cabana_2_s",     "minX": 94.2, "maxX": 95.9, "minZ": 19.82, "maxZ": 20.0, "height": 2.35 },
+    { "id": "cabana_2_bench", "minX": 95.05, "maxX": 95.88, "minZ": 17.4, "maxZ": 19.8, "height": 0.55 },
+
+    { "id": "cabana_3_n",     "minX": 94.2, "maxX": 95.9, "minZ": 36.8, "maxZ": 36.98, "height": 2.35 },
+    { "id": "cabana_3_s",     "minX": 94.2, "maxX": 95.9, "minZ": 39.42, "maxZ": 39.6, "height": 2.35 },
+    { "id": "cabana_3_bench", "minX": 95.05, "maxX": 95.88, "minZ": 37.0, "maxZ": 39.4, "height": 0.55 },
+
+    { "id": "cabana_4_n",     "minX": 94.2, "maxX": 95.9, "minZ": 47.0, "maxZ": 47.18, "height": 2.35 },
+    { "id": "cabana_4_s",     "minX": 94.2, "maxX": 95.9, "minZ": 49.62, "maxZ": 49.8, "height": 2.35 },
+    { "id": "cabana_4_bench", "minX": 95.05, "maxX": 95.88, "minZ": 47.2, "maxZ": 49.6, "height": 0.55 },
+
+    { "id": "drum_table_n", "minX": 90.15, "maxX": 91.05, "minZ": 17.55, "maxZ": 18.45, "height": 1.05 },
+    { "id": "drum_table_s", "minX": 90.15, "maxX": 91.05, "minZ": 47.55, "maxZ": 48.45, "height": 1.05 },
+
+    { "id": "sw_pump_station", "minX": 72.2, "maxX": 76.6, "minZ": 52.4, "maxZ": 53.9, "height": 2.4 },
+    { "id": "se_pool_bench",   "minX": 85.4, "maxX": 90.8, "minZ": 52.5, "maxZ": 53.8, "height": 0.55 },
+    { "id": "gate_pier_w",     "minX": 77.5, "maxX": 78.05, "minZ": 53.25, "maxZ": 53.95, "height": 3.8 },
+    { "id": "gate_pier_e",     "minX": 83.95, "maxX": 84.5, "minZ": 53.25, "maxZ": 53.95, "height": 3.8 }
+  ]
+}
