@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status 14–15 Dec night shift — active on `dev`, ready for release to `main`.** Live on https://escapeberghain.dev.
+**Status 14–15 Dec night shift: shipped to `main` (PR #390).** Live on https://escapeberghain.dev.
 
 ## Shipped in the 14 Dec night shift
 
@@ -11,7 +11,7 @@
 - **PR #386 (`#221`)** 3-round beat-matching DJ battle stomp-off (plus floor-1 DJ booth fix)
 - **PR #387 (`#237`)** Top-floor sunrise Roof Terrace above Panorama Bar (floor 2 at 18 m, velvet rope lock, Roof Smoker, Mate cooler, slower trip, floor-2 minimap)
 - **PR #388** Panorama-style club benches on turbine-hall dance floor/galleries + upgraded Berghain washrooms (zero ground mirrors, Panorama mirror strip intact)
-- **QA bug bash (`#66`) fixes** Cleared `[6, 8]` pillar blocking smoking-room stair landing, fixed `844x390` mobile Controls layout clipping, widened Panorama alcove doorways
+- **PR #389 (`#66`)** QA bug bash fixes: cleared `[6, 8]` pillar blocking smoking-room stair landing, fixed `844x390` mobile Controls layout clipping, widened Panorama alcove doorways
 
 ## Shipped in the 2 Dec freeze release
 
