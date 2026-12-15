@@ -5,6 +5,7 @@ import { bus, state, cellCenter, CELL, FLOOR_HEIGHT, ROOF_FLOOR, MEMORY_ORDER, B
 import { placeModel, loadModel } from '../look/models';
 import { level, npcText, story } from '../data';
 import floor2Json from '../../levels/level1_floor2.json';
+import eastWingJson from '../../levels/east_wing.json';
 import { Crowd, type Spot } from './crowd';
 import { startMateRun } from './quests/mate_run';
 import { Djs } from './djs';
@@ -299,6 +300,10 @@ function buildNpcColliders(): NpcBox[] {
     out.push({ minX: toilet.minX, maxX: toilet.minX + t, minZ: toilet.minZ, maxZ: toilet.maxZ, enabled: true, floor: 0 });
     out.push({ minX: toilet.maxX - t, maxX: toilet.maxX, minZ: toilet.minZ, maxZ: toilet.doorZ0, enabled: true, floor: 0 });
     out.push({ minX: toilet.maxX - t, maxX: toilet.maxX, minZ: toilet.doorZ1, maxZ: toilet.maxZ, enabled: true, floor: 0 });
+  }
+  const ew = eastWingJson as { solids: { minX: number; maxX: number; minZ: number; maxZ: number }[] };
+  for (const s of ew.solids) {
+    out.push({ minX: s.minX, maxX: s.maxX, minZ: s.minZ, maxZ: s.maxZ, enabled: true, floor: 0 });
   }
   return out;
 }

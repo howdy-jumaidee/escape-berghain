@@ -10,6 +10,7 @@ import { state, cellCenter, CELL, TRIP_MAX, FLOOR_HEIGHT, ROOF_FLOOR, type ZoneI
 import type { LevelData } from '../data';
 import { danceFloorY } from './dance-floor';
 import floor2Json from '../../levels/level1_floor2.json';
+import eastWingJson from '../../levels/east_wing.json';
 
 interface Floor2CrowdData {
   terrace: { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -20,6 +21,9 @@ interface Floor2CrowdData {
   crowdSpots: { x: number; z: number }[];
 }
 const floor2 = floor2Json as Floor2CrowdData;
+const eastWing = eastWingJson as {
+  pool: { innerMinX: number; innerMaxX: number; innerMinZ: number; innerMaxZ: number };
+};
 const ROOF_Y = ROOF_FLOOR * FLOOR_HEIGHT;
 const ROOF_PARAPET_PAD = 1.05;
 
@@ -316,6 +320,49 @@ export class Crowd {
           const qx = x + (rand() - 0.5) * 0.18;
           const qz = z + (rand() - 0.5) * 0.16;
           if (!floorSpotBlocked(qx, qz)) add(qx, qz, true);
+        }
+      }
+    }
+
+    // East-wing bathhouse: drained pool dancers and bar/cabana/locker loungers.
+    const tooCloseFloor0 = (x: number, z: number, minDist = 1.15): boolean => {
+      const m2 = minDist * minDist;
+      for (let k = 0; k < this.n; k++) {
+        if (this.baseY[k] !== 0) continue;
+        const dx = this.pos[k * 2] - x;
+        const dz = this.pos[k * 2 + 1] - z;
+        if (dx * dx + dz * dz < m2) return true;
+      }
+      return false;
+    };
+    const pool = eastWing.pool;
+    for (let i = 0; i < 13; i++) {
+      for (let tries = 0; tries < 18; tries++) {
+        const px = pool.innerMinX + 0.7 + rand() * (pool.innerMaxX - pool.innerMinX - 1.4);
+        const pz = pool.innerMinZ + 0.8 + rand() * (pool.innerMaxZ - pool.innerMinZ - 1.6);
+        if (floorSpotBlocked(px, pz) || tooCloseFloor0(px, pz)) continue;
+        add(px, pz);
+        break;
+      }
+    }
+    const chillRects = [
+      { x0: 84.5, x1: 93.2, z0: 9.8, z1: 13.8, count: 4 },
+      { x0: 91.2, x1: 93.6, z0: 16.0, z1: 23.5, count: 3 },
+      { x0: 77.6, x1: 83.4, z0: 37.2, z1: 39.3, count: 4 },
+      { x0: 77.6, x1: 83.4, z0: 42.9, z1: 43.6, count: 2 },
+      { x0: 85.6, x1: 93.2, z0: 46.5, z1: 51.4, count: 4 },
+      { x0: 73.6, x1: 76.8, z0: 48.0, z1: 51.4, count: 2 },
+    ];
+    for (const r of chillRects) {
+      for (let i = 0; i < r.count; i++) {
+        for (let tries = 0; tries < 14; tries++) {
+          const lx = r.x0 + rand() * (r.x1 - r.x0);
+          const lz = r.z0 + rand() * (r.z1 - r.z0);
+          if (floorSpotBlocked(lx, lz) || tooCloseFloor0(lx, lz)) continue;
+          const prevN = this.n;
+          add(lx, lz);
+          if (this.n > prevN) this.hop[prevN] = 0.02 + rand() * 0.04;
+          break;
         }
       }
     }

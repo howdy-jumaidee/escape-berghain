@@ -15,6 +15,7 @@ import {
   floorConcreteTextures,
 } from './architecture';
 import { buildClubBench, buildClubSignage, buildFamiliarModule, buildIceCreamCounter, buildLongWhiteBar, buildSpeakerStack, buildToiletWashroom, type ClubBenchStyle, type ToiletLayout } from './props';
+import { buildEastWing } from './east-wing';
 import darkroomJson from '../../levels/darkroom.json';
 
 export type { LevelData } from '../data';
@@ -289,7 +290,7 @@ export function buildLevel(data: LevelData): BuiltLevel {
   });
 
   addDanceFloorShell(data, root, colliders, wallConcreteMat);
-  addPhaseB(data, root, colliders);
+  addPhaseB(data, root, colliders, tall);
 
   // Monumental Berghain hall architecture: flared pillar capitals, hanging coal hoppers, beams, 19 m ceiling, tall tiled windows.
   root.add(buildArchitecture(data));
@@ -475,8 +476,13 @@ function addGalleryBenches(root: THREE.Group, colliders: Collider[]): void {
   }
 }
 
-/** Phase B rooms that are not grid glyphs: the washroom, the long bar, the mezzanine counter. */
-function addPhaseB(data: LevelData, root: THREE.Group, colliders: Collider[]): void {
+/** Phase B rooms that are not grid glyphs: the washroom, the long bar, the mezzanine counter, and east-wing bathhouse. */
+function addPhaseB(data: LevelData, root: THREE.Group, colliders: Collider[], tall: THREE.Object3D[]): void {
+  const eastWing = buildEastWing();
+  root.add(eastWing.group);
+  for (const box of eastWing.boxes) colliders.push({ ...box, maxY: box.height, enabled: true });
+  tall.push(...eastWing.tall);
+
   const layout = layoutOf(data);
   if (!layout) return;
   addGalleryBenches(root, colliders);
