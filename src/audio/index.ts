@@ -23,6 +23,10 @@ const ZONE_MIX: Record<ZoneId, Mix> = {
 /** #301: the Garderobe hall (main_hall on floor 0) is a muffled-bass pocket behind the wall;
  * the same 2D zone upstairs is the Berghain dance floor and gets the full mix via ZONE_MIX. */
 const GARDEROBE_MIX: Mix = { cutoff: 750, volume: 0.8, warm: 0, verb: 0.5, groove: 'half' };
+/** Floor-0 architectural sub-zone mixes matching map.ts boundaries. */
+const POOL_MIX: Mix = { cutoff: 1550, volume: 0.78, warm: 0, verb: 0.88, groove: 'half' };
+const BATH_MIX: Mix = { cutoff: 680, volume: 0.72, warm: 0, verb: 0.92, groove: 'broken' };
+const GARTEN_MIX: Mix = { cutoff: 3200, volume: 0.76, warm: 1, verb: 0.24, groove: 'warm' };
 
 const MUFFLED: Mix = { cutoff: 220, volume: 0.9, warm: 0 };
 
@@ -40,16 +44,53 @@ export function startAudio(): void {
   let fallback = 0;
   // True while the K-hole holds you (#231): zone mixes stay the tunnel muffle until khоle:out.
   let inKhole = false;
+  let px = 0;
+  let pz = 0;
+  let npcFocused = false;
+  let choirNear = false;
+  let lastSubZone: 'default' | 'pool' | 'bath' | 'garten' = 'default';
+  let nextDripBeat = 0;
+
+  const subZoneNow = (): 'default' | 'pool' | 'bath' | 'garten' => {
+    if (state.floor !== 0) return 'default';
+    if (state.zone === 'bar_cloakroom' && px >= 75.5 && pz >= 16.5 && pz <= 29.5) return 'pool';
+    if (state.zone === 'toilet_corridor' && pz >= 36.2) return 'bath';
+    if (state.zone === 'panorama_bar') return 'garten';
+    return 'default';
+  };
+
   const mixNow = (): Mix => {
     if (inKhole) return KHOLE_MIX;
     if (state.zone === 'main_hall' && state.floor === 0) return GARDEROBE_MIX;
+    const sub = subZoneNow();
+    if (sub === 'pool') return POOL_MIX;
+    if (sub === 'bath') return BATH_MIX;
+    if (sub === 'garten') return GARTEN_MIX;
     return ZONE_MIX[state.zone];
   };
+
+  const syncAmbience = (applyMix = false): void => {
+    const sub = subZoneNow();
+    lastSubZone = sub;
+    const active = state.started && !state.ending && !inKhole;
+    music?.wind(active && state.zone === 'roof_terrace');
+    music?.bathAmbience(active && (sub === 'pool' || sub === 'bath'));
+    music?.gartenAmbience(active && sub === 'garten');
+    if (applyMix && !state.ending && !npcFocused) {
+      music?.setMix(choirNear ? { ...mixNow(), cutoff: 18000, volume: 1.1 } : mixNow());
+    }
+  };
+
   // Ear cues: track fragment spots from the start, so the world's game:start positions aren't missed.
   const cues = new Cues();
   bus.on('fragment:spot', ({ id, x, z, floor }) => cues.spot(id, x, z, floor));
   bus.on('fragment:found', ({ id }) => cues.found(id));
-  bus.on('player:moved', ({ x, z }) => cues.player(x, z));
+  bus.on('player:moved', ({ x, z }) => {
+    px = x;
+    pz = z;
+    cues.player(x, z);
+    if (subZoneNow() !== lastSubZone) syncAmbience(true);
+  });
   bus.on('unicorn:near', ({ near }) => {
     if (near) cues.unicorn();
   });
@@ -65,6 +106,10 @@ export function startAudio(): void {
       const m = music;
       m.onBeat = (n, audioTime) => {
         cues.beat(audioTime);
+        if (state.started && !state.ending && !inKhole && (lastSubZone === 'pool' || lastSubZone === 'bath') && n >= nextDripBeat) {
+          m.sfxDrip();
+          nextDripBeat = n + 7 + Math.floor(Math.random() * 9);
+        }
         // Turn audio time into page time so the herd can compare it with key presses.
         const delayMs = (audioTime - m.ctx.currentTime) * 1000;
         const time = performance.now() + delayMs;
@@ -128,11 +173,9 @@ export function startAudio(): void {
     else void music.ctx.resume();
   });
 
-  bus.on('zone:entered', ({ zone }) => {
-    if (!state.ending) music?.setMix(mixNow());
+  bus.on('zone:entered', () => {
+    syncAmbience(true);
     if (state.started && !state.ending) music?.sfxZone();
-    // #325: the roof terrace gets a wind bed until you leave it.
-    music?.wind(zone === 'roof_terrace');
   });
   // #324: music and sfx volume sliders from the settings panel. The panel emits before the Techno
   // exists (startUi runs first), so keep the last values and apply them right after `new Techno()`.
@@ -168,11 +211,11 @@ export function startAudio(): void {
   bus.on('herd:synced', () => music?.sfxGood());
   bus.on('intro:land', () => {
     music?.sfxThud();
-    music?.setMix(mixNow());
+    syncAmbience(true);
   });
   // #301: the mix also follows the floor (Garderobe downstairs vs the dance floor up).
   bus.on('player:floor', () => {
-    if (!state.ending) music?.setMix(mixNow());
+    syncAmbience(true);
   });
   bus.on('player:caught', () => {
     music?.sfxSiren();
@@ -197,11 +240,13 @@ export function startAudio(): void {
   bus.on('crowd:bump', () => music?.sfxBump());
   // Face to face: the club drops away to a muffled thump while you talk.
   bus.on('npc:focus', () => {
+    npcFocused = true;
     music?.setMix({ cutoff: 600, volume: 0.7, warm: 0 });
     music?.sfxFocus();
   });
   bus.on('npc:unfocus', () => {
-    if (!state.ending) music?.setMix(mixNow());
+    npcFocused = false;
+    syncAmbience(true);
   });
   bus.on('game:finale', () => {
     music?.setFinale();
@@ -210,8 +255,9 @@ export function startAudio(): void {
   });
   // The leather choir opens the music up, wherever you are.
   bus.on('music:choir', ({ near }) => {
+    choirNear = near;
     music?.setChoir(near);
-    music?.setMix(near ? { ...mixNow(), cutoff: 18000, volume: 1.1 } : mixNow());
+    syncAmbience(true);
   });
   bus.on('trip:max', () => music?.dive(2.5));
   // Stings (#231): a horse head lost to the van, the K-hole tunnel, and the guide's "hey".
@@ -220,6 +266,7 @@ export function startAudio(): void {
   });
   bus.on('khole:in', () => {
     inKhole = true;
+    syncAmbience(false);
     music?.sfxKholeIn();
     // The world drops away just after the fall starts; the muffle lasts until khоle:out.
     setTimeout(() => {
@@ -229,12 +276,14 @@ export function startAudio(): void {
   bus.on('khole:out', () => {
     inKhole = false;
     music?.sfxKholeOut();
-    if (!state.ending) music?.setMix(mixNow());
+    syncAmbience(true);
   });
   bus.on('guide:nudge', () => music?.sfxNudge());
   bus.on('ending:show', ({ ending }) => {
     if (!music) return;
     music.wind(false);
+    music.bathAmbience(false);
+    music.gartenAmbience(false);
     if (ending === 'partial_memory') music.setMix({ cutoff: 300, volume: 0.6, warm: 0 });
     // The resident horse DJ keeps the music going.
     else if (ending === 'full_memory') music.fadeOut(6);
