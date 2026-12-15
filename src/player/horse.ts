@@ -42,15 +42,41 @@ const SPEED = 5;
 const BACK_SPEED = 2.8;
 const TURN_SPEED = 2.4;
 const LEG_LENGTH = 0.8;
-/** Time in the club until the time-based part of the steering is fully drunk (trip makes it worse on top).
- *  Tune here: lower = gets hard faster. Playtests: 35 s was far too hard, nobody got to explore the rooms.
- *  Now the time part creeps in over 5 minutes and only adds a little; the trip does most of the work. */
+
+/**
+ * Steering tuning (#67): responsive start (0..90 s, low trip) into heavy drunk-end drift at ~5 min or high trip.
+ * - `drunk` blends club time (TIME_DRUNK over SOBER_UP_SECONDS) + trip level (TRIP_DRUNK) + hoof-bag spike (0.3).
+ * - Start (~0.1 drunk): turn response ~10.5 (snappy), walk grip ~3.86 (crisp), zero lurches.
+ * - Late night / high trip (~0.9 drunk): turn response ~4.2 (sluggish overshoot), walk grip ~2.34 (wide arc),
+ *   compound two-sine drift (~1.05 rad/s), and side lurches ramping smoothly from LURCH_FROM.
+ */
+/** Time in the club until the time-based part of steering hits TIME_DRUNK (trip adds TRIP_DRUNK on top). */
 const SOBER_UP_SECONDS = 300;
-/** How much the time in the club alone can make steering drunk (0..1). The trip adds TRIP_DRUNK on top. */
+/** Max contribution of club time alone to `drunk` (0..1). */
 const TIME_DRUNK = 0.35;
-const TRIP_DRUNK = 0.6;
-/** No sideways lurches below this. They're the hardest part, so they wait until you're properly gone. */
-const LURCH_FROM = 0.4;
+/** Max contribution of current trip meter to `drunk` (0..1). */
+const TRIP_DRUNK = 0.65;
+/** Sideways lurches stay off below this `drunk` level so early halls stay welcoming. */
+const LURCH_FROM = 0.42;
+/** Linear and quadratic turn-drift scales (rad/s) applied while walking or steering. */
+const DRIFT_LINEAR = 0.45;
+const DRIFT_HIGH = 0.85;
+/** Exponential turn-velocity responsiveness (base minus linear/quadratic drunk penalties). */
+const TURN_RESPONSE_BASE = 11;
+const TURN_RESPONSE_LINEAR = 5.2;
+const TURN_RESPONSE_HIGH = 2.6;
+/** Velocity-to-target grip while walking vs coasting (lower = wider drunken momentum arcs). */
+const GRIP_WALK_BASE = 4.0;
+const GRIP_WALK_LINEAR = 1.3;
+const GRIP_WALK_HIGH = 0.6;
+const GRIP_IDLE_BASE = 3.2;
+const GRIP_IDLE_LINEAR = 1.1;
+const GRIP_IDLE_HIGH = 0.5;
+/** Sideways lurch impulse range (m/s) and cadence (seconds) once `drunk > LURCH_FROM`. */
+const LURCH_MIN_POWER = 0.9;
+const LURCH_HIGH_POWER = 2.3;
+const LURCH_MIN_INTERVAL = 1.2;
+const LURCH_MAX_EXTRA = 2.2;
 /** A stomp within this many ms of a beat counts as clean. Same window as BeatCounter's default. */
 const ON_BEAT_MS = 150;
 const BEAT_MS = BEAT_SECONDS * 1000;
@@ -985,9 +1011,13 @@ export class Horse {
       : 0;
     const wants = forward !== 0;
 
-    const drift = free && (forward !== 0 || steer !== 0) ? Math.sin(this.t * 0.9) * drunk * 0.9 : 0;
+    const drunkHigh = drunk * drunk;
+    const drift =
+      free && (forward !== 0 || steer !== 0)
+        ? (Math.sin(this.t * 0.85) * 0.7 + Math.sin(this.t * 1.43) * 0.3) * (drunk * DRIFT_LINEAR + drunkHigh * DRIFT_HIGH)
+        : 0;
     const wantTurn = steer * TURN_SPEED + drift;
-    const response = 11 - drunk * 6.5;
+    const response = TURN_RESPONSE_BASE - drunk * TURN_RESPONSE_LINEAR - drunkHigh * TURN_RESPONSE_HIGH;
     this.turnVel += (wantTurn - this.turnVel) * (1 - Math.exp(-response * dt));
     if (free && state.clubMateActive) this.turnVel += (Math.random() - 0.5) * 14 * dt;
     const maxTurn = TURN_SPEED * 1.45;
@@ -997,16 +1027,17 @@ export class Horse {
     const moveSpeed = forward > 0 ? SPEED : forward < 0 ? -BACK_SPEED : 0;
     this.target.set(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(moveSpeed);
 
-    // Lurch: a sideways stumble now and then. None at first; more often and harder as you get drunker.
+    // Lurch: sideways stumbles ramp smoothly above LURCH_FROM and soften when standing still in tight spots.
     if (free) {
       this.lurchIn -= dt;
       if (this.lurchIn <= 0 && drunk > LURCH_FROM) {
-        this.lurchIn = 0.9 + Math.random() * (3.2 - drunk * 2.1);
+        const lurchT = Math.min(1, (drunk - LURCH_FROM) / (1 - LURCH_FROM));
+        this.lurchIn = LURCH_MIN_INTERVAL + Math.random() * (LURCH_MAX_EXTRA * (1 - lurchT * 0.65));
         const side = Math.random() < 0.5 ? -1 : 1;
-        const power = drunk * 3.8;
+        const power = (LURCH_MIN_POWER + lurchT * LURCH_HIGH_POWER) * (wants ? 1 : 0.5);
         this.velocity.x += Math.cos(this.heading) * side * power;
         this.velocity.z -= Math.sin(this.heading) * side * power;
-        this.swayVel += side * 2;
+        this.swayVel += side * (1.2 + lurchT * 1.2);
       }
     }
 
@@ -1014,7 +1045,11 @@ export class Horse {
     this.wet = this.wet.filter((w) => (w.left -= dt) > 0);
     const p = this.root.position;
     const slippy = this.wet.some((w) => (p.x - w.x) ** 2 + (p.z - w.z) ** 2 < w.r * w.r);
-    const grip = slippy ? 0.6 : wants ? 4 - drunk * 1.8 : 3 - drunk * 1.6;
+    const grip = slippy
+      ? 0.6
+      : wants
+        ? GRIP_WALK_BASE - drunk * GRIP_WALK_LINEAR - drunkHigh * GRIP_WALK_HIGH
+        : GRIP_IDLE_BASE - drunk * GRIP_IDLE_LINEAR - drunkHigh * GRIP_IDLE_HIGH;
     this.velocity.lerp(this.target, 1 - Math.exp(-grip * dt));
 
     this.prevPos.copy(this.root.position);
