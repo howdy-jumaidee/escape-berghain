@@ -6,6 +6,7 @@ import { placeModel, loadModel } from '../look/models';
 import { level, npcText, story } from '../data';
 import floor2Json from '../../levels/level1_floor2.json';
 import eastWingJson from '../../levels/east_wing.json';
+import groundFloorJson from '../../levels/ground_floor.json';
 import { Crowd, type Spot } from './crowd';
 import { startMateRun } from './quests/mate_run';
 import { Djs } from './djs';
@@ -303,6 +304,10 @@ function buildNpcColliders(): NpcBox[] {
   }
   const ew = eastWingJson as { solids: { minX: number; maxX: number; minZ: number; maxZ: number }[] };
   for (const s of ew.solids) {
+    out.push({ minX: s.minX, maxX: s.maxX, minZ: s.minZ, maxZ: s.maxZ, enabled: true, floor: 0 });
+  }
+  const gf = groundFloorJson as { solids: { minX: number; maxX: number; minZ: number; maxZ: number }[] };
+  for (const s of gf.solids) {
     out.push({ minX: s.minX, maxX: s.maxX, minZ: s.minZ, maxZ: s.maxZ, enabled: true, floor: 0 });
   }
   return out;

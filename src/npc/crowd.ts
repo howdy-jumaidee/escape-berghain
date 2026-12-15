@@ -352,6 +352,10 @@ export class Crowd {
       { x0: 77.6, x1: 83.4, z0: 42.9, z1: 43.6, count: 2 },
       { x0: 85.6, x1: 93.2, z0: 46.5, z1: 51.4, count: 4 },
       { x0: 73.6, x1: 76.8, z0: 48.0, z1: 51.4, count: 2 },
+      // South Garten shutter lounge chillers around bar and lounge islands.
+      { x0: 8.2, x1: 11.8, z0: 64.0, z1: 67.2, count: 3 },
+      { x0: 22.0, x1: 34.0, z0: 62.5, z1: 64.5, count: 4 },
+      { x0: 55.0, x1: 62.0, z0: 62.5, z1: 64.6, count: 3 },
     ];
     for (const r of chillRects) {
       for (let i = 0; i < r.count; i++) {
