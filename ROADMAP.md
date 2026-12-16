@@ -10,7 +10,7 @@
 - **PR #400 / #401** Visual/geometry polish (shortcut gate baseboard split, diving board strut tilt, north corridor baffle start, Garten stair-chute clearance, pool coping/plaque alignment, floor-0 respawn collider filter)
 - **PR #402 / #403** Room ambience & housekeeping: sub-zone Web Audio ambience (`SCHWIMMBAD`, `BAD`, South Garten), Vite vendor chunk splitting, stale `#152` closed
 - **PR #404 / #405** Title screen `LOOK` removal, skin renames (`Centaur`, `K-Horse`), and updated `content/story.json` unlock copy
-- **PR #406 / #407 (#218)** Custom `Horse`, `Unicorn`, and `Donkey` player skin `.glb` assets with `StaticSkinRig` procedural motion, 31-bone rigged `Centaur`, and temporary chrome `K-Horse` (Sketchfab Inverted Centaur `TODO`)
+- **PR #406 / #407** Custom `Horse`, `Unicorn`, and `Donkey` player skin `.glb` assets with `StaticSkinRig` procedural motion, 31-bone rigged `Centaur`, and temporary chrome `K-Horse` (Sketchfab Inverted Centaur `TODO`)
 
 ## Shipped in the 14 Dec night shift
 
@@ -36,7 +36,6 @@
 
 | Order | Task | Notes |
 |---|---|---|
-| backlog | `#218` | `K-Horse` Inverted Centaur asset swap (`TODO` in `src/player/horse.ts`; Horse, Unicorn, Donkey `.glb` assets shipped in PR #406 / #407) |
 | backlog | `#36` | Vercel preview access |
 | backlog | Emma / Robin items | Hero/prop `.glb` assets (`public/models/`), `content/` copy polish |
 
@@ -96,7 +95,6 @@ Each one is an issue for one model, in its own folder.
 - [x] **Multiple floors.** The 9 m galleries are walkable with dancers (#85) and Panorama Bar sits on the 9 m south gallery (#101)
 - [x] **Berliner dark club cast, rare unicorns & Berghain haze.** Real shirtless/leather Berliner NPCs and crowd, horses/donkeys/rare unicorns with Space clarity blessing, fog-machine smoke clouds, hoof stomp shockwave, and comedy dialogue pass (#102, #105)
 - [x] **Interactive talk-back NPCs, rare creatures, GPU crowd & live DJs.** Talk-back choices with real gameplay help, Lemur/Chimp/Panda/Ghoul sightings, 11-bone NPC techno dance + GPU vertex-shader crowd, horse ragdoll collapse on loss, brutalist concrete textures, overcrowded toilets, and 4 live DJs
-- [x] **Custom donkey & unicorn 3D assets.** Swapped player `Horse`, `Unicorn`, and `Donkey` skins to converted `.glb` models (`public/models/horse_*.glb`); remaining backlog item is swapping `K-Horse` to an Inverted Centaur model
 - [x] **Convert fonts to woff2 (#73, #235).** Fragment Mono served as `.woff2` with `.ttf` fallback
 - [x] **Mobile touch controls.** Landscape play with rotate-to-play poster and frosted-glass touch pills (#193, #197)
 - [x] **Save and continue (#215, #250).** Autosave to localStorage, Continue next to Play, a reset-save line. Horse heads saved too (#259)
