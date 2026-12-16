@@ -36,6 +36,7 @@
 
 | Order | Task | Notes |
 |---|---|---|
+| backlog | `K-Horse` skin | Swap temporary chrome centaur for Sketchfab Inverted Centaur `.glb` (`TODO` in `src/player/horse.ts`) |
 | backlog | `#36` | Vercel preview access |
 | backlog | Emma / Robin items | Hero/prop `.glb` assets (`public/models/`), `content/` copy polish |
 
